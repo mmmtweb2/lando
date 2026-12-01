@@ -59,7 +59,8 @@ export function HomeHero({ auto, numbers }: { auto: Autopilot; numbers: HomeNumb
   );
 }
 
-function toPost() {
+/** Scrolls to the next post and puts the focus on its heading ("מה מחכה לכם", and the note's "לאישור הפוסט"). */
+export function toPost() {
   const el = document.getElementById('dv3-post');
   if (!el) return;
   let reduce = false;

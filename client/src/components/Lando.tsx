@@ -237,12 +237,15 @@ export function LandoBot({ mood = 'default', size = 160, className = '', badge, 
 interface LandoMarkProps {
   size?: number;
   className?: string;
+  /** 'seo': the Pagey SEO mark — the same head with the magnifying-glass badge on its lower corner */
+  badge?: 'seo';
 }
 
 // Head-only variant — logo mark / favicon.
-export function LandoMark({ size = 48, className = '' }: LandoMarkProps) {
+export function LandoMark({ size = 48, className = '', badge }: LandoMarkProps) {
+  const seo = badge === 'seo';
   return (
-    <svg viewBox="24 0 92 86" width={size} height={size} className={className} style={{ display: 'block' }} role="img" aria-label="Pagey">
+    <svg viewBox={seo ? '22 0 100 92' : '24 0 92 86'} width={size} height={size} className={className} style={{ display: 'block' }} role="img" aria-label={seo ? 'Pagey SEO' : 'Pagey'}>
       <line x1="70" y1="28" x2="70" y2="12" stroke={C.navy} strokeWidth="5" strokeLinecap="round" />
       <circle cx="70" cy="9" r="5" fill={C.glow} />
       <rect x="24" y="44" width="8" height="18" rx="4" fill={C.blue} />
@@ -252,6 +255,13 @@ export function LandoMark({ size = 48, className = '' }: LandoMarkProps) {
       <circle cx="57" cy="51" r="6" fill={C.glow} />
       <circle cx="83" cy="51" r="6" fill={C.glow} />
       <path d="M61 61 Q70 67 79 61" stroke={C.glow} strokeWidth="4" fill="none" strokeLinecap="round" />
+      {seo && (
+        <g>
+          <circle cx="104" cy="74" r="15" fill={C.blue} stroke="#fff" strokeWidth="3.5" />
+          <circle cx="102" cy="72" r="6" fill="none" stroke="#fff" strokeWidth="3.2" />
+          <path d="M106.5 76.5 L112 82" stroke="#fff" strokeWidth="3.8" strokeLinecap="round" />
+        </g>
+      )}
     </svg>
   );
 }

@@ -24,6 +24,12 @@
 .dsh-side-top { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 24px; flex: none; }
 .dsh-brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--dsh-ink); text-decoration: none; }
 .dsh-wordmark { font-family: 'Montserrat', 'Heebo', system-ui, sans-serif; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+/* redesign phase 2: "Pagey SEO · קידום בגוגל" for a promotion account; the small line is hidden in the phone bar,
+   where the screen's group name already says "קידום בגוגל" */
+.dsh-wordmark { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.dsh-wordmark small { font-family: 'Heebo', system-ui, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--dsh-blue); }
+.dsh-wordmark small::before { content: "·"; margin-inline-end: 6px; color: var(--dsh-muted); }
+.dsh-bar .dsh-wordmark small { display: none; }
 
 .dsh-nav { display: flex; flex-direction: column; flex: 1; gap: 24px; min-height: 0; padding: 8px 16px 16px; overflow-y: auto; }
 .dsh-nav ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }

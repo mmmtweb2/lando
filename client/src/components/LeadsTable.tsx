@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
-import { Download, Inbox, FileText, MessageCircle, Phone, Mail } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+import { Download, FileText, MessageCircle, Phone, Mail } from 'lucide-react';
+import PageyEmpty from '../dashboard/pagey/PageyEmpty';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -35,6 +36,10 @@ export interface LeadsSummary {
 interface LeadsTableProps {
   items: LeadFeedItem[];
   summary: LeadsSummary;
+  /** the one action of the empty state (redesign phase 2), e.g. "לשיתוף הדף" */
+  emptyAction?: ReactNode;
+  /** Pagey SEO: the character with the magnifier badge */
+  seo?: boolean;
 }
 
 /** Language tag on a lead that came from a page in another language. */
@@ -136,7 +141,7 @@ function SummaryCard({ label, value, hint, accent }: { label: string; value: num
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function LeadsTable({ items, summary }: LeadsTableProps) {
+export default function LeadsTable({ items, summary, emptyAction, seo = false }: LeadsTableProps) {
   const cards = (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -160,15 +165,12 @@ export default function LeadsTable({ items, summary }: LeadsTableProps) {
     return (
       <div className="flex flex-col gap-4">
         {cards}
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white py-16 px-8 flex flex-col items-center gap-3 text-center">
-          <span className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center">
-            <Inbox size={18} className="text-slate-400" />
-          </span>
-          <p className="text-sm font-semibold text-slate-900">אין עדיין פניות</p>
-          <p className="text-sm text-slate-500 max-w-xs leading-relaxed">
-            כל פנייה מהדפים שלך תופיע כאן: טופס, לחיצה על וואטסאפ, שיחה או אימייל, עם אפשרות לייצוא.
-          </p>
-        </div>
+        <PageyEmpty
+          mood="default" seo={seo}
+          title="עוד אין פניות"
+          text="כשלקוח יפנה אליכם מהדף, בטופס, בוואטסאפ או בטלפון, אראה לכם אותו כאן."
+          action={emptyAction}
+        />
       </div>
     );
   }

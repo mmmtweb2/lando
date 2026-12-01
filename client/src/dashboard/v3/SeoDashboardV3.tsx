@@ -26,7 +26,11 @@ import AutomationScreen from './autopilot/AutomationScreen';
 import SiteScreen from './autopilot/SiteScreen';
 import ActivityFeed from './autopilot/ActivityFeed';
 import { PostHistory } from './autopilot/NextPostCard';
-import { AutoHome, FirstStep } from './autopilot/AutoHome';
+import { AutoHome, FirstStep, toPost } from './autopilot/AutoHome';
+import PageyNote from '../pagey/PageyNote';
+import PageyEmpty from '../pagey/PageyEmpty';
+import { buildPageyNote } from '../pagey/note';
+import { isMemberView } from '../../lib/actingAccount';
 import { LoadError, SampleBanner } from './autopilot/bits';
 import { homeMode, setupStep } from './autopilot/mode';
 import { sampleFlag, sampleItems, samplePendingReplies, sampleSummary } from './autopilot/sample';
@@ -208,6 +212,40 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
   const items = previewOngoing ? sampleItems() : data.items;
   const pastDue = data.input.subscriptionStatus === 'past_due';
 
+  // the reviews screen's empty state: "send a review link" is the card right below
+  const toKit = () => {
+    const el = document.getElementById('dv4-kit');
+    if (!el) return;
+    let still = false;
+    try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* keep the default */ }
+    el.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus({ preventScroll: true });
+  };
+
+  // "פתק מ-Pagey" (redesign phase 2): only from what is loaded here; see pagey/note.ts.
+  const member = isMemberView();
+  const ok = <T,>(l: { status: string; data?: T }) => (l.status === 'ok' ? (l as { data: T }).data : null);
+  const truthData = auto.truth.status === 'ok' ? auto.truth.data : null;
+  const note = buildPageyNote({
+    product: 'promo', now: new Date(), member,
+    details: hmode === 'approved' ? { approvedAt: truthData?.approvedAt ?? '' } : hmode === 'pending' ? 'pending' : hmode === 'error' ? 'error' : 'loading',
+    activity: ok(auto.activity), activityFailed: auto.activity.status === 'error',
+    automation: ok(auto.automation), posts: ok(auto.posts),
+    pendingReplies: previewOngoing ? pendingReplies : data.pendingReplies,
+    gbp: auto.gbp, leads: items,
+    reviewRequestsThisMonth: data.input.hasBusiness ? data.requestsSent : null,
+  });
+  const noteEl = (
+    <PageyNote
+      note={note} email={email} seo
+      actions={hmode === 'approved' ? {
+        reconnect: () => go('profile'), resume: () => go('automation'), approve_replies: () => go('reviews'),
+        approve_post: toPost, reply_inquiry: () => go('inquiries'), send_review_link: () => go('reviews'),
+      } : {}}
+    />
+  );
+
   if (choice.screen === 'guided-setup') {
     return (
       <div className="dv2 dv3 dv4" dir="rtl">
@@ -270,7 +308,7 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
         {area === 'activity' && (
           <ViewShell title={ACTIVITY_SCREEN.title} hint={ACTIVITY_SCREEN.hint} back={{ label: BACK_HOME, onClick: () => go('home') }}>
             {auto.preview && <SampleBanner />}
-            <ActivityFeed activity={auto.activity} onRetry={auto.reload} />
+            <ActivityFeed activity={auto.activity} onRetry={auto.reload} onAutomation={() => go('automation')} />
             <PostHistory auto={auto} />
           </ViewShell>
         )}
@@ -291,6 +329,7 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
               home={hmode === 'approved' ? (
                 <>
                   {auto.preview && <SampleBanner />}
+                  {noteEl}
                   <AutoHome
                     auto={auto} summary={summary} items={items} pendingReplies={pendingReplies}
                     onReviews={() => go('reviews')} onProfile={() => go('profile')} onActivity={() => go('activity')} onExtras={() => go('extras')}
@@ -302,6 +341,7 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
               ) : (
                 <>
                   {auto.preview && <SampleBanner />}
+                  {noteEl}
                   <FirstStep auto={auto} onOpen={() => go('business')} />
                 </>
               )}
@@ -329,7 +369,17 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
               <>
                 {/* one order, nothing twice: what waits for you, asking for reviews, the widget */}
                 {auto.preview && <SampleBanner />}
-                <div className="dv4-touch"><ReviewDraftsCard fetcher={reviewsFetch} title={REVIEWS_AREA.draftsTitle} emptyText={REVIEWS_AREA.draftsEmpty} hint={REVIEWS_AREA.draftsHint} /></div>
+                <div className="dv4-touch"><ReviewDraftsCard
+                  fetcher={reviewsFetch} title={REVIEWS_AREA.draftsTitle} emptyText={REVIEWS_AREA.draftsEmpty} hint={REVIEWS_AREA.draftsHint}
+                  empty={(
+                    <PageyEmpty
+                      className="pg-empty-inline" mood="success" seo
+                      title={REVIEWS_AREA.draftsEmpty}
+                      text={REVIEWS_AREA.draftsEmptySub}
+                      action={<button type="button" onClick={toKit}>{REVIEWS_AREA.draftsEmptyCta}</button>}
+                    />
+                  )}
+                /></div>
                 <ReviewKit
                   auto={auto} onBusiness={() => go('business')}
                   personal={<ReviewRequestsCard fetcher={reviewsFetch} embedded={{ title: KIT.personalTitle, lead: KIT.personalLead }} />}
@@ -347,13 +397,16 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
         )}
         {view === 'content' && (
           <ViewFrame view="content" fromMore={fromMore} go={goView} backLabel={backLabel}>
-            <MyPagesCard pages={bridge.pages ?? []} ownPageId={bridge.page?.id ?? null} />
+            <MyPagesCard pages={bridge.pages ?? []} ownPageId={bridge.page?.id ?? null} seo />
             <ContentPlanCard ownPageId={bridge.page?.id ?? null} />
           </ViewFrame>
         )}
         {view === 'leads' && (
           <ViewFrame view="leads" fromMore={fromMore} go={goView} backLabel={backLabel}>
-            <LeadsTable items={data.items} summary={data.summary} />
+            <LeadsTable
+              items={data.items} summary={data.summary} seo
+              emptyAction={isAuto ? <button type="button" onClick={() => go('site')}>לדף שלכם</button> : undefined}
+            />
             <ExternalSiteCard />
           </ViewFrame>
         )}

@@ -11,6 +11,9 @@ export type PromoProduct = 'auto' | 'legacy';
 
 export type ArtId = 'work' | 'steps' | 'reviews' | 'page' | 'profile' | 'inquiries' | 'toggles' | 'pages' | 'team' | 'progress';
 
+/** Redesign phase 2: where Pagey himself reads better than a drawing, the card shows him in this mood. */
+export type CardMood = 'waving' | 'working' | 'pointing';
+
 export interface AreaCard {
   kind: 'area';
   id: string;
@@ -25,6 +28,10 @@ export interface AreaCard {
   area: AreaId;
   /** the sidebar entries this card explains (small areas are grouped into one card) */
   covers: AreaId[];
+  /** Pagey instead of the drawing (redesign phase 2) */
+  mood?: CardMood;
+  /** the first card: Pagey introduces himself ("היי, אני Pagey") and then says what the first screen is */
+  hello?: boolean;
 }
 
 export interface SummaryCard {
@@ -72,13 +79,13 @@ export const CARDS: Record<CardKey, Omit<AreaCard, 'kind' | 'id' | 'covers'>> = 
     we: 'כותבים דפים לחיפושים של שירות ואזור.',
   },
   business: {
-    art: 'profile', area: 'business', title: 'פרטי העסק',
+    art: 'profile', mood: 'pointing', area: 'business', title: 'פרטי העסק',
     line: 'מהפרטים האלה אנחנו כותבים את כל השאר.',
     you: 'בדקו את הפרטים ואשרו פעם אחת.',
     we: 'הכרטיס בגוגל מעודכן ותואם לדף.',
   },
   automation: {
-    art: 'toggles', area: 'automation', title: 'מה מתפרסם לבד',
+    art: 'toggles', mood: 'working', area: 'automation', title: 'מה מתפרסם לבד',
     line: 'אתם מחליטים מה יוצא לבד ומה מחכה לכם.',
     you: 'בחרו: לפרסם לבד, או לחכות לאישור.',
     we: 'ביקורת לא טובה תמיד מחכה לכם.',
@@ -165,6 +172,18 @@ const SUMMARY_PAGES: SummaryCard = {
   we: ['הדף באוויר, מהיר ונוח בטלפון', 'כל פנייה גם במייל', 'ספירת צפיות וקליקים'],
 };
 
+/**
+ * The first card of every deck: Pagey says hello, in the first person, and then what the first screen is.
+ * Same "אתם / אנחנו" lines as the card it replaces. Shown with the waving Pagey.
+ */
+export const HELLO_TITLE = 'היי, אני Pagey';
+export const HELLO_LINE: Partial<Record<CardKey, string>> = {
+  home_auto: 'אני מקדם את העסק שלכם בגוגל. בבית אני מספר מה עשיתי.',
+  home_legacy: 'אני עוזר לכם להתקדם בגוגל, צעד אחד בכל פעם.',
+  pages_only: 'אני בונה לכם דפי נחיתה. כאן כולם, וכמה אנשים ראו אותם.',
+  pages_both: 'אני בונה לכם דפי נחיתה. כאן כולם, וכמה אנשים ראו אותם.',
+};
+
 /** "עוד" in the older screens is a list of three screens: it gets their cards. */
 export const MORE_CHILDREN: AreaId[] = ['profile', 'content', 'inquiries'];
 
@@ -228,5 +247,10 @@ export function deckCards(input: DeckInput): IntroCard[] {
     }
   }
   const summary = kind === 'pages' ? SUMMARY_PAGES : product === 'auto' ? SUMMARY_PROMO_AUTO : SUMMARY_PROMO_LEGACY;
+  // the first card is Pagey saying hello (redesign phase 2)
+  if (out[0]) {
+    const first = out[0];
+    out[0] = { ...first, hello: true, mood: 'waving', title: HELLO_TITLE, line: HELLO_LINE[first.id as CardKey] ?? first.line };
+  }
   return [...out, summary];
 }

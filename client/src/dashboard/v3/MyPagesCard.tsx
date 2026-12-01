@@ -3,6 +3,7 @@ import { isMemberView } from '../../lib/actingAccount';
 import { ExternalLink, FileText } from 'lucide-react';
 import type { PageSummary } from '../shell/bridge';
 import { orderPages } from './pageOrder';
+import PageyEmpty from '../pagey/PageyEmpty';
 
 // "הדפים שלכם" inside "תוכן ודפים" (README part 149): EVERY page of the account, published or not, made before or
 // after the business was connected, newest first. Until now a page made before connecting a business showed
@@ -16,15 +17,18 @@ const dateHe = (iso: string | null): string => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' });
 };
 
-export default function MyPagesCard({ pages, ownPageId }: { pages: readonly PageSummary[]; ownPageId: string | null }) {
+export default function MyPagesCard({ pages, ownPageId, seo = false }: { pages: readonly PageSummary[]; ownPageId: string | null; seo?: boolean }) {
   const list = orderPages(pages, ownPageId);
   return (
     <section className="dv4-card dv4-mypages" aria-labelledby="dv4-mypages">
       <div className="dv4-card-head"><h3 id="dv4-mypages">הדפים שלכם</h3></div>
       {list.length === 0 ? (
-        <p className="dv4-quiet">
-          עוד אין לכם דף. {!isMemberView() && <Link to="/create" className="dv4-mypages-link">ליצירת דף</Link>}
-        </p>
+        <PageyEmpty
+          className="pg-empty-inline" mood={isMemberView() ? 'default' : 'pointing'} seo={seo}
+          title="עוד אין לכם דף"
+          text={isMemberView() ? 'יצירת דף חדש נשארת אצל בעלי החשבון.' : 'ספרו לי על העסק, ואני בונה איתכם דף נחיתה בכמה דקות.'}
+          action={isMemberView() ? undefined : <Link to="/create">ליצירת דף</Link>}
+        />
       ) : (
         <ul>
           {list.map((p) => (

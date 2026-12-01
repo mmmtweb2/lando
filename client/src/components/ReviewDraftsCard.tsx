@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Check, Star } from 'lucide-react';
 import { authFetch } from '../lib/api';
 
@@ -17,6 +17,8 @@ interface Props {
   /** the automatic product's reviews area: its own heading, and a calm line instead of hiding when nothing waits */
   title?: string;
   emptyText?: string;
+  /** drawn instead of the calm line when nothing waits (redesign phase 2: Pagey's empty state) */
+  empty?: ReactNode;
   /** the line under the heading, when the default ("unanswered for a few days") does not describe the product */
   hint?: string;
 }
@@ -74,7 +76,7 @@ function Row({ d, canPublish, onDone, fetcher }: { d: Draft; canPublish: boolean
   );
 }
 
-export default function ReviewDraftsCard({ onChange, fetcher = authFetch, title, emptyText, hint }: Props = {}) {
+export default function ReviewDraftsCard({ onChange, fetcher = authFetch, title, emptyText, hint, empty }: Props = {}) {
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [note, setNote] = useState('');
   const [canPublish, setCanPublish] = useState(false);
@@ -111,7 +113,8 @@ export default function ReviewDraftsCard({ onChange, fetcher = authFetch, title,
             className="min-h-[44px] rounded-lg border border-slate-200 px-4 text-sm text-slate-700">ניסיון חוזר</button>
         </div>
       )}
-      {always && drafts !== null && !failed && list.length === 0 && (
+      {always && drafts !== null && !failed && list.length === 0 && empty}
+      {always && drafts !== null && !failed && list.length === 0 && !empty && (
         <p className="flex items-center gap-2 text-sm text-slate-600">
           <span aria-hidden className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><Check size={14} strokeWidth={3} /></span>
           {emptyText}

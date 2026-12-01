@@ -29,6 +29,10 @@
   border-radius: 24px; background: radial-gradient(120% 90% at 50% 0%, #F3F6FE 0%, var(--in-panel) 100%);
 }
 .intro-art { width: 86%; height: auto; max-height: 92%; }
+/* Pagey on the card (redesign phase 2): fixed size, centred, never larger than the picture area */
+.intro-bot { display: block; width: 118px; }
+.intro-bot svg { width: 100%; height: auto; }
+@media (max-width: 560px) { .intro-bot { width: 104px; } }
 .intro-title { margin: 0; font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; color: var(--in-ink); text-wrap: balance; }
 .intro-line { margin: 8px 0 0; max-width: 22em; text-wrap: balance; font-size: 19px; line-height: 1.5; color: var(--in-text); }
 
@@ -105,13 +109,22 @@
   .intro-dots span[data-on] { background: Highlight; }
 }
 
-/* ---------- the one-line hint at the top of an area ---------- */
+/* ---------- the one-line hint at the top of an area: Pagey says it, in a speech bubble (redesign phase 2) ---------- */
 .area-hint {
-  display: flex; align-items: center; gap: 12px; padding: 8px; padding-inline-start: 12px; border-radius: 16px;
-  background: #EEF3FF; border: 1px solid #C9D7FB; color: #0E2148; font-family: 'Heebo', system-ui, -apple-system, sans-serif;
+  display: flex; align-items: center; gap: 10px; color: #0E2148; font-family: 'Heebo', system-ui, -apple-system, sans-serif;
   animation: introFade .2s ease-out both;
 }
-.area-hint-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 12px; background: #2E63F6; color: #fff; }
+.area-hint-bot { flex: none; display: block; width: 40px; }
+.area-hint-bubble {
+  position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px; padding-inline-start: 14px;
+  border-radius: 16px; background: #EEF3FF; border: 1px solid #C9D7FB;
+}
+/* the tail, toward Pagey (the start side) */
+.area-hint-bubble::before {
+  content: ""; position: absolute; top: 50%; inset-inline-start: -7px; width: 12px; height: 12px; margin-top: -6px; background: #EEF3FF;
+  border-inline-start: 1px solid #C9D7FB; border-bottom: 1px solid #C9D7FB; transform: rotate(45deg);
+}
+[dir="rtl"] .area-hint-bubble::before { transform: rotate(-45deg); }
 .area-hint p { flex: 1; margin: 0; font-size: 16px; font-weight: 500; line-height: 1.5; }
 .area-hint button {
   flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: #fff;
@@ -121,8 +134,10 @@
 .area-hint button:focus-visible { outline: 3px solid #2E63F6; outline-offset: 2px; }
 /* phones: the line, and a square "close" (its name stays for screen readers) */
 @media (max-width: 480px) {
-  .area-hint { gap: 10px; padding: 6px; padding-inline-start: 10px; }
-  .area-hint-icon { width: 32px; height: 32px; border-radius: 10px; }
+  .area-hint { gap: 8px; }
+  .area-hint-bot { width: 34px; }
+  .area-hint-bot svg { width: 34px; height: auto; }
+  .area-hint-bubble { gap: 8px; padding: 4px; padding-inline-start: 10px; }
   .area-hint p { font-size: 15px; line-height: 1.45; }
   .area-hint button { width: 44px; padding: 0; justify-content: center; }
   .area-hint-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

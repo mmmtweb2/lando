@@ -48,6 +48,8 @@ export interface ShellProps {
   onHelp?: () => void;
   /** the account switcher (team access, README part 154); only for someone with access to another account */
   switcher?: ReactNode;
+  /** which Pagey the account has (redesign phase 2): "Pagey SEO · קידום בגוגל" or "Pagey"; null while loading */
+  brand?: 'seo' | 'pages' | null;
 }
 
 function MenuSwitchBox({ sw, onNavigate }: { sw: MenuSwitch; onNavigate?: () => void }) {
@@ -115,16 +117,21 @@ function NavList({ nav, active, onGo, counts, onNavigate, menuSwitch, onHelp }: 
   );
 }
 
-function Brand({ onClick }: { onClick?: () => void }) {
+/** The brand: "Pagey SEO · קידום בגוגל" with the magnifier badge for a promotion account, "Pagey" otherwise. */
+function Brand({ onClick, brand = null }: { onClick?: () => void; brand?: 'seo' | 'pages' | null }) {
+  const seo = brand === 'seo';
   return (
-    <Link to="/" className="dsh-brand" onClick={onClick}>
-      <LandoMark size={28} />
-      <span className="dsh-wordmark">Pagey</span>
+    <Link to="/" className="dsh-brand" data-brand={brand ?? undefined} onClick={onClick} aria-label={seo ? 'Pagey SEO, קידום בגוגל: לדף הבית' : 'Pagey: לדף הבית'}>
+      <LandoMark size={28} badge={seo ? 'seo' : undefined} />
+      <span className="dsh-wordmark" aria-hidden>
+        <span dir="ltr">{seo ? 'Pagey SEO' : 'Pagey'}</span>
+        {seo && <small>קידום בגוגל</small>}
+      </span>
     </Link>
   );
 }
 
-export default function DashboardShell({ nav, active, onGo, email, onLogout, title, sub, srTitle, tools, counts, children, footer, menuSwitch, screenKey, onHelp, switcher }: ShellProps) {
+export default function DashboardShell({ nav, active, onGo, email, onLogout, title, sub, srTitle, tools, counts, children, footer, menuSwitch, screenKey, onHelp, switcher, brand = null }: ShellProps) {
   const [open, setOpen] = useState(false);
   const headRef = useRef<HTMLHeadingElement>(null);
   const shownKey = useRef<string | undefined>(screenKey);
@@ -176,7 +183,7 @@ export default function DashboardShell({ nav, active, onGo, email, onLogout, tit
       <a href="#dsh-main" className="dsh-skip">דילוג לתוכן</a>
 
       <aside className="dsh-side">
-        <div className="dsh-side-top"><Brand /></div>
+        <div className="dsh-side-top"><Brand brand={brand} /></div>
         {switcher && <div className="dsh-switch-side">{switcher}</div>}
         <nav className="dsh-nav" aria-label="ניווט ראשי"><NavList nav={nav} active={active} onGo={onGo} counts={counts} menuSwitch={menuSwitch} onHelp={onHelp} /></nav>
         {account()}
@@ -187,7 +194,7 @@ export default function DashboardShell({ nav, active, onGo, email, onLogout, tit
           <div className="dsh-backdrop" onClick={() => setOpen(false)} />
           <div className="dsh-drawer" id={drawerId} role="dialog" aria-modal="true" aria-label="תפריט" ref={drawerRef}>
             <div className="dsh-side-top">
-              <Brand onClick={() => setOpen(false)} />
+              <Brand brand={brand} onClick={() => setOpen(false)} />
               <button type="button" ref={closeRef} className="dsh-iconbtn" aria-label="סגירת התפריט" onClick={() => setOpen(false)}><X size={22} aria-hidden /></button>
             </div>
             <nav className="dsh-nav" aria-label="ניווט ראשי"><NavList nav={nav} active={active} onGo={onGo} counts={counts} menuSwitch={menuSwitch} onHelp={onHelp} onNavigate={() => setOpen(false)} /></nav>
@@ -201,7 +208,7 @@ export default function DashboardShell({ nav, active, onGo, email, onLogout, tit
           <button type="button" ref={menuRef} className="dsh-iconbtn" aria-label="פתיחת התפריט" aria-expanded={open} aria-controls={drawerId} onClick={() => setOpen(true)}>
             <Menu size={22} aria-hidden />
           </button>
-          <Brand />
+          <Brand brand={brand} />
           <span className="dsh-bar-where">{nav ? (nav.groups.find((g) => g.items.includes(active))?.label ?? AREA_LABEL[active]) : ''}</span>
         </header>
         {switcher && <div className="dsh-switch-bar">{switcher}</div>}

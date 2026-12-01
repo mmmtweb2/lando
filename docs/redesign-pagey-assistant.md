@@ -1,6 +1,6 @@
-# Redesign: Pagey as an AI assistant — phase 1 (marketing pages)
+# Redesign: Pagey as an AI assistant — phase 1 (marketing pages) and phase 2 (dashboard)
 
-Branch: `redesign/pagey-assistant` (long-lived; a preview site is deployed from it). Phase 2 (dashboard) comes later.
+Branch: `redesign/pagey-assistant` (long-lived; a preview site is deployed from it). Phase 2 (the dashboard) is at the end of this file.
 
 ## Approved spec (2.12.2026)
 
@@ -90,3 +90,65 @@ New events: `seo_nav_click`, `seo_page_included_click`.
   off by default (`MONTHLY_DIGEST_ENABLED`) — make sure it is on in production.
 - Ratings on `/`: only the Pagey SEO ratings block is shown (two blocks would repeat the same heading).
 - The 390px hero on `/` shows a compact waving Pagey instead of the large card with the three "what I do" chips.
+
+---
+
+# Phase 2: Pagey in the dashboard (README part 159)
+
+Same voice and honesty rules as phase 1. The character speaks in the first person about what it did, and only about
+what is in the data the dashboard already loaded. No live AI. Humour only where nothing is wrong (never near money
+or errors).
+
+## Brand in the dashboard frame (`dashboard/shell/DashboardShell.tsx`, `components/Lando.tsx`)
+- A promotion account (promotion only, or both products): "Pagey SEO · קידום בגוגל" with the head mark wearing the
+  magnifier badge (`LandoMark badge="seo"`, new). A pages-only account: "Pagey". While the account loads: "Pagey".
+- On the phone bar only "Pagey SEO" shows; the bar already names the area's group ("קידום בגוגל").
+
+## "פתק מ-Pagey" (`dashboard/pagey/note.ts`, `PageyNote.tsx`)
+- `buildPageyNote(input)` is pure. Input = what the screens loaded: the activity log, automation choices, posts,
+  drafts waiting, the Google connection, the inquiries, review requests this month (promotion); pages and leads
+  (pages only); and whether the viewer is a team member.
+- **What I did** = the last 7 days of activity records, at most 3 lines (posts published, review replies published,
+  reply drafts, the card synced, photos, a page built, the next post written, and a failed post said plainly).
+  An unknown kind, an old record, a future or broken date: not claimed. Activity that did not load: nothing claimed
+  ("לא הצלחתי לטעון…").
+- **One thing left**, most urgent first: reconnect Google → automation switched off by the owner → reply drafts to
+  approve → a post waiting for approval → new inquiries this week → no review link sent this month. Pages only:
+  new leads this week → publish the draft.
+- **States and moods**: new (waving; or working right after the approval) · attention (pointing) · done (success) ·
+  quiet (working) · paused (question; by the owner, or not switched on on our side, where there is nothing to ask) ·
+  error (question). Loading or failed details/pages = no note (the screen shows its own skeleton or error).
+- **Team members** (README part 154) never get an owner-only action (connect Google, create or publish a page): the
+  note says that the account owner does it, with no button.
+- **Where**: the promotion home (automatic product: approved and before approval; above the hero), and the pages-only
+  home ("הדפים שלי"). A pages-only account without pages gets the empty state instead (one hello, one button).
+- A button shows only where the screen gave it a handler: before approval the card below it already has "לפרטי
+  העסק", so the note has no second button.
+- "הסתרה עד השבוע הבא" (X, 44px): hidden until next Sunday, per account, `pagey_note:<email>` in localStorage
+  (try/catch; unreadable storage = the note shows).
+
+## Intro cards (`dashboard/intro/*`)
+- The first card of every deck is Pagey saying hello: "היי, אני Pagey" + a first-person line about the first screen,
+  waving, with the same "אתם / אנחנו" lines. Exact decks and card ids unchanged.
+- Pagey replaces the drawing on "פרטי העסק" (pointing) and "מה מתפרסם לבד" (working); the badge on promotion decks.
+- `INTRO_VERSION = 3`: everyone sees the new deck once; closed hints stay closed.
+
+## Hints, empty states, loading and errors
+- `AreaHint`: the small Pagey (40px, 34px on phones) and the line in a speech bubble; "הבנתי" unchanged.
+- `PageyEmpty` (character + one sentence + one action) on: reviews (no drafts waiting → "לשליחת קישור לביקורת"),
+  inquiries/leads (`LeadsTable`, both products), the activity screen, "הדפים שלכם" (content), and the pages list.
+  Members get no "create a page" action.
+- `PageyStatus`: the dashboard's first-load spinner (loading mood) and its "could not load" box (error mood).
+  Skeletons elsewhere stay as they are.
+
+## Accessibility and performance
+- Every character in the dashboard is decorative (`label=""` → `aria-hidden`); the text carries the meaning.
+  Fixed sizes (40-64px; 104-118px on intro cards), never over content. Motion = the existing `lando-*` classes, off
+  under `prefers-reduced-motion`. Buttons ≥ 44px. No new dependencies, no migration, nothing in payments or auth.
+
+## Open points for Moshe
+- The note's ask and "מה מחכה לכם" on the promotion home can name the same thing (e.g. drafts to approve). The note is
+  the weekly summary; the list stays because the note can be hidden. Hide the list's duplicate while the note shows?
+- With publishing switched off by the owner, the home hero still says "אנחנו עובדים בשבילכם" (unchanged here); the
+  note says Pagey is paused.
+- The legacy promotion home (accounts without the automatic product) has no note yet.

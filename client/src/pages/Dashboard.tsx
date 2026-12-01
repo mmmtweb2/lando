@@ -2,7 +2,7 @@ import JourneyBanner from '../components/JourneyBanner';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Globe, Plus, ExternalLink, Loader2, Users,
+  Globe, Plus, ExternalLink, Users,
   CheckCircle, Check, Clock, Trash2, X, Sparkles, Share2,
   Mail, MessageCircle, QrCode,
 } from 'lucide-react';
@@ -13,7 +13,6 @@ import { shareUrl, publicPageLabel } from '../lib/pageUrl';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
 import { authFetch } from '../lib/api';
-import { LandoBot } from '../components/Lando';
 import RefundAck from '../components/RefundAck';
 import LeadsTable, { type LeadFeedItem, type LeadsSummary } from '../components/LeadsTable';
 import WalletBadge from '../components/WalletBadge';
@@ -36,6 +35,9 @@ import IntroDeck from '../dashboard/intro/IntroDeck';
 import AreaHint from '../dashboard/intro/AreaHint';
 import { deckCards, type PromoProduct } from '../dashboard/intro/cards';
 import { useIntro } from '../dashboard/intro/useIntro';
+import PageyNote from '../dashboard/pagey/PageyNote';
+import PageyEmpty, { PageyStatus } from '../dashboard/pagey/PageyEmpty';
+import { buildPageyNote } from '../dashboard/pagey/note';
 import CouponField, { type CouponQuote } from '../components/CouponField';
 import { PageRefreshButton } from '../components/PageRefreshDialog';
 import { REFRESH } from '../lib/pageRefresh';
@@ -370,18 +372,12 @@ function PageGrid({
   const [refreshed, setRefreshed] = useState<{ id: string; text: string } | null>(null);
   if (pages.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 flex flex-col items-center gap-3 text-center">
-        <LandoBot mood="default" size={64} />
-        <div>
-          <p className="text-sm font-semibold text-slate-900">עדיין אין דפים בחשבון</p>
-          {!shared && <p className="mt-1 text-sm text-slate-500">צרו את דף הנחיתה הראשון שלכם — זה לוקח כמה דקות.</p>}
-        </div>
-        {!shared && (
-          <Link to="/create" className={`${btnPrimary} mt-1`}>
-            <Plus size={15} /> דף חדש
-          </Link>
-        )}
-      </div>
+      <PageyEmpty
+        mood={shared ? 'default' : 'pointing'}
+        title="עדיין אין דפים בחשבון"
+        text={shared ? 'יצירת דף חדש נשארת אצל בעלי החשבון.' : 'ספרו לי על העסק, ואני בונה איתכם את הדף הראשון בכמה דקות.'}
+        action={shared ? undefined : <Link to="/create"><Plus size={16} aria-hidden /> דף חדש</Link>}
+      />
     );
   }
   return (
@@ -735,8 +731,8 @@ export default function Dashboard() {
   // Auth resolving — full-screen spinner
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <Loader2 size={26} className="animate-spin text-slate-300" />
+      <div className="min-h-screen flex items-center justify-center bg-slate-50" dir="rtl">
+        <PageyStatus mood="loading" text="רגע, אני פותח את הדשבורד…" />
       </div>
     );
   }
@@ -929,12 +925,12 @@ export default function Dashboard() {
   ) : null;
 
   const errorBox = (
-    <div className="rounded-xl border border-dashed border-red-200 bg-red-50/50 p-12 flex flex-col items-center gap-3 text-center">
-      <p className="text-sm font-semibold text-red-700">משהו השתבש בטעינת הנתונים</p>
-      <p className="text-sm text-red-500/80">זה לא בהכרח אומר שאין לכם דפים — כנראה תקלת רשת זמנית.</p>
-      <button onClick={() => setRetryTick((t) => t + 1)} className={`${btnSecondary} mt-1`}>
-        נסו שוב
-      </button>
+    <div className="rounded-xl border border-dashed border-red-200 bg-red-50/50">
+      <PageyStatus mood="error" text="לא הצלחתי לטעון את הנתונים. זה לא אומר שהדפים שלכם נעלמו, כנראה תקלת רשת זמנית.">
+        <button onClick={() => setRetryTick((t) => t + 1)} className={`${btnSecondary} min-h-[44px]`}>
+          נסו שוב
+        </button>
+      </PageyStatus>
     </div>
   );
 
@@ -957,6 +953,7 @@ export default function Dashboard() {
       title={head?.title} sub={head?.sub} tools={tools} footer={legalFooter}
       menuSwitch={inPromo ? menuSwitch : null} screenKey={kind ? area : undefined}
       onHelp={kind ? intro.openDeck : undefined}
+      brand={kind === null ? null : kind === 'pages' ? 'pages' : 'seo'}
       switcher={sharedAccounts.length > 0 ? <AccountSwitcher accounts={sharedAccounts} current={acting} onChange={switchAccount} /> : null}
       srTitle={inPromo ? `${PROMO_LABEL}: ${AREA_LABEL[area]}` : kind ? `${PAGES_LABEL}: ${AREA_LABEL[area]}` : 'הדשבורד שלכם'}
     >
@@ -1178,12 +1175,12 @@ export default function Dashboard() {
 
           {kind && intro.deckOpen && (
             <IntroDeck
-              cards={deckCards({ kind, product: promoProduct ?? 'auto', shared })}
+              cards={deckCards({ kind, product: promoProduct ?? 'auto', shared })} seo={kind !== 'pages'}
               onClose={intro.closeDeck} onStart={startFromIntro}
               onOpen={(a) => { intro.closeDeck(); go(a); }}
             />
           )}
-          {kind && intro.hint && <AreaHint id={intro.hint} onClose={intro.closeHint} />}
+          {kind && intro.hint && <AreaHint id={intro.hint} onClose={intro.closeHint} seo={inPromo} />}
 
           {kind === null ? (
             <div className="dsh-load" aria-busy="true" aria-label="טוען"><span /><span /><span /></div>
@@ -1326,10 +1323,26 @@ export default function Dashboard() {
               {portalUser && <ReferralCard user={portalUser} />}
             </div>
           ) : area === 'leads' ? (
-            <LeadsTable items={leads} summary={leadsSummary} />
+            <LeadsTable
+              items={leads} summary={leadsSummary}
+              emptyAction={pages.length > 0
+                ? <button type="button" onClick={() => go('pages')}>לשיתוף הדף</button>
+                : !shared ? <Link to="/create"><Plus size={16} aria-hidden /> דף חדש</Link> : undefined}
+            />
           ) : (
             /* ── דפי נחיתה: the pages ── */
             <>
+              {/* "פתק מ-Pagey" (redesign phase 2). A new account with no page gets the empty state below instead: one hello, one button. */}
+              {kind === 'pages' && pages.length > 0 && (
+                <PageyNote
+                  email={user.email ?? ''}
+                  note={buildPageyNote({ product: 'pages', now: new Date(), member: shared, failed: dataError, pages, leads })}
+                  actions={{
+                    reply_inquiry: () => go('leads'),
+                    publish_draft: () => { const d = pages.find((p) => p.status === 'draft'); if (d) navigate(`/p/${d.slug}?edit=1`); },
+                  }}
+                />
+              )}
               <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 <StatCard label="סה״כ דפים" value={String(pages.length)} icon={<Globe size={14} />} />
                 <StatCard label="דפים פעילים" value={String(publishedPages.length)} icon={<CheckCircle size={14} />} />
@@ -1345,9 +1358,12 @@ export default function Dashboard() {
                     {' '}
                     <button type="button" onClick={() => go('credits')} className="inline-flex min-h-[44px] items-center font-medium text-[#1E4FD6] underline underline-offset-4">ליתרה ולקרדיטים</button>
                   </p>
-                  <Link to="/create" className={`${btnPrimary} min-h-[44px]`}>
-                    <Plus size={15} /> דף חדש
-                  </Link>
+                  {/* no page yet: the empty state below carries the one "דף חדש" */}
+                  {pages.length > 0 && (
+                    <Link to="/create" className={`${btnPrimary} min-h-[44px]`}>
+                      <Plus size={15} /> דף חדש
+                    </Link>
+                  )}
                 </div>}
                 <PageGrid
                   shared={shared}
