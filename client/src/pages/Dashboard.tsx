@@ -31,6 +31,11 @@ import { AREA_LABEL, PAGES_LABEL, PROMO_LABEL, accountKind, isPromoArea, navFor,
 import { dropQuery, useArea } from '../dashboard/shell/useArea';
 import type { IncludedPage, MenuSwitch, PageSummary, PromoBridge } from '../dashboard/shell/bridge';
 import PromoteScreen from '../dashboard/shell/PromoteScreen';
+import { writeMenu } from '../dashboard/shell/setupMode';
+import IntroDeck from '../dashboard/intro/IntroDeck';
+import AreaHint from '../dashboard/intro/AreaHint';
+import { cardsFor } from '../dashboard/intro/intro';
+import { useIntro } from '../dashboard/intro/useIntro';
 import CouponField, { type CouponQuote } from '../components/CouponField';
 import { PageRefreshButton } from '../components/PageRefreshDialog';
 import { REFRESH } from '../lib/pageRefresh';
@@ -669,6 +674,14 @@ export default function Dashboard() {
     if (r !== requested) replace(r);
   }, [dataLoading, requested, plan, pages.length, replace]);
 
+  // README part 155: the first-visit cards and the one-line area hints. Nothing opens before the account has
+  // loaded (or when it failed to load), so the deck always matches what the account holds.
+  const introKind = dataLoading || dataError
+    ? null
+    : accountKind({ hasSeo: plan?.entitlements?.seo_autopilot === true, pageCount: pages.length, pageCredits: plan?.pageCredits ?? 0, pageCreditsTotal: plan?.pageCreditsTotal ?? 0 });
+  const introMode: PromoMode = !dashV2Enabled(isAdminAccount) || !dashV3Enabled() ? 'classic' : promoMode;
+  const intro = useIntro(user?.email ?? '', introKind, resolveArea(introKind ?? 'pages', requested), introMode);
+
   // Auth resolving — full-screen spinner
   if (authLoading) {
     return (
@@ -829,6 +842,15 @@ export default function Dashboard() {
     pages: pageList, onMenu: setMenuSwitch,
   };
 
+  // "בואו נתחיל" on the last card: the next setup step when a setup is open (the home in the setup menu), else the home.
+  const startFromIntro = () => {
+    intro.closeDeck();
+    if (kind === 'pages') { go('pages'); return; }
+    writeMenu(user.email ?? '', 'setup');
+    if (menuSwitch?.menu === 'full') menuSwitch.onSwitch();
+    else go('home');
+  };
+
   const openCredits = () => { setCreditsAck(false); setShowBuyCredits(true); };
   const openBundles = () => { setBundleAck(false); setShowPlans(true); };
 
@@ -878,6 +900,7 @@ export default function Dashboard() {
       nav={nav} active={navParent(area, mode)} onGo={go} email={user.email ?? ''} onLogout={handleLogout}
       title={head?.title} sub={head?.sub} tools={tools} footer={legalFooter}
       menuSwitch={inPromo ? menuSwitch : null} screenKey={kind ? area : undefined}
+      onHelp={kind ? intro.openDeck : undefined}
       srTitle={inPromo ? `${PROMO_LABEL}: ${AREA_LABEL[area]}` : kind ? `${PAGES_LABEL}: ${AREA_LABEL[area]}` : 'הדשבורד שלכם'}
     >
 
@@ -1088,6 +1111,9 @@ export default function Dashboard() {
 
           {/* One quiet ask to rate us, only at the right moment and never after "not now". */}
           {area !== 'settings' && <RatingAsk />}
+
+          {kind && intro.deckOpen && <IntroDeck cards={cardsFor(kind)} onClose={intro.closeDeck} onStart={startFromIntro} />}
+          {kind && intro.hint && <AreaHint id={intro.hint} onClose={intro.closeHint} />}
 
           {kind === null ? (
             <div className="dsh-load" aria-busy="true" aria-label="טוען"><span /><span /><span /></div>
