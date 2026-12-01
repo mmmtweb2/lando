@@ -34,7 +34,7 @@ import PromoteScreen from '../dashboard/shell/PromoteScreen';
 import { writeMenu } from '../dashboard/shell/setupMode';
 import IntroDeck from '../dashboard/intro/IntroDeck';
 import AreaHint from '../dashboard/intro/AreaHint';
-import { cardsFor } from '../dashboard/intro/intro';
+import { deckCards, type PromoProduct } from '../dashboard/intro/cards';
 import { useIntro } from '../dashboard/intro/useIntro';
 import CouponField, { type CouponQuote } from '../components/CouponField';
 import { PageRefreshButton } from '../components/PageRefreshDialog';
@@ -532,6 +532,8 @@ export default function Dashboard() {
   // and what its screens look like in this account (reported by the screens themselves).
   const [seoSub, setSeoSub] = useState<{ enabled: boolean; has: boolean; pageId: string | null } | null>(null);
   const [promoMode, setPromoMode] = useState<PromoMode>('unknown');
+  /** which version of the promotion product the account has (the intro cards follow its full menu) */
+  const [promoProduct, setPromoProduct] = useState<PromoProduct | null>(null);
   const [bundlesCatalog, setBundlesCatalog] = useState<Record<string, BundleDef>>({});
   const [singlePagePrice, setSinglePagePrice] = useState<number>(PRICING.singlePage.price);
   const [showPlans, setShowPlans] = useState(false);
@@ -720,13 +722,15 @@ export default function Dashboard() {
     if (r !== requested) replace(r);
   }, [dataLoading, requested, plan, pages.length, replace]);
 
-  // README part 155: the first-visit cards and the one-line area hints. Nothing opens before the account has
-  // loaded (or when it failed to load), so the deck always matches what the account holds.
+  // README parts 155 and 157: the first-visit cards and the one-line area hints. Nothing opens before the account
+  // has loaded (or when it failed to load), and for a promotion account not before its screens said which version
+  // of the product it has, so the cards always match the sidebar the account gets.
   const introKind = dataLoading || dataError
     ? null
     : accountKind({ hasSeo: plan?.entitlements?.seo_autopilot === true, pageCount: pages.length, pageCredits: plan?.pageCredits ?? 0, pageCreditsTotal: plan?.pageCreditsTotal ?? 0 });
   const introMode: PromoMode = !dashV2Enabled(isAdminAccount) || !dashV3Enabled() ? 'classic' : promoMode;
-  const intro = useIntro(user?.email ?? '', introKind, resolveArea(introKind ?? 'pages', requested), introMode);
+  const introReady = introKind === 'pages' || introMode === 'classic' || promoProduct !== null;
+  const intro = useIntro(user?.email ?? '', introKind, resolveArea(introKind ?? 'pages', requested), introMode, introReady);
 
   // Auth resolving — full-screen spinner
   if (authLoading) {
@@ -889,7 +893,7 @@ export default function Dashboard() {
   const bridge: PromoBridge = {
     area: isPromoArea(area) ? area : 'home', go, onMode: setPromoMode,
     page: dataError ? null : includedPage, morePagesLink: kind === 'promo' && !shared,
-    pages: pageList, onMenu: setMenuSwitch,
+    pages: pageList, onMenu: setMenuSwitch, onProduct: setPromoProduct,
   };
 
   // "בואו נתחיל" on the last card: the next setup step when a setup is open (the home in the setup menu), else the home.
@@ -1172,7 +1176,13 @@ export default function Dashboard() {
           {/* One quiet ask to rate us, only at the right moment and never after "not now". */}
           {!shared && area !== 'settings' && <RatingAsk />}
 
-          {kind && intro.deckOpen && <IntroDeck cards={cardsFor(kind)} onClose={intro.closeDeck} onStart={startFromIntro} />}
+          {kind && intro.deckOpen && (
+            <IntroDeck
+              cards={deckCards({ kind, product: promoProduct ?? 'auto', shared })}
+              onClose={intro.closeDeck} onStart={startFromIntro}
+              onOpen={(a) => { intro.closeDeck(); go(a); }}
+            />
+          )}
           {kind && intro.hint && <AreaHint id={intro.hint} onClose={intro.closeHint} />}
 
           {kind === null ? (

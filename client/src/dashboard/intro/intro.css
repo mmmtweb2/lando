@@ -25,12 +25,43 @@
 .intro-card { display: flex; flex-direction: column; align-items: center; text-align: center; animation: introNext .28s cubic-bezier(.2, .8, .2, 1) both; }
 .intro-card[data-dir="-1"] { animation-name: introPrev; }
 .intro-pic {
-  display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 3 / 2; max-height: 220px; margin: 4px 0 24px;
+  display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 2 / 1; max-height: 190px; margin: 4px 0 16px;
   border-radius: 24px; background: radial-gradient(120% 90% at 50% 0%, #F3F6FE 0%, var(--in-panel) 100%);
 }
 .intro-art { width: 86%; height: auto; max-height: 92%; }
 .intro-title { margin: 0; font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; color: var(--in-ink); text-wrap: balance; }
-.intro-line { margin: 8px 0 0; max-width: 22em; text-wrap: balance; font-size: 19px; line-height: 1.5; color: var(--in-text); min-height: 3em; }
+.intro-line { margin: 8px 0 0; max-width: 22em; text-wrap: balance; font-size: 19px; line-height: 1.5; color: var(--in-text); }
+
+/* "אתם / אנחנו": two short lines, who does what on this screen */
+.intro-split { display: flex; flex-direction: column; gap: 8px; width: 100%; margin: 16px 0 0; text-align: start; }
+.intro-split > div { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; }
+.intro-split > div[data-who="you"] { background: #FFF6E5; }
+.intro-split > div[data-who="we"] { background: #EAF8F1; }
+.intro-split dt {
+  flex: none; min-width: 58px; padding: 4px 10px; border-radius: 999px; font-size: 14px; font-weight: 800; text-align: center; color: #fff;
+}
+.intro-split [data-who="you"] dt { background: #9A5B00; }
+.intro-split [data-who="we"] dt { background: #13774F; }
+.intro-split dd { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--in-ink); text-wrap: pretty; }
+
+/* "לפתיחת המסך": small and secondary */
+.intro-open {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px; padding: 0 12px; border-radius: 12px; background: none;
+  font-size: 15px; font-weight: 700; color: var(--in-blue-600); text-decoration: underline; text-underline-offset: 4px;
+}
+.intro-open:hover { background: var(--in-panel); }
+
+/* the summary: what you do (3 things) and what we do (everything else) */
+.intro-sum { display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 16px; text-align: start; }
+.intro-sum section { padding: 14px 16px; border-radius: 18px; }
+.intro-sum section[data-who="you"] { background: #FFF6E5; }
+.intro-sum section[data-who="we"] { background: #EAF8F1; }
+.intro-sum h3 { margin: 0 0 8px; font-size: 17px; font-weight: 800; color: var(--in-ink); }
+.intro-sum ol, .intro-sum ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.intro-sum li { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 500; line-height: 1.4; color: var(--in-ink); }
+.intro-sum li > span { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; }
+.intro-sum [data-who="you"] li > span { background: #9A5B00; }
+.intro-sum [data-who="we"] li > span { background: #13774F; }
 
 .intro-dots { display: flex; justify-content: center; gap: 8px; margin: 24px 0 20px; }
 .intro-dots span { width: 10px; height: 10px; border-radius: 999px; background: #C3CEE8; transition: width .2s ease, background .2s ease; }
@@ -52,7 +83,7 @@
 @media (max-width: 560px) {
   .intro-wrap { align-items: flex-end; padding: 0; }
   .intro-box { max-width: none; max-height: 100dvh; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; animation-name: introSheet; }
-  .intro-pic { margin-bottom: 20px; }
+  .intro-pic { margin-bottom: 14px; max-height: 160px; }
   .intro-title { font-size: 26px; }
   .intro-line { font-size: 18px; }
   .intro-dots { margin: 20px 0 16px; }

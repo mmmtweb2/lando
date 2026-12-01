@@ -16,9 +16,10 @@ export interface Intro {
 
 /**
  * The first-visit cards and the one-line hints, for one account (README part 155).
- * `kind` is null while the account is loading: nothing opens before we know which deck it gets.
+ * `kind` is null while the account is loading, and `ready` is false while the promotion screens have not said
+ * which version of the product the account has: nothing opens by itself before we know which cards it gets.
  */
-export function useIntro(email: string, kind: AccountKind | null, area: AreaId, mode: PromoMode = 'auto'): Intro {
+export function useIntro(email: string, kind: AccountKind | null, area: AreaId, mode: PromoMode = 'auto', ready = true): Intro {
   const stored = useRef<{ email: string; state: IntroState; ok: boolean } | null>(null);
   if (!stored.current || stored.current.email !== email) {
     const r = email ? readIntro(email) : { state: EMPTY_STATE, ok: false };
@@ -33,14 +34,14 @@ export function useIntro(email: string, kind: AccountKind | null, area: AreaId, 
   const [deckOpen, setDeckOpen] = useState(false);
   const autoDone = useRef(false);
   useEffect(() => {
-    if (!kind || autoDone.current || !stored.current) return;
+    if (!kind || !ready || autoDone.current || !stored.current) return;
     autoDone.current = true;
     if (shouldAutoOpen(stored.current.state, kind, stored.current.ok)) {
       // seen the moment it opens: a reload in the middle never brings it back by itself
       save(withDeckSeen(stored.current.state, kind));
       setDeckOpen(true);
     }
-  }, [kind, save]);
+  }, [kind, ready, save]);
 
   const openDeck = useCallback(() => {
     if (kind && stored.current) save(withDeckSeen(stored.current.state, kind));

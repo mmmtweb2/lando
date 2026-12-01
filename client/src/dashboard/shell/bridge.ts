@@ -41,4 +41,9 @@ export interface PromoBridge {
   pages?: PageSummary[];
   /** the sidebar shows the menu switch only while a setup is open (null = no switch) */
   onMenu?: (s: MenuSwitch | null) => void;
+  /**
+   * which version of the product the account has, also while a setup hides the sidebar entries
+   * (the intro cards are built from the full menu, README part 157)
+   */
+  onProduct?: (p: 'auto' | 'legacy') => void;
 }

@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import type { AreaId } from '../shell/areas';
 import { useReducedMotion } from 'framer-motion';
 import IntroArt from './Illustrations';
-import { INTRO_UI, keyDelta, stepCard, swipeDelta, type IntroCard } from './intro';
+import { INTRO_UI, keyDelta, stepCard, swipeDelta } from './intro';
+import type { AreaCard, IntroCard, SummaryCard } from './cards';
 import './intro.css';
 
-// The first-visit cards (README part 155): a modal dialog, one card at a time.
+// The first-visit cards (README parts 155 and 157): a modal dialog, one card at a time.
 // Escape = "דלגו". Arrow keys and a swipe move between cards. Focus stays inside and returns where it was.
 
 interface Props {
@@ -14,9 +16,41 @@ interface Props {
   onClose: () => void;
   /** the last card's one action ("בואו נתחיל"): to the next setup step, or the home */
   onStart: () => void;
+  /** "לפתיחת המסך": closes the deck and opens that area */
+  onOpen?: (area: AreaId) => void;
 }
 
-export default function IntroDeck({ cards, onClose, onStart }: Props) {
+function YouWe({ card }: { card: AreaCard }) {
+  if (!card.you && !card.we) return null;
+  return (
+    <dl className="intro-split">
+      {card.you && <div data-who="you"><dt>{INTRO_UI.you}</dt><dd>{card.you}</dd></div>}
+      {card.we && <div data-who="we"><dt>{INTRO_UI.we}</dt><dd>{card.we}</dd></div>}
+    </dl>
+  );
+}
+
+function Summary({ card, titleId, lineId }: { card: SummaryCard; titleId: string; lineId: string }) {
+  return (
+    <>
+      <h2 id={titleId} className="intro-title">{card.title}</h2>
+      <div id={lineId} className="intro-sum">
+        <section data-who="you">
+          <h3>{card.youTitle}</h3>
+          <ol>{card.you.map((t, k) => <li key={t}><span aria-hidden>{k + 1}</span>{t}</li>)}</ol>
+        </section>
+        <section data-who="we">
+          <h3>{card.weTitle}</h3>
+          <ul>{card.we.map((t) => <li key={t}><span aria-hidden><Check size={14} strokeWidth={3} /></span>{t}</li>)}</ul>
+        </section>
+      </div>
+    </>
+  );
+}
+
+export default function IntroDeck({ cards: given, onClose, onStart, onOpen }: Props) {
+  // the cards are fixed for as long as the deck is open, even if the account's menu changes behind it
+  const [cards] = useState(given);
   const [i, setI] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
   const reduce = useReducedMotion();
@@ -57,7 +91,7 @@ export default function IntroDeck({ cards, onClose, onStart }: Props) {
   // The focus ring shows once the keyboard is used (it starts on the main button, which a mouse user does not need to see).
   const [kbd, setKbd] = useState(false);
 
-  // The keyboard:Escape skips, arrows move, Tab stays inside the dialog.
+  // The keyboard: Escape skips, arrows move, Tab stays inside the dialog.
   const latest = useRef({ move, onClose });
   latest.current = { move, onClose };
   useEffect(() => {
@@ -100,9 +134,19 @@ export default function IntroDeck({ cards, onClose, onStart }: Props) {
 
         <div className="intro-stage" data-reduce={reduce ? 'true' : undefined}>
           <div key={card.id} className="intro-card" data-dir={dir}>
-            <div className="intro-pic"><IntroArt id={card.id} /></div>
-            <h2 id={titleId} className="intro-title">{card.title}</h2>
-            <p id={lineId} className="intro-line">{card.line}</p>
+            {card.kind === 'summary' ? <Summary card={card} titleId={titleId} lineId={lineId} /> : (
+              <>
+                <div className="intro-pic"><IntroArt id={card.art} /></div>
+                <h2 id={titleId} className="intro-title">{card.title}</h2>
+                <p id={lineId} className="intro-line">{card.line}</p>
+                <YouWe card={card} />
+                {onOpen && (
+                  <button type="button" className="intro-open" onClick={() => onOpen(card.area)}>
+                    {INTRO_UI.open}<ArrowLeft size={16} aria-hidden />
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </div>
         <p className="sr-only" aria-live="polite">{`${card.title}. ${INTRO_UI.position(i, n)}`}</p>
