@@ -132,6 +132,8 @@ interface OverviewProps {
    */
   mode?: HomeMode;
   home?: ReactNode;
+  /** "פתק מ-Pagey" at the top of the older home (redesign phase 2) */
+  note?: ReactNode;
 }
 
 function Leads({ summary }: { summary: LeadsSummary }) {
@@ -190,7 +192,7 @@ export function ExtrasScreen({ tasks, email, views, onOpen, onView, onBack }: { 
   );
 }
 
-export function OverviewV3({ tasks, summary, input, email, flash, pastDue, goPlan, onOpen, onRetry, mode = 'legacy', home }: OverviewProps) {
+export function OverviewV3({ tasks, summary, input, email, flash, pastDue, goPlan, onOpen, onRetry, mode = 'legacy', home, note }: OverviewProps) {
   const [onlyMine, setOnlyMine] = useState(false);
   const s = summarize(tasks);
   const rows = visibleRows(tasks, onlyMine);
@@ -205,6 +207,7 @@ export function OverviewV3({ tasks, summary, input, email, flash, pastDue, goPla
       )}
       {mode === 'legacy' && (
         <>
+          {note}
           <SummaryBar s={s} onlyMine={onlyMine} onToggle={() => setOnlyMine((v) => !v)} />
           {tasks.length === 0 ? <RestState /> : rows.length === 0 ? <RestState /> : (
             <section aria-label="משימות החודש">

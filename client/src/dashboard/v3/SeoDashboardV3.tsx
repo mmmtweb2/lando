@@ -27,7 +27,7 @@ import SiteScreen from './autopilot/SiteScreen';
 import ActivityFeed from './autopilot/ActivityFeed';
 import { PostHistory } from './autopilot/NextPostCard';
 import { AutoHome, FirstStep, toPost } from './autopilot/AutoHome';
-import PageyNote from '../pagey/PageyNote';
+import PageyNote, { useNoteHidden } from '../pagey/PageyNote';
 import PageyEmpty from '../pagey/PageyEmpty';
 import { buildPageyNote } from '../pagey/note';
 import { isMemberView } from '../../lib/actingAccount';
@@ -211,6 +211,7 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
   const summary = previewOngoing ? sampleSummary() : data.summary;
   const items = previewOngoing ? sampleItems() : data.items;
   const pastDue = data.input.subscriptionStatus === 'past_due';
+  const [noteHidden, hideNoteNow] = useNoteHidden(email);
 
   // the reviews screen's empty state: "send a review link" is the card right below
   const toKit = () => {
@@ -227,19 +228,24 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
   const member = isMemberView();
   const ok = <T,>(l: { status: string; data?: T }) => (l.status === 'ok' ? (l as { data: T }).data : null);
   const truthData = auto.truth.status === 'ok' ? auto.truth.data : null;
+  // The older screens (no automatic product) get the note too, from what they load: no activity log there,
+  // so it claims nothing done and only names the one thing left.
+  const legacyHome = hmode === 'legacy';
   const note = buildPageyNote({
-    product: 'promo', now: new Date(), member,
-    details: hmode === 'approved' ? { approvedAt: truthData?.approvedAt ?? '' } : hmode === 'pending' ? 'pending' : hmode === 'error' ? 'error' : 'loading',
-    activity: ok(auto.activity), activityFailed: auto.activity.status === 'error',
-    automation: ok(auto.automation), posts: ok(auto.posts),
+    product: 'promo', now: new Date(), member, legacy: legacyHome,
+    details: hmode === 'approved' ? { approvedAt: truthData?.approvedAt ?? '' } : hmode === 'pending' ? 'pending' : legacyHome ? { approvedAt: '' } : hmode === 'error' ? 'error' : 'loading',
+    activity: legacyHome ? null : ok(auto.activity), activityFailed: !legacyHome && auto.activity.status === 'error',
+    automation: legacyHome ? null : ok(auto.automation), posts: legacyHome ? null : ok(auto.posts),
     pendingReplies: previewOngoing ? pendingReplies : data.pendingReplies,
     gbp: auto.gbp, leads: items,
     reviewRequestsThisMonth: data.input.hasBusiness ? data.requestsSent : null,
   });
+  // While the note shows, the home leaves out what would say the same thing ("מה מחכה לכם" / "אין שום דבר…").
+  const noteShown = !!note && !noteHidden;
   const noteEl = (
     <PageyNote
-      note={note} email={email} seo
-      actions={hmode === 'approved' ? {
+      note={note} email={email} seo hidden={noteHidden} onHide={hideNoteNow}
+      actions={hmode === 'approved' || legacyHome ? {
         reconnect: () => go('profile'), resume: () => go('automation'), approve_replies: () => go('reviews'),
         approve_post: toPost, reply_inquiry: () => go('inquiries'), send_review_link: () => go('reviews'),
       } : {}}
@@ -326,11 +332,13 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
               onOpen={(id) => setOpenTask(id as MonthlyId)}
               onRetry={() => { data.reload(); auto.reload(); }}
               mode={hmode}
+              note={legacyHome ? noteEl : undefined}
               home={hmode === 'approved' ? (
                 <>
                   {auto.preview && <SampleBanner />}
                   {noteEl}
                   <AutoHome
+                    noteAsk={noteShown ? note?.ask?.id ?? 'none' : null}
                     auto={auto} summary={summary} items={items} pendingReplies={pendingReplies}
                     onReviews={() => go('reviews')} onProfile={() => go('profile')} onActivity={() => go('activity')} onExtras={() => go('extras')}
                     onRefresh={() => { data.reload(); auto.reload(); }}

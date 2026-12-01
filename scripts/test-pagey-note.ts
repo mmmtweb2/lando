@@ -4,7 +4,7 @@
 // action; and above all: the note never claims work that is not in the data.
 import assert from 'node:assert/strict';
 import {
-  MAX_DONE, NOTE_TITLE, WEEK_MS, buildPageyNote, doneLines, weekKey,
+  MAX_DONE, NOTE_TITLE, WEEK_MS, buildPageyNote, doneLines, ownerPaused, weekKey,
   type PagesNoteInput, type PageyNote, type PromoNoteInput,
 } from '../client/src/dashboard/pagey/note';
 import type { Activity } from '../client/src/dashboard/v3/autopilot/types';
@@ -175,6 +175,33 @@ assert.equal(buildPageyNote(promo({ details: 'error' })), null);
   const ok = buildPageyNote(promo({ member: true, pendingReplies: 3 }))!;
   assert.equal(ok.ask?.id, 'approve_replies', 'approving drafts is allowed to a member');
 }
+
+// ── the older promotion screens (no automatic product): only the one thing left, nothing claimed ──
+{
+  const legacy = (o: Partial<PromoNoteInput> = {}) => promo({ legacy: true, details: { approvedAt: '' }, activity: null, automation: null, posts: null, ...o });
+  // even if records were passed, the older screens have no activity log: nothing is claimed
+  const withRecords = buildPageyNote(legacy({ activity: [act('post_published')] }))!;
+  assert.deepEqual(withRecords.done, [], 'legacy: never "what I did"');
+  assert.equal(buildPageyNote(legacy({ pendingReplies: 2 }))!.ask?.id, 'approve_replies');
+  assert.equal(buildPageyNote(legacy({ leads: [{ created_at: ago(1) }] }))!.ask?.id, 'reply_inquiry');
+  assert.equal(buildPageyNote(legacy({ reviewRequestsThisMonth: 0 }))!.ask?.id, 'send_review_link');
+  assert.equal(buildPageyNote(legacy({ gbp: { enabled: true, connected: false, needsReconnect: true } }))!.ask?.id, 'reconnect');
+  const lm = buildPageyNote(legacy({ member: true, gbp: { enabled: true, connected: false, needsReconnect: true } }))!;
+  assert.equal(lm.ask, null, 'legacy member: no reconnect');
+  assert.match(lm.tail!, /בעלי החשבון/);
+  const calm = buildPageyNote(legacy())!;
+  assert.equal(calm.state, 'quiet');
+  assert.equal(calm.ask, null);
+  for (const nt of [withRecords, calm, buildPageyNote(legacy({ pendingReplies: 1 }))!]) {
+    assert.ok(!CLAIMS.test(text(nt)) && !/פרסם/.test(text(nt)), `legacy claims nothing and promises no publishing: ${text(nt)}`);
+  }
+}
+
+// ── "paused by the owner" (also drives the home banner's paused variant) ──
+assert.equal(ownerPaused({ live: true, postsMode: 'off', repliesMode: 'off' }), true);
+assert.equal(ownerPaused({ live: true, postsMode: 'off', repliesMode: 'approve' }), false);
+assert.equal(ownerPaused({ live: false, postsMode: 'off', repliesMode: 'off' }), false, 'switched off on our side is not the owner pause');
+assert.equal(ownerPaused(null), false);
 
 // ── pages only ──
 assert.equal(buildPageyNote(pages({ failed: true })), null, 'failed to load: no note (the screen shows its own error)');

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Check, ChevronLeft, X } from 'lucide-react';
 import { LandoBot } from '../../components/Lando';
 import { NOTE_DISMISS, NOTE_DONE_TITLE, NOTE_TITLE, hideNote, noteHidden, type NoteActionId, type PageyNote as Note } from './note';
@@ -9,7 +9,20 @@ import './pagey.css';
 // A button shows only when the screen gave a handler for the ask (a screen whose own card already holds the
 // same action leaves it out, so there are never two buttons for one thing).
 
+/**
+ * "הסתרה עד השבוע הבא", as state a screen can hold: the promotion home needs it to know whether the note is on
+ * screen (while it is, the home leaves out the line that would say the same thing).
+ */
+export function useNoteHidden(email: string, now: Date = new Date()): [boolean, () => void] {
+  const [hidden, setHidden] = useState(() => noteHidden(email, now));
+  const hide = useCallback(() => { hideNote(email, new Date()); setHidden(true); }, [email]);
+  return [hidden, hide];
+}
+
 interface Props {
+  /** controlled by the screen (useNoteHidden); without it the note keeps its own */
+  hidden?: boolean;
+  onHide?: () => void;
   note: Note | null;
   email: string;
   /** Pagey SEO: the character with the magnifier badge */
@@ -18,8 +31,9 @@ interface Props {
   now?: Date;
 }
 
-export default function PageyNote({ note, email, seo = false, actions = {}, now = new Date() }: Props) {
-  const [hidden, setHidden] = useState(() => noteHidden(email, now));
+export default function PageyNote({ note, email, seo = false, actions = {}, now = new Date(), hidden: given, onHide }: Props) {
+  const [own, hideOwn] = useNoteHidden(email, now);
+  const hidden = given ?? own;
   if (!note || hidden) return null;
   const act = note.ask ? actions[note.ask.id] : undefined;
   return (
@@ -30,7 +44,7 @@ export default function PageyNote({ note, email, seo = false, actions = {}, now 
       <div className="pg-note-body">
         <div className="pg-note-head">
           <h2 id="pg-note-title">{NOTE_TITLE}</h2>
-          <button type="button" className="pg-note-x" onClick={() => { hideNote(email, now); setHidden(true); }} aria-label={NOTE_DISMISS} title={NOTE_DISMISS}>
+          <button type="button" className="pg-note-x" onClick={() => (onHide ?? hideOwn)()} aria-label={NOTE_DISMISS} title={NOTE_DISMISS}>
             <X size={18} aria-hidden />
           </button>
         </div>

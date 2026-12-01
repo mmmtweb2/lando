@@ -214,6 +214,9 @@ export const BACK_MORE = 'חזרה ל״עוד״';
 /** The home once the product works by itself: what we do first, what the owner may do last. */
 export const HOME = {
   heroTitle: 'אנחנו עובדים בשבילכם',
+  /** publishing switched off by the owner (redesign phase 2): same banner, not "working" */
+  heroPaused: 'Pagey בהפסקה',
+  heroPausedSub: 'לא מתפרסם כלום עד שתפעילו מחדש.',
   heroSince: (date: string) => `מאז ${date}`,
   heroNumber: 'פניות החודש',
   heroNumberNone: 'עדיין אין פניות החודש',

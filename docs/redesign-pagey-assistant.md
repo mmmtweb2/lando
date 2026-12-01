@@ -146,9 +146,12 @@ or errors).
   Fixed sizes (40-64px; 104-118px on intro cards), never over content. Motion = the existing `lando-*` classes, off
   under `prefers-reduced-motion`. Buttons ≥ 44px. No new dependencies, no migration, nothing in payments or auth.
 
-## Open points for Moshe
-- The note's ask and "מה מחכה לכם" on the promotion home can name the same thing (e.g. drafts to approve). The note is
-  the weekly summary; the list stays because the note can be hidden. Hide the list's duplicate while the note shows?
-- With publishing switched off by the owner, the home hero still says "אנחנו עובדים בשבילכם" (unchanged here); the
-  note says Pagey is paused.
-- The legacy promotion home (accounts without the automatic product) has no note yet.
+## PM decisions applied (2.12.2026)
+- **No double message on the promotion home:** while the note is on screen, "מה מחכה לכם" leaves out the item the
+  note already asks for (reconnect / replies / post) and the calm "אין שום דבר שמחכה לכם" line; with nothing else
+  left the card is not shown. Hide the note and the card is back in full (`useNoteHidden`, `Waiting noteAsk`).
+- **Paused banner:** when the owner switched off both posts and replies (`ownerPaused`), the home banner keeps its
+  layout but says "Pagey בהפסקה" / "לא מתפרסם כלום עד שתפעילו מחדש." with a still grey dot instead of the pulse.
+- **The older promotion home** (no automatic product) gets the note too, at the top of its month view. It has no
+  activity log and nothing is published by itself, so the note claims nothing done and only names the one thing left
+  (reconnect, ready review replies, a new inquiry, or a review link this month), or says nothing is urgent.

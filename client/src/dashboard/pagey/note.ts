@@ -71,6 +71,11 @@ export interface PromoNoteInput {
   leads: { created_at: string }[] | null;
   /** review requests sent this calendar month; null = unknown */
   reviewRequestsThisMonth: number | null;
+  /**
+   * The older promotion screens (no automatic product): there is no activity log and nothing is published by
+   * itself, so the note claims nothing done and only names the one thing left.
+   */
+  legacy?: boolean;
 }
 
 export interface PagesNoteInput {
@@ -119,6 +124,10 @@ export function doneLines(activity: Activity[], now: Date): string[] {
 /** Does the Google connection need the owner? */
 const gbpLost = (g: GbpStatus | null) => !!g && g.enabled && (g.needsReconnect || !g.connected);
 
+/** The owner switched off both posts and review replies (publishing is on our side): Pagey is "on a break". */
+export const ownerPaused = (a: Pick<Automation, 'live' | 'postsMode' | 'repliesMode'> | null | undefined): boolean =>
+  !!a && a.live && a.postsMode === 'off' && a.repliesMode === 'off';
+
 // ── the note ──────────────────────────────────────────────────────────────────────
 
 export function buildPageyNote(input: NoteInput): PageyNote | null {
@@ -144,12 +153,14 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
     };
   }
 
+  if (d.legacy) return legacyNote(d);
+
   const done = d.activity ? doneLines(d.activity, d.now) : [];
   const justStarted = inWeek(d.details.approvedAt, d.now);
   const lost = gbpLost(d.gbp);
   const a = d.automation;
   const notOpen = !!a && !a.live;
-  const ownerPaused = !!a && a.live && a.postsMode === 'off' && a.repliesMode === 'off';
+  const paused = ownerPaused(a);
   const postWaits = !!a && a.live && a.postsMode === 'approve' && (d.posts ?? []).some((p) => p.status === 'scheduled');
   const newLeads = (d.leads ?? []).filter((l) => inWeek(l.created_at, d.now)).length;
 
@@ -159,7 +170,7 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
   if (lost) {
     if (d.member) tail = 'החיבור לכרטיס בגוגל נותק. רק בעלי החשבון יכולים לחבר אותו מחדש.';
     else ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק, ובלי חיבור אני לא יכול לפרסם.', cta: 'לחיבור מחדש' };
-  } else if (ownerPaused) {
+  } else if (paused) {
     ask = { id: 'resume', text: 'הפוסטים והתשובות לביקורות כבויים בהגדרות.', cta: 'להפעלה מחדש' };
   }
   if (!ask && !lost) {
@@ -170,7 +181,7 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
       ask = { id: 'approve_post', text: 'הפוסט הבא מוכן ומחכה לאישור שלכם.', cta: 'לאישור הפוסט' };
     } else if (newLeads > 0) {
       ask = { id: 'reply_inquiry', text: count(newLeads, 'הגיעה אליכם פנייה חדשה. כדאי לחזור ללקוח מהר.', (x) => `הגיעו אליכם ${x} פניות חדשות. כדאי לחזור אליהן מהר.`), cta: 'לפניות' };
-    } else if (d.reviewRequestsThisMonth === 0 && !notOpen && !ownerPaused) {
+    } else if (d.reviewRequestsThisMonth === 0 && !notOpen && !paused) {
       ask = { id: 'send_review_link', text: 'החודש עוד לא נשלח קישור לביקורת. לקוח מרוצה אחד, ביקורת אחת חדשה.', cta: 'לשליחת קישור' };
     }
   }
@@ -179,7 +190,7 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
   if (notOpen) {
     return { state: 'paused', mood: 'question', lead: 'הפרסום האוטומטי עוד לא נפתח בחשבון, ולכן עוד לא פרסמתי בשבילכם. נעדכן אתכם כשזה יתחיל.', done, ask, tail };
   }
-  if (ownerPaused) {
+  if (paused) {
     return { state: 'paused', mood: 'question', lead: done.length ? 'זה מה שעשיתי בשבוע האחרון:' : 'אני בהפסקה כרגע, לפי הבחירה שלכם. בינתיים לא אפרסם כלום.', done, ask, tail };
   }
   if (lost) {
@@ -200,6 +211,28 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
   }
   const next = (d.posts ?? []).some((p) => p.status === 'scheduled');
   return { state: 'quiet', mood: 'working', lead: 'בשבוע האחרון לא נרשמו פעולות שלי.', done, ask: null, tail: next ? 'הפוסט הבא כבר מתוזמן. אין שום דבר שמחכה לכם.' : 'אין שום דבר שמחכה לכם.' };
+}
+
+/** The older promotion screens: no activity log, nothing published by itself. Only the one thing left. */
+function legacyNote(d: PromoNoteInput): PageyNote {
+  const lost = gbpLost(d.gbp);
+  const newLeads = (d.leads ?? []).filter((l) => inWeek(l.created_at, d.now)).length;
+  let ask: NoteAsk | null = null;
+  let tail: string | null = null;
+  if (lost) {
+    if (d.member) tail = 'החיבור לכרטיס בגוגל נותק. רק בעלי החשבון יכולים לחבר אותו מחדש.';
+    else ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק. כדאי לחבר אותו מחדש.', cta: 'לחיבור מחדש' };
+  } else if ((d.pendingReplies ?? 0) > 0) {
+    const k = d.pendingReplies!;
+    ask = { id: 'approve_replies', text: count(k, 'יש תשובה מוכנה לביקורת, שמחכה לכם.', (x) => `יש ${x} תשובות מוכנות לביקורות, שמחכות לכם.`), cta: 'לתשובות' };
+  } else if (newLeads > 0) {
+    ask = { id: 'reply_inquiry', text: count(newLeads, 'הגיעה אליכם פנייה חדשה. כדאי לחזור ללקוח מהר.', (x) => `הגיעו אליכם ${x} פניות חדשות. כדאי לחזור אליהן מהר.`), cta: 'לפניות' };
+  } else if (d.reviewRequestsThisMonth === 0) {
+    ask = { id: 'send_review_link', text: 'החודש עוד לא נשלח קישור לביקורת. לקוח מרוצה אחד, ביקורת אחת חדשה.', cta: 'לשליחת קישור' };
+  }
+  if (ask) return { state: 'attention', mood: 'pointing', lead: 'הנה הדבר האחד שהכי חשוב השבוע:', done: [], ask, tail };
+  if (tail) return { state: 'attention', mood: 'question', lead: 'דבר אחד שכדאי לדעת השבוע:', done: [], ask: null, tail };
+  return { state: 'quiet', mood: 'working', lead: 'אין שום דבר דחוף השבוע.', done: [], ask: null, tail: 'כשיהיה משהו שמחכה לכם, אכתוב אותו כאן.' };
 }
 
 function pagesNote(d: PagesNoteInput): PageyNote | null {
