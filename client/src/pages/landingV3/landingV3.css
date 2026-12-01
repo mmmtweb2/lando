@@ -379,18 +379,42 @@
 .lp3 .top .brand{min-width:0;flex:1 1 auto;overflow:hidden}
 .lp3 .top .brand b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .lp3 .top-cta{flex:none}
-.lp3 .lsw{display:flex;align-items:center;flex:none;border:1px solid var(--rule);border-radius:999px;padding:2px}
-.lp3 .lsw a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 12px;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:var(--muted)}
-.lp3 .lsw a:hover{color:var(--ink)}
-.lp3 .lsw a.on{background:var(--ink);color:var(--paper)}
-.lp3 .lsw a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* README part 156: one compact button (globe + current language) that opens a small menu:
+   a popover under the button on a wide screen, a bottom sheet on a phone. */
+.lp3 .lsw{position:relative;flex:none}
+.lp3 .lsw-btn{display:inline-flex;align-items:center;gap:6px;min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:14px;font-weight:700;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lp3 .lsw-btn:hover,.lp3 .lsw.open .lsw-btn{border-color:var(--ink)}
+.lp3 .lsw-btn:focus-visible,.lp3 .lsw-pop a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.lp3 .lsw-globe{flex:none;opacity:.85}
+.lp3 .lsw-caret{flex:none;opacity:.6;transition:transform .15s}
+.lp3 .lsw.open .lsw-caret{transform:rotate(180deg)}
 .lp3 .lsw .short{display:none}
+.lp3 .lsw-scrim{display:none}
+.lp3 .lsw-pop{position:absolute;top:calc(100% + 8px);inset-inline-end:0;z-index:30;min-width:210px;padding:6px;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:14px;box-shadow:0 12px 32px rgba(15,23,42,.16),0 2px 6px rgba(15,23,42,.08)}
+.lp3 .lsw-pop[hidden]{display:none}
+.lp3 .lsw-head{display:none}
+.lp3 .lsw-pop [role="menu"]{display:flex;flex-direction:column;gap:2px}
+.lp3 .lsw-pop a{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:10px;text-decoration:none;font-size:15px;font-weight:600;color:var(--ink);text-align:start}
+.lp3 .lsw-pop a:hover,.lp3 .lsw-pop a:focus-visible{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.lp3 .lsw-pop a.on{font-weight:800}
+.lp3 .lsw-pop .nm{flex:1 1 auto;text-align:start}   /* each name isolated in its own direction (bdi), all aligned to the page start */
+.lp3 .lsw-pop .dr{flex:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e}
+.lp3 .lsw-pop .ck{flex:none;display:inline-flex;width:18px;color:var(--accent)}
+.lp3 .top:has(.lsw.open){z-index:80}
 @media (max-width:859px){
-.lp3 .lsw .full{display:none}
-.lp3 .lsw .short{display:inline}
-.lp3 .lsw a{padding:0 6px;font-size:13px}
 .lp3 .top .btn.sm{padding:8px 12px;font-size:13px}
 }
+@media (max-width:599px){
+.lp3 .lsw .full{display:none}
+.lp3 .lsw .short{display:inline}
+.lp3 .lsw-btn{padding:0 10px;font-size:13px;gap:5px}
+.lp3 .lsw-scrim{display:block;position:fixed;inset:0;z-index:79;background:rgba(15,23,42,.45)}
+.lp3 .lsw-pop{position:fixed;top:auto;bottom:0;inset-inline:0;z-index:80;min-width:0;padding:8px 14px calc(18px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-width:1px 0 0;box-shadow:0 -10px 32px rgba(15,23,42,.22)}
+.lp3 .lsw-pop::before{content:"";display:block;width:40px;height:4px;margin:2px auto 10px;border-radius:2px;background:var(--rule)}
+.lp3 .lsw-head{display:block;margin:0 4px 6px;font-size:13px;font-weight:700;color:var(--muted)}
+.lp3 .lsw-pop a{min-height:52px;font-size:17px;padding:0 14px}
+}
+@media (prefers-reduced-motion:reduce){.lp3 .lsw-caret{transition:none}}
 /* a phone with the switch: the header keeps the name and the switch; the opening and the floating button carry the action */
 @media (max-width:599px){.lp3 .top.has-lsw .top-cta{display:none}}
 @media (max-width:420px){.lp3 .top .brand img{display:none}}

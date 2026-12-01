@@ -80,6 +80,7 @@ const SEO_HEADINGS: Record<string, { about: string; services: string; benefits: 
   he: { about: 'קצת עלינו', services: 'השירותים שלנו', benefits: 'למה לבחור בנו', faq: 'שאלות נפוצות' },
   fr: { about: 'À propos', services: 'Nos services', benefits: 'Pourquoi nous choisir', faq: 'Questions fréquentes' },
   en: { about: 'About us', services: 'Our services', benefits: 'Why choose us', faq: 'Frequently asked questions' },
+  ru: { about: 'О нас', services: 'Наши услуги', benefits: 'Почему выбирают нас', faq: 'Частые вопросы' },
 };
 
 export interface SeoLangOptions { lang?: string; dir?: 'rtl' | 'ltr' }

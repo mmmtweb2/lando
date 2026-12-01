@@ -257,7 +257,9 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
     '--paper': pal.paper, '--ink': pal.ink, '--primary': pal.primary, '--primary-ink': pal.primaryInk,
     '--accent': pal.accent, '--accent-ink': pal.accentInk, '--on-accent': pal.onAccent, '--hi': pal.hi,
     '--rule': pal.rule, '--muted': pal.muted, '--band-accent': pal.bandAccent,
-    '--head': c.headingFont, '--body': c.bodyFont,
+    // README part 156: Heebo, Assistant and Frank Ruhl Libre have no Cyrillic. Rubik (already loaded) does, so
+    // Russian letters fall back to it instead of the browser's default serif; Hebrew and Latin are unchanged.
+    '--head': `${c.headingFont}, "Rubik", system-ui, sans-serif`, '--body': `${c.bodyFont}, "Rubik", system-ui, sans-serif`,
     '--img-r': dial.imgR, '--plate-r': dial.plateR, '--pill': dial.pill, '--img-f': 'none',
     '--toppad': `${c.topPad}px`, '--cut': '34px',
   } as CSSProperties;

@@ -162,7 +162,7 @@ export async function servePageWithOgTags(req: Request, res: Response): Promise<
     viewContent?.hero?.subtitle ||
     viewContent?.hero?.slogan ||
     viewContent?.about?.content?.slice(0, 150) ||
-    (lang === 'fr' ? 'Page professionnelle' : lang === 'en' ? 'Business page' : 'דף נחיתה מקצועי');
+    (lang === 'fr' ? 'Page professionnelle' : lang === 'en' ? 'Business page' : lang === 'ru' ? 'Страница компании' : 'דף נחיתה מקצועי');
 
   let whiteLabel = false;
   if (page.owner_email) {

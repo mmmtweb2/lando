@@ -1,10 +1,10 @@
-// Page languages UI (README part 142): the visitor's language switch at the top of the page, and the owner's
+// Page languages UI (README parts 142, 156): the visitor's language menu at the top of the page, and the owner's
 // languages panel in the editor ("הוספת שפה", "עדכון התרגום", "אישור ופרסום"). Owner texts are Hebrew; the
-// switch shows each language in its own name.
-import { useState } from 'react';
+// menu shows each language in its own name.
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Languages, Loader2, X } from 'lucide-react';
 import { authFetch } from '../../lib/api';
-import { LANGUAGES, SOURCE_LANG, TRANSLATION_LANGS, langPath, type LangCode } from '../../i18n/landingLanguages';
+import { LANGUAGES, SOURCE_LANG, TRANSLATION_LANGS, langMenuItems, type LangCode } from '../../i18n/landingLanguages';
 
 export interface PageTranslation {
   lang: string;
@@ -18,27 +18,107 @@ export interface PageTranslation {
   approved_at?: string | null;
 }
 
-// ─── Visitor switch ───────────────────────────────────────────────────────────
+// ─── Visitor language menu (README part 156) ──────────────────────────────────
 
-/** Links to every language this viewer may see. Real links (with hreflang), so they work without script too. */
-export function LangSwitch({ current, langs, base, label, onPick }: {
-  current: string; langs: string[]; base: string; label: string; onPick: (lang: string, href: string) => void;
+const GlobeIcon = () => (
+  <svg className="lsw-globe" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <circle cx="12" cy="12" r="9.25" />
+    <path d="M2.75 12h18.5" />
+    <path d="M12 2.75c2.6 2.6 3.9 5.7 3.9 9.25s-1.3 6.65-3.9 9.25c-2.6-2.6-3.9-5.7-3.9-9.25S9.4 5.35 12 2.75z" />
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"
+    strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+);
+
+/**
+ * One compact button (globe + the current language) that opens a small menu of the languages this viewer may
+ * see, each in its own name: a popover on a wide screen, a bottom sheet on a phone (CSS). Items are real links
+ * (href, hreflang, lang), so a middle click or no script still works. Menu-button keyboard pattern: Enter /
+ * Space / ArrowDown open on the current item, ArrowUp on the last; arrows, Home and End move; Escape closes
+ * and returns focus to the button; Tab closes.
+ */
+export function LangMenu({ current, langs, base, label, drafts = [], onPick }: {
+  current: string; langs: string[]; base: string; label: string; drafts?: string[]; onPick: (lang: string, href: string) => void;
 }) {
-  if (langs.length < 2) return null;
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const focusOnOpen = useRef<number | null>(null);
+  const uid = useId();
+  const items = langMenuItems(current, langs, base, drafts);
+  const cur = items.find((i) => i.current) ?? items[0];
+  const curIndex = Math.max(0, items.findIndex((i) => i.current));
+
+  useEffect(() => {
+    if (!open) return;
+    if (focusOnOpen.current !== null) { itemRefs.current[focusOnOpen.current]?.focus(); focusOnOpen.current = null; }
+    const onDown = (e: PointerEvent) => { if (!rootRef.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [open]);
+
+  if (items.length < 2) return null;
+
+  const openAt = (i: number) => { focusOnOpen.current = i; setOpen(true); };
+  const close = (refocus = true) => { setOpen(false); if (refocus) btnRef.current?.focus(); };
+  const move = (i: number) => itemRefs.current[(i + items.length) % items.length]?.focus();
+
+  const onButtonKey = (e: ReactKeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAt(curIndex); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); openAt(items.length - 1); }
+    else if (e.key === 'Escape' && open) { e.preventDefault(); close(); }
+  };
+  const onMenuKey = (e: ReactKeyboardEvent) => {
+    const at = itemRefs.current.findIndex((el) => el === document.activeElement);
+    switch (e.key) {
+      case 'ArrowDown': e.preventDefault(); move(at + 1); break;
+      case 'ArrowUp': e.preventDefault(); move(at - 1); break;
+      case 'Home': e.preventDefault(); move(0); break;
+      case 'End': e.preventDefault(); move(items.length - 1); break;
+      case 'Escape': e.preventDefault(); close(); break;
+      case 'Tab': setOpen(false); break;
+      case ' ': if (at >= 0) { e.preventDefault(); itemRefs.current[at]?.click(); } break;
+      default:
+    }
+  };
+
   return (
-    <nav className="lsw" aria-label={label}>
-      {langs.map((l) => {
-        const cfg = LANGUAGES[l as LangCode];
-        const href = langPath(base, l);
-        const on = l === current;
-        return (
-          <a key={l} href={href} lang={l} hrefLang={l} aria-current={on ? 'page' : undefined} className={on ? 'on' : undefined}
-            onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onPick(l, href); }}>
-            <span className="full">{cfg.native}</span><span className="short" aria-hidden="true">{cfg.short}</span>
-          </a>
-        );
-      })}
-    </nav>
+    <div className={`lsw${open ? ' open' : ''}`} ref={rootRef}>
+      <button ref={btnRef} type="button" className="lsw-btn" id={`${uid}-b`}
+        aria-haspopup="menu" aria-expanded={open} aria-controls={`${uid}-m`} aria-label={`${label}: ${cur.native}`}
+        onClick={() => (open ? setOpen(false) : openAt(curIndex))} onKeyDown={onButtonKey}>
+        <GlobeIcon />
+        <span className="full" lang={cur.code}>{cur.native}</span>
+        <span className="short" lang={cur.code} aria-hidden="true">{cur.short}</span>
+        <svg className="lsw-caret" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+      {open && <div className="lsw-scrim" aria-hidden="true" onClick={() => close(false)} />}
+      <div className="lsw-pop" hidden={!open}>
+        <p className="lsw-head" aria-hidden="true">{label}</p>
+        <div role="menu" id={`${uid}-m`} aria-labelledby={`${uid}-b`} aria-orientation="vertical" onKeyDown={onMenuKey}>
+          {items.map((it, i) => (
+            <a key={it.code} ref={(el) => { itemRefs.current[i] = el; }} role="menuitemradio" aria-checked={it.current} tabIndex={-1}
+              href={it.href} lang={it.code} hrefLang={it.code} className={it.current ? 'on' : undefined}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+                e.preventDefault();
+                setOpen(false);
+                if (it.current) { btnRef.current?.focus(); return; }
+                onPick(it.code, it.href);
+              }}>
+              <span className="nm"><bdi dir={it.dir}>{it.native}</bdi></span>
+              {it.draft && <span className="dr" lang="he" dir="rtl">טיוטה</span>}
+              <span className="ck">{it.current && <CheckIcon />}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 

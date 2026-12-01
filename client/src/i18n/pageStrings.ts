@@ -2,7 +2,7 @@
 // The page's own texts (headline, services, FAQ...) are translated per page; these are the words around them:
 // buttons, fallback headings, the lead form, the legal block. The Hebrew entries are exactly the words the page
 // always used. The legal block is a static, faithful translation of the Hebrew template (never generated).
-// Adding a language later (Russian, Arabic) = one more entry here + `enabled` in both landingLanguages files.
+// Adding a language later (Arabic) = one more entry here + `enabled` in both landingLanguages files.
 import { HEALTH_HEADINGS, formatLanguages } from '../config/pageCategory';
 import type { LangCode } from './landingLanguages';
 
@@ -305,7 +305,94 @@ const EN: PageStrings = {
   },
 };
 
-export const PAGE_STRINGS: Partial<Record<LangCode, PageStrings>> = { he: HE, fr: FR, en: EN };
+// Russian (README part 156). The legal block is a static, faithful translation of the Hebrew template. The business
+// name is a fixed name that is not declined, so every sentence keeps it in the nominative ("N считает…", "(N)").
+const ruCount = (n: number) => {
+  const m10 = n % 10, m100 = n % 100;
+  const word = m10 === 1 && m100 !== 11 ? 'отзыв' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'отзыва' : 'отзывов';
+  return `${n.toLocaleString('ru-RU')} ${word}`;
+};
+
+const RU: PageStrings = {
+  langNavLabel: 'Язык страницы',
+  skipToContent: 'Перейти к содержанию',
+  call: 'Позвонить',
+  askOnWhatsApp: 'Спросить в WhatsApp',
+  aboutFallback: 'Наша история',
+  gallery: 'Галерея',
+  visit: 'Приходите к нам',
+  waze: 'Маршрут в Waze',
+  waPreview: 'Сообщение, которое будет отправлено в WhatsApp',
+  waFab: 'Напишите нам',
+  waFabLabel: 'Открыть чат в WhatsApp',
+  headings: { services: 'Что мы предлагаем', process: 'Как это работает', testimonials: 'Что о нас говорят', faq: 'Частые вопросы' },
+  health: {
+    services: 'Наши процедуры', team: 'Врач и команда', teamNoPeople: 'О клинике', testimonials: 'Что говорят наши пациенты',
+    process: 'Первый визит', faq: 'Вопросы перед визитом', visit: 'Полезная информация', beforeAfter: 'До и после',
+  },
+  closingGeneral: (name) => `Готовы начать? ${name} ждёт вас.`,
+  closingHealth: 'Будем рады вам помочь',
+  ctaDefault: 'Связаться с нами',
+  waDefault: (name) => `Здравствуйте, пишу со страницы «${name}». Хотелось бы узнать подробности.`,
+  waService: (title) => `Здравствуйте, хотелось бы узнать подробнее: ${title}`,
+  waChildSuffix: (page) => ` (страница: ${page})`,
+  license: 'Номер лицензии: ',
+  guide: { address: 'Адрес', hours: 'Часы работы', parking: 'Парковка', accessibility: 'Доступность', areas: 'Районы обслуживания' },
+  reviews: {
+    fromGoogle: 'Отзывы в Google', outOf: 'из 5', count: (n) => (n === 1 ? '1 отзыв' : ruCount(n)),
+    seeAll: 'Все отзывы в Google', anonymous: 'Пользователь Google', stars: (n) => `${n} из 5 звёзд`, locale: 'ru-RU',
+  },
+  days: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
+  attrs: {
+    has_wheelchair_accessible_entrance: 'Вход, доступный для инвалидных колясок',
+    has_wheelchair_accessible_restroom: 'Туалет, доступный для инвалидных колясок',
+    has_wheelchair_accessible_seating: 'Места, доступные для инвалидных колясок',
+    has_wheelchair_accessible_parking: 'Парковка для людей с инвалидностью',
+    has_wheelchair_accessible_elevator: 'Лифт, доступный для инвалидных колясок',
+    has_hearing_loop: 'Индукционная петля',
+    has_free_parking_lot: 'Бесплатная парковка',
+    has_paid_parking_lot: 'Платная парковка',
+    has_free_street_parking: 'Бесплатная парковка на улице',
+    has_paid_street_parking: 'Платная парковка на улице',
+    has_free_parking_garage: 'Бесплатный крытый паркинг',
+    has_paid_parking_garage: 'Платный крытый паркинг',
+    has_valet_parking: 'Парковка с водителем (валет)',
+  },
+  spokenLine: (l) => { const s = list(l, 'и'); return s ? `Говорим на ${s}` : ''; },
+  baNote: 'Результаты у разных людей различаются.',
+  credit: 'Создано в Pagey',
+  altFallback: (name) => (name.trim() ? `Фото работы: ${name.trim().slice(0, 60)}` : 'Фото нашей работы'),
+  lead: {
+    kicker: 'Оставьте контакты', heading: 'Мы скоро с вами свяжемся', sentTitle: 'Ваши данные получены.',
+    sentBody: 'Мы свяжемся с вами в ближайшее время.',
+    draftNote: 'Эта страница пока черновик. Форму нельзя отправить, пока страница не опубликована.',
+    name: 'Имя и фамилия', namePh: 'Ваше имя', phone: 'Телефон', email: 'Эл. почта (необязательно)', message: 'Сообщение (необязательно)',
+    messagePh: 'Расскажите, чем мы можем помочь', submit: 'Отправить', sending: 'Отправка…',
+    privacy: (name) => `Ваши данные получает ${name || 'владелец бизнеса'}, чтобы связаться с вами; они хранятся в системе Pagey, которой пользуется этот бизнес. Предоставлять их не обязательно.`,
+    errGeneric: 'Не удалось отправить данные. Попробуйте ещё раз.', errInvalid: 'Проверьте данные и попробуйте ещё раз.',
+    errClosed: 'Сейчас эта страница не принимает обращения.', errTooMany: 'Слишком много отправок за короткое время. Попробуйте позже.',
+  },
+  legal: {
+    toggle: 'Условия использования и доступность',
+    termsTitle: 'Условия использования',
+    terms: (n) => [
+      `Эту страницу ведёт ${n}; она предназначена для предоставления информации о бизнесе и для обращения к нему. Информация на странице, включая описания услуг, цены, часы работы и наличие, предоставляется «как есть» и может время от времени меняться. Она не является обязывающим предложением, профессиональной консультацией или обязательством оказать услугу, и на неё не следует полагаться вместо прямого уточнения у владельца страницы (${n}).`,
+      `Обращение через форму обратной связи или по контактным данным, указанным на странице, означает согласие с тем, что ${n} использует переданные вами данные, чтобы связаться с вами и ответить на ваше обращение. Не указывайте в форме конфиденциальную информацию, которая не нужна для обращения.`,
+      `Ссылки на внешние сайты или страницы, если они есть на странице, приводятся только для вашего удобства. ${n} не контролирует их содержание и не несёт за него ответственности. Содержание страницы, включая тексты, изображения, логотип и товарные знаки, предназначено для использования владельцем страницы (${n}); его запрещено копировать или использовать в коммерческих целях без разрешения. К использованию страницы применяются законы Государства Израиль.`,
+    ],
+    accTitle: 'Заявление о доступности',
+    acc: (n) => [
+      `${n} считает важным обслуживать всех, в том числе людей с инвалидностью, и работает над улучшением доступности страницы в соответствии с израильским Законом о равных правах людей с инвалидностью 5758-1998 и принятыми на его основании постановлениями.`,
+      'Страница создана на платформе, поддерживающей доступность: содержание на русском языке, читаемое слева направо (также есть версия на иврите), семантическая структура заголовков, поля формы с подписями, альтернативный текст для изображений, навигация с клавиатуры и отображение, адаптированное к разным размерам экрана и к увеличению масштаба в браузере. Однако страница ещё не проходила внешний аудит доступности и не заявляет о полном соответствии израильскому стандарту SI 5568; некоторые элементы могут быть доступны не полностью.',
+    ],
+    accContactLead: 'Возникли трудности при использовании страницы? Свяжитесь с нами, и мы постараемся всё исправить.',
+    contactPhone: 'Телефон', contactEmail: 'Эл. почта', contactForm: 'через форму обратной связи на этой странице', address: 'Адрес',
+    responsibility: (n) => `Ответственность за содержание страницы и её доступность несёт ${n} — владелец страницы.`,
+    defaultName: 'владелец бизнеса',
+  },
+};
+
+export const PAGE_STRINGS: Partial<Record<LangCode, PageStrings>> = { he: HE, fr: FR, en: EN, ru: RU };
 
 /** The words for a page language; Hebrew when a language has no entry yet. */
 export function pageStrings(lang: string | null | undefined): PageStrings {

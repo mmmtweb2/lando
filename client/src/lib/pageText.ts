@@ -32,16 +32,17 @@ export function isolate(text: string): string {
 /** Text with every direction-control character removed (they must never reach a URL, a message or a file). */
 export const stripBidi = (text: string): string => text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
 
-export type TitleLang = 'he' | 'en' | 'fr';
+export type TitleLang = 'he' | 'en' | 'fr' | 'ru';
 
 /** Words added after a bare business name, so the tab and Google read "<name> | <what this page is>". */
 export const TITLE_FALLBACK_DESCRIPTOR: Readonly<Record<TitleLang, string>> = {
   he: 'דף העסק',
   en: 'Business page',
   fr: 'Page de l’entreprise',
+  ru: 'Страница компании',
 };
 
-const DEFAULT_NAME: Readonly<Record<TitleLang, string>> = { he: 'דף נחיתה', en: 'Landing page', fr: 'Page' };
+const DEFAULT_NAME: Readonly<Record<TitleLang, string>> = { he: 'דף נחיתה', en: 'Landing page', fr: 'Page', ru: 'Страница' };
 
 export interface PageTitleInput {
   /** ai_content.seo_title (already in the page's language). */
@@ -68,7 +69,7 @@ const clip = (s: string, max: number) => {
  * with a Latin word gets a leading RLM, so the tab shows it right-to-left.
  */
 export function buildPageTitle(input: PageTitleInput): string {
-  const lang: TitleLang = input.lang === 'en' || input.lang === 'fr' ? input.lang : 'he';
+  const lang: TitleLang = input.lang === 'en' || input.lang === 'fr' || input.lang === 'ru' ? input.lang : 'he';
   const name = (input.businessName ?? '').replace(/\s+/g, ' ').trim();
   const seo = (input.seoTitle ?? '').replace(/\s+/g, ' ').trim();
   let base: string;

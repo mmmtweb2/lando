@@ -26,7 +26,7 @@ const TAB_KEY = 'pagey_admin_tab';
 
 const CATEGORY_HE: Record<string, string> = { general: 'כללי', health: 'בריאות', professional: 'שירותים מקצועיים', nonprofit: 'עמותה', arts_events: 'אמנים ואירועים', food: 'אוכל ואירוח', beauty: 'יופי וטיפוח', trades: 'בעלי מלאכה' };
 
-/** Bring an existing page up to date: the matching template, and French/English (README part 145). */
+/** Bring an existing page up to date: the matching template, and French/English/Russian (README parts 145, 156). */
 function PageUpgrade({ id, adminFetch }: { id: string; adminFetch: (u: string, i?: RequestInit) => Promise<Response> }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -46,6 +46,7 @@ function PageUpgrade({ id, adminFetch }: { id: string; adminFetch: (u: string, i
       <button type="button" disabled={!!busy} onClick={() => void run('cat', `/api/admin/pages/${id}/category`)} className="text-[#3B5BDB] underline disabled:opacity-50">{busy === 'cat' ? 'מזהה…' : 'תבנית לפי סוג העסק'}</button>
       <button type="button" disabled={!!busy} onClick={() => void run('fr', `/api/admin/pages/${id}/translations`, { lang: 'fr' })} className="text-[#3B5BDB] underline disabled:opacity-50">{busy === 'fr' ? 'מתרגם…' : '+ צרפתית'}</button>
       <button type="button" disabled={!!busy} onClick={() => void run('en', `/api/admin/pages/${id}/translations`, { lang: 'en' })} className="text-[#3B5BDB] underline disabled:opacity-50">{busy === 'en' ? 'מתרגם…' : '+ אנגלית'}</button>
+      <button type="button" disabled={!!busy} onClick={() => void run('ru', `/api/admin/pages/${id}/translations`, { lang: 'ru' })} className="text-[#3B5BDB] underline disabled:opacity-50">{busy === 'ru' ? 'מתרגם…' : '+ רוסית'}</button>
       <button type="button" disabled={!!busy} title="כותב מחדש את כל הטקסטים מכרטיס העסק ושומר מיד. המלצות שבעל הדף כתב, הצוות, התמונות והעיצוב נשארים."
         onClick={() => { if (window.confirm('לעדכן את כל הטקסטים בדף לפי כרטיס העסק? השינוי נשמר מיד.')) void run('refresh', `/api/admin/pages/${id}/refresh-from-card`); }}
         className="text-[#3B5BDB] underline disabled:opacity-50">{busy === 'refresh' ? 'כותב…' : 'עדכון טקסטים לפי הכרטיס'}</button>

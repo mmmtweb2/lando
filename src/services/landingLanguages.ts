@@ -24,7 +24,7 @@ export interface LangConfig {
   /** English name, for the translation prompt. */
   english: string;
   ogLocale: string;
-  /** Enabled = the owner can add it and visitors can be served it. Russian and Arabic are ready but off. */
+  /** Enabled = the owner can add it and visitors can be served it. Arabic is ready but off. */
   enabled: boolean;
 }
 
@@ -34,9 +34,10 @@ export const LANGUAGES: Record<LangCode, LangConfig> = {
   he: { code: 'he', dir: 'rtl', heName: 'עברית', native: 'עברית', english: 'Hebrew', ogLocale: 'he_IL', enabled: true },
   fr: { code: 'fr', dir: 'ltr', heName: 'צרפתית', native: 'Français', english: 'French', ogLocale: 'fr_FR', enabled: true },
   en: { code: 'en', dir: 'ltr', heName: 'אנגלית', native: 'English', english: 'English', ogLocale: 'en_US', enabled: true },
-  // Ready for later, by config only (the database already accepts them): switch `enabled` on and add the
+  // Russian: on since README part 156.
+  ru: { code: 'ru', dir: 'ltr', heName: 'רוסית', native: 'Русский', english: 'Russian', ogLocale: 'ru_RU', enabled: true },
+  // Ready for later, by config only (the database already accepts it): switch `enabled` on and add the
   // strings in client/src/i18n/pageStrings.ts. Arabic is right-to-left: the page keeps its RTL layout.
-  ru: { code: 'ru', dir: 'ltr', heName: 'רוסית', native: 'Русский', english: 'Russian', ogLocale: 'ru_RU', enabled: false },
   ar: { code: 'ar', dir: 'rtl', heName: 'ערבית', native: 'العربية', english: 'Arabic', ogLocale: 'ar_AR', enabled: false },
 };
 
@@ -373,7 +374,7 @@ export function validateTranslation(source: Record<string, string>, output: unkn
   return res;
 }
 
-// ─── Health tone in French and English ────────────────────────────────────────
+// ─── Health tone in French, English and Russian ───────────────────────────────
 
 // A short list, in the spirit of lintHealthCopy (healthCopy.ts): promises, "painless", sales words, superlatives.
 const FOREIGN_HEALTH_RULES: Record<string, RegExp[]> = {
@@ -385,6 +386,13 @@ const FOREIGN_HEALTH_RULES: Record<string, RegExp[]> = {
   en: [
     /\bguarantee(?:d|s)?\b/i, /\bpain[- ]?(?:free|less)\b/i, /\bno pain\b/i, /\bthe best\b/i, /\bnumber one\b|#\s?1\b|\bno\.?\s?1\b/i,
     /\bfree\b/i, /\bdiscount(?:s)?\b/i, /\bmiracle\b/i, /\brevolutionary\b/i, /\b100\s?%/, /\bperfect(?:ly)?\b/i,
+  ],
+  // Cyrillic: `\b` only knows Latin letters, so a word starts after a non-letter ((?<!\p{L}), flag u).
+  ru: [
+    /(?<!\p{L})гарант\p{L}*/iu, /(?<!\p{L})безболезненн\p{L}*/iu, /(?<!\p{L})без (?:всякой |какой-либо )?боли(?!\p{L})/iu,
+    /(?<!\p{L})лучш(?:ий|ая|ее|ие|его|ей|их|ую)(?!\p{L})/iu, /№\s?1(?!\d)|(?<!\p{L})номер один(?!\p{L})/iu,
+    /(?<!\p{L})бесплатн\p{L}*/iu, /(?<!\p{L})скидк\p{L}*/iu, /(?<!\p{L})акци(?:я|и|ю|ей)(?!\p{L})/iu,
+    /(?<!\p{L})чуд(?:о|еса|есн\p{L}*)(?!\p{L})/iu, /(?<!\p{L})революционн\p{L}*/iu, /(?<!\d)100\s?%/u, /(?<!\p{L})идеальн\p{L}*/iu,
   ],
 };
 
@@ -407,16 +415,41 @@ export function softenForeignHealth(text: string, lang: string): string {
 
 // ─── The AI call ──────────────────────────────────────────────────────────────
 
+/** Per-language examples and rules for the translation prompt (README parts 147, 156). */
+const PROMPT_LANG: Partial<Record<LangCode, { business: string; dr: string; extra: string[] }>> = {
+  fr: {
+    business: '"מרפאת שיניים ד״ר כהן" -> "Cabinet dentaire Dr Cohen"; "סטודיו נועה" -> "Studio Noa"',
+    dr: '"Dr"',
+    extra: ['Keys starting with "spoken_languages." are names of languages: write the name as used in the middle of a sentence (lowercase, e.g. "hébreu").'],
+  },
+  en: {
+    business: '"מרפאת שיניים ד״ר כהן" -> "Dr. Cohen Dental Clinic"; "סטודיו נועה" -> "Studio Noa"',
+    dr: '"Dr."',
+    extra: ['Keys starting with "spoken_languages." are names of languages (e.g. "Hebrew").'],
+  },
+  ru: {
+    business: '"מרפאת שיניים ד״ר כהן" -> "Стоматологическая клиника «Д-р Коэн»"; "סטודיו נועה" -> "Студия «Ноа»"',
+    dr: '"Д-р" (e.g. "ד״ר משה כהן" -> "Д-р Моше Коэн")',
+    extra: [
+      'Russian names: use the spelling Russian-speaking Israelis use, not a letter-by-letter transliteration: כהן -> Коэн, לוי -> Леви, יצחק -> Ицхак, אברהם -> Авраам, חיים -> Хаим, שרה -> Сара, מיכל -> Михаль, נועה -> Ноа, ח/כ -> х, צ -> ц, ש -> ш. Israeli place names in their usual Russian form (חיפה -> Хайфа, ראשון לציון -> Ришон-ле-Цион, תל אביב -> Тель-Авив).',
+      'The business name is written in the nominative everywhere, as a fixed name (in quotes «» when it follows a descriptive word). Inside a sentence, build the phrase so the name does not need to be declined (e.g. "в клинике «Д-р Коэн»").',
+      'Address the reader with the polite "вы" (lowercase, as on modern Russian websites). Use Russian typography: «ёлочки» quotes, a long dash with spaces ( — ).',
+      'Keys starting with "spoken_languages." are names of languages that the page shows after "Говорим на": write each one lowercase in the prepositional case (e.g. "иврите", "русском", "английском").',
+    ],
+  },
+};
+
 export function buildTranslationSystem(lang: LangCode, opts: { health: boolean; businessName: string }): string {
   const L = LANGUAGES[lang];
+  const P = PROMPT_LANG[lang] ?? PROMPT_LANG.en!;
   const lines = [
     `You translate the text of a small Israeli business's landing page from Hebrew into ${L.english}.`,
     'You receive a JSON object of key -> Hebrew text. Return ONLY a JSON object with EXACTLY the same keys, each value the translated text. No other keys, no comments, no markdown.',
     `Write natural, plain ${L.english} that a local customer would read on a business website; keep the meaning and length close to the Hebrew. Do not add claims, details or words that are not in the Hebrew.`,
     'Never change: phone numbers, URLs, email addresses, prices and other numbers, and street addresses (they stay in Hebrew, as on the street signs).',
-    `The business name is "${opts.businessName}". Key "business_name" and wherever the name appears: if it is already written in Latin letters, keep it exactly. If it is in Hebrew, render it the way a professional business would present itself abroad: translate the descriptive words and transliterate the proper names with the standard spelling (e.g. "מרפאת שיניים ד״ר כהן" -> ${lang === 'fr' ? '"Cabinet dentaire Dr Cohen"' : '"Dr. Cohen Dental Clinic"'}; "סטודיו נועה" -> "Studio Noa"). Use the same rendering everywhere on the page.`,
-    'People\'s names (key "team.N.name" and names inside texts): transliterate with the common standard spelling of the target language and translate titles (ד״ר -> ' + (lang === 'fr' ? '"Dr"' : '"Dr."') + '). Names of reviewers are never sent to you.',
-    'Keys starting with "spoken_languages." are names of languages: write the name as used in the middle of a sentence (French: lowercase, e.g. "hébreu").',
+    `The business name is "${opts.businessName}". Key "business_name" and wherever the name appears: if it is already written in Latin letters, keep it exactly. If it is in Hebrew, render it the way a professional business would present itself abroad: translate the descriptive words and transliterate the proper names with the standard spelling (e.g. ${P.business}). Use the same rendering everywhere on the page.`,
+    `People's names (key "team.N.name" and names inside texts): transliterate with the common standard spelling of the target language and translate titles (ד״ר -> ${P.dr}). Names of reviewers are never sent to you.`,
+    ...P.extra,
     'Keys starting with "img_alt:" are short image descriptions for screen readers.',
     'Opening hours: translate day names and keep the hours exactly.',
     'Keep any text in square brackets as a placeholder, translated.',
@@ -426,6 +459,7 @@ export function buildTranslationSystem(lang: LangCode, opts: { health: boolean; 
       'This is a medical / health clinic page. Be careful and precise: keep the calm, softened tone of the Hebrew.',
       'No promises of results, no "painless", no superlatives, no sales words, no exclamation marks. Use standard medical terms of the target language.',
     );
+    if (lang === 'ru') lines.push('In Russian, never write: "гарантия"/"гарантируем", "безболезненно", "без боли", "лучший", "№1", "бесплатно", "скидка", "акция", "чудо", "революционный", "100%", "идеальный".');
   }
   return lines.join('\n');
 }
@@ -449,7 +483,7 @@ export interface TranslateResult {
 
 /**
  * One call over all the keys; one retry for whatever came back missing or broken. What still fails is left
- * untranslated rather than guessed. A health page in fr/en gets the same tone check as in Hebrew.
+ * untranslated rather than guessed. A health page in fr/en/ru gets the same tone check as in Hebrew.
  */
 export async function translateFlat(
   source: Record<string, string>,
