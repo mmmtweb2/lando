@@ -42,7 +42,7 @@ function StatusChip({ status }: { status: FieldStatus }) {
 const dateHe = (iso: string) => { try { return new Date(`${iso}T12:00:00`).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch { return iso; } };
 
 /** What the card around a field also needs to know: the attribute names, the holiday suggestions, the regular hours. */
-interface Ctx { items: AttributeItem[]; holidays: HolidaySuggestion[]; hours: TruthHours[] }
+interface Ctx { items: AttributeItem[]; holidays: HolidaySuggestion[]; hours: TruthHours[]; pageSlug: string | null }
 
 /** The attributes grouped the way Google groups them, in the order Google listed them. */
 function groupItems(items: AttributeItem[]): { group: string; items: AttributeItem[] }[] {
@@ -401,6 +401,7 @@ function FieldCard<K extends FieldKey>({ k, f, state, ctx }: { k: K; f: ProfileF
         <HolidaySuggest list={pendingHolidays(ctx.holidays, (editing ? draft : (f.ours ?? [])) as SpecialDay[])} hours={ctx.hours} onAdd={addHolidays} />
       )}
 
+      {k === 'website' && editing && <Notice kind="info">{PROFILE.websiteIsLinkOnly}</Notice>}
       {f.status === 'local_only' && f.error && !note && <Notice kind="error">{f.error}</Notice>}
       <div aria-live="polite" className="dv3-a-live">
         {busy && <p className="dv3-a-hint">{PROFILE.saving}</p>}
@@ -414,7 +415,10 @@ function FieldCard<K extends FieldKey>({ k, f, state, ctx }: { k: K; f: ProfileF
             <button type="button" className="dv3-btn dv3-btn-ghost dv3-a-small" disabled={busy} onClick={() => { setEditing(false); setNote(null); }}>{PROFILE.cancel}</button>
           </>
         ) : f.status !== 'google_changed' && (
-          <button type="button" className="dv3-btn dv3-btn-ghost dv3-a-small" onClick={open} aria-label={`${PROFILE.edit}: ${FIELD_LABEL[k]}`}><Pencil size={16} aria-hidden /> {PROFILE.edit}</button>
+          <button type="button" className="dv3-btn dv3-btn-ghost dv3-a-small" onClick={open} aria-label={`${k === 'website' ? PROFILE.editWebsiteLink : PROFILE.edit}: ${FIELD_LABEL[k]}`}><Pencil size={16} aria-hidden /> {k === 'website' ? PROFILE.editWebsiteLink : PROFILE.edit}</button>
+        )}
+        {k === 'website' && !editing && ctx.pageSlug && (
+          <a className="dv3-btn dv3-a-small" href={`/p/${encodeURIComponent(ctx.pageSlug)}?edit=1`}>{PROFILE.editLandingPage}</a>
         )}
         {polishable && f.status !== 'google_changed' && (
           <PolishButton field={k as 'description' | 'services'} label={FIELD_LABEL[k]} current={(editing ? draft : (f.ours ?? EMPTY[k])) as FieldValues['description' | 'services']} polish={state.polish} areas={areas} disabled={busy}
@@ -628,11 +632,14 @@ export function GoogleProfileBody({ state, pageSlug, onMore }: { state: GbpProfi
         <p className="dv3-a-hint">{p.checkedAt ? PROFILE.checked(relTime(p.checkedAt)) : PROFILE.googleDelay}</p>
         {p.metadata.mapsUri && <a className="dv3-linkbtn dv3-p-maps" href={p.metadata.mapsUri} target="_blank" rel="noopener noreferrer">{PROFILE.openMaps} <ExternalLink size={14} aria-hidden /></a>}
       </div>
+      {pageSlug && (
+        <a className="dv3-btn dv3-p-editpage" href={`/p/${encodeURIComponent(pageSlug)}?edit=1`}><Pencil size={16} aria-hidden /> {PROFILE.editLandingPage}</a>
+      )}
       <PageLinkSection preview={state.preview} />
       {ORDER.map((k) => {
         const f = p.fields[k];
         if (!f || (k === 'attributes' && !p.attributeItems.length)) return null;
-        const ctx: Ctx = { items: p.attributeItems, holidays: p.holidays, hours: (p.fields.hours?.ours ?? []) as TruthHours[] };
+        const ctx: Ctx = { items: p.attributeItems, holidays: p.holidays, hours: (p.fields.hours?.ours ?? []) as TruthHours[], pageSlug };
         return <FieldCard key={k} k={k} f={f as ProfileField<typeof k>} state={state} ctx={ctx} />;
       })}
       <PhotosSection state={state} syncEnabled={p.syncEnabled} pageSlug={pageSlug} />

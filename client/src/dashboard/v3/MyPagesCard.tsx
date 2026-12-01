@@ -39,7 +39,7 @@ export default function MyPagesCard({ pages, ownPageId }: { pages: readonly Page
                 </small>
               </div>
               <span className="dv4-mypages-actions">
-                <Link to={`/p/${encodeURIComponent(p.slug)}`} className="dv4-mypages-link">עריכה<span className="sr-only"> של {p.name}</span></Link>
+                <Link to={`/p/${encodeURIComponent(p.slug)}?edit=1`} className="dv4-mypages-link">עריכה<span className="sr-only"> של {p.name}</span></Link>
                 {p.status === 'published' && (
                   <a href={p.url} target="_blank" rel="noopener noreferrer" className="dv4-mypages-link">
                     צפייה<span className="sr-only"> ב{p.name} (בלשונית חדשה)</span> <ExternalLink size={13} aria-hidden />

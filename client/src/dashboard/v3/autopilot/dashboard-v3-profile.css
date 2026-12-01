@@ -172,3 +172,4 @@
   .dv3-p-holidays li .dv3-btn { align-self: flex-start; }
   .dv3-p-toggles { grid-template-columns: 1fr; }
 }
+.dv3-p-editpage{display:flex;justify-content:center;gap:8px;width:100%;min-height:48px;margin-block:4px 12px}
