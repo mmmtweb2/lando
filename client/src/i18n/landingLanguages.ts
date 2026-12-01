@@ -12,7 +12,7 @@ export const LANGUAGES: Record<LangCode, LangConfig> = {
   he: { code: 'he', dir: 'rtl', heName: 'עברית', native: 'עברית', short: 'עב', enabled: true },
   fr: { code: 'fr', dir: 'ltr', heName: 'צרפתית', native: 'Français', short: 'FR', enabled: true },
   en: { code: 'en', dir: 'ltr', heName: 'אנגלית', native: 'English', short: 'EN', enabled: true },
-  ru: { code: 'ru', dir: 'ltr', heName: 'רוסית', native: 'Русский', short: 'RU', enabled: false },
+  ru: { code: 'ru', dir: 'ltr', heName: 'רוסית', native: 'Русский', short: 'RU', enabled: true },
   ar: { code: 'ar', dir: 'rtl', heName: 'ערבית', native: 'العربية', short: 'AR', enabled: false },
 };
 
@@ -50,6 +50,36 @@ export function parseLangPath(pathname: string, onSubdomain = false): { lang: La
 export function langPath(base: string, lang: string): string {
   if (lang === SOURCE_LANG) return base || '/';
   return `${(base || '/').replace(/\/+$/, '')}/${lang}`;
+}
+
+// ─── The visitor's language menu (README part 156) ────────────────────────────
+
+export interface LangMenuItem {
+  code: LangCode;
+  /** The language's own name ("Русский"), shown in the menu with lang={code}. */
+  native: string;
+  /** Short code for a narrow button ("RU", "עב"). */
+  short: string;
+  dir: 'rtl' | 'ltr';
+  href: string;
+  current: boolean;
+  /** Owner only: a language that is not published yet. */
+  draft: boolean;
+}
+
+/**
+ * The items of the language menu: Hebrew (the source) first, then the translation languages in their config
+ * order (fr, en, ru), only those this viewer may see and that are enabled; each once. The current language is
+ * marked; a current language that is not in the list falls back to marking Hebrew.
+ */
+export function langMenuItems(current: string, available: readonly string[], base: string, drafts: readonly string[] = []): LangMenuItem[] {
+  const have = new Set(available);
+  const codes: LangCode[] = [SOURCE_LANG, ...TRANSLATION_LANGS.filter((l) => have.has(l))];
+  const cur = (codes as string[]).includes(current) ? current : SOURCE_LANG;
+  return codes.map((code) => {
+    const L = LANGUAGES[code];
+    return { code, native: L.native, short: L.short, dir: L.dir, href: langPath(base, code), current: code === cur, draft: code !== SOURCE_LANG && drafts.includes(code) };
+  });
 }
 
 // ─── Applying a translation ───────────────────────────────────────────────────
@@ -97,7 +127,7 @@ export function editPathToKeys(path: string, value: string, content: { services_
   }
   if (path === 'spoken_languages') {
     const out: Record<string, string> = {};
-    value.split(/[,،;]+|\s+(?:et|and)\s+/).map((x) => x.trim()).filter(Boolean).forEach((x, i) => { out[`spoken_languages.${i}`] = x; });
+    value.split(/[,،;]+|\s+(?:et|and|и)\s+/).map((x) => x.trim()).filter(Boolean).forEach((x, i) => { out[`spoken_languages.${i}`] = x; });
     return out;
   }
   return { [path]: value };
@@ -128,7 +158,7 @@ export interface RedirectInput {
 }
 
 /**
- * On the bare Hebrew address only: a human whose browser prefers French or English, on a page that has that
+ * On the bare Hebrew address only: a human whose browser prefers French, English or Russian, on a page that has that
  * language published, is sent there once. A choice the visitor made with the switch always wins. Never for
  * bots and crawlers, never when the address already names a language, never for the owner.
  */

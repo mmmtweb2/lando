@@ -111,7 +111,7 @@ export const anthropicTranslateCall: TranslateCall = anthropicCall(TRANSLATE_MOD
 const leadTranslateCall: TranslateCall = anthropicCall('claude-haiku-4-5', 1500);
 
 /**
- * A visitor wrote to the business in French or English: a Hebrew translation of the free text for the owner.
+ * A visitor wrote to the business in another page language: a Hebrew translation of the free text for the owner.
  * Returns null on any failure (the email then carries the original with a note).
  */
 export async function translateLeadMessageToHebrew(message: string, fromLang: string, call: TranslateCall = leadTranslateCall): Promise<string | null> {

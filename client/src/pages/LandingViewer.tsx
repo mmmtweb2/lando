@@ -20,7 +20,7 @@ import { buildPageTitle, isolate } from '../lib/pageText';
 import { Bidi } from '../components/Bidi';
 import ImageEditor from '../components/ImageEditor';
 import type { V3Ctx } from './landingV3/LandingV3';
-import { LangSwitch, LanguagePanel, type PageTranslation } from './landingV3/PageLanguages';
+import { LangMenu, LanguagePanel, type PageTranslation } from './landingV3/PageLanguages';
 import { pageStrings } from '../i18n/pageStrings';
 import {
   SOURCE_LANG, TRANSLATION_LANGS, applyTranslation, decideRedirect, editPathToKeys, langDir, langPath, parseLangPath,
@@ -1232,7 +1232,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
   // Edits typed in one language's view never leak into another's.
   useEffect(() => { setEdits({}); }, [urlLang]);
 
-  // First visit to the bare Hebrew address: a visitor whose browser prefers French/English goes to that
+  // First visit to the bare Hebrew address: a visitor whose browser prefers French/English/Russian goes to that
   // published language, once. A choice made with the switch always wins. Never bots, never the owner.
   const redirectCheckedRef = useRef(false);
   useEffect(() => {
@@ -4445,7 +4445,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       dir: viewDir,
       t: T,
       langSwitch: switchLangs.length > 1 ? (
-        <LangSwitch current={viewLang} langs={switchLangs} base={langBase} label={T.langNavLabel}
+        <LangMenu current={viewLang} langs={switchLangs} base={langBase} label={T.langNavLabel}
+          drafts={visibleTranslations.filter((t) => t.status === 'draft').map((t) => t.lang)}
           onPick={(l, href) => { rememberLangChoice(page!.slug, l); navigate(href + window.location.search); window.scrollTo(0, 0); }} />
       ) : null,
     };
@@ -4501,7 +4502,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         <meta property="og:description" content={ai_content.seo_description ?? ogDescription} />
         <meta property="og:type" content="website" />
         {heroImageUrl && <meta property="og:image" content={heroImageUrl} />}
-        <meta property="og:locale" content={viewLang === 'fr' ? 'fr_FR' : viewLang === 'en' ? 'en_US' : 'he_IL'} />
+        <meta property="og:locale" content={({ fr: 'fr_FR', en: 'en_US', ru: 'ru_RU' } as Record<string, string>)[viewLang] ?? 'he_IL'} />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={(ai_content.seo_title || business_name || 'דף נחיתה')} />
         <meta name="twitter:description" content={ai_content.seo_description ?? ogDescription} />
