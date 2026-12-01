@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ChevronLeft, ClipboardCheck, Coins, Ellipsis, FileText, Globe, House, LogOut, Megaphone, Menu, Search, Settings, Star, TrendingUp, Users, X,
+  ChevronLeft, CircleHelp, ClipboardCheck, Coins, Ellipsis, FileText, Globe, House, LogOut, Megaphone, Menu, Search, Settings, Star, TrendingUp, Users, X,
   type LucideIcon,
 } from 'lucide-react';
 import { LandoMark } from '../../components/Lando';
@@ -44,6 +44,8 @@ export interface ShellProps {
   menuSwitch?: MenuSwitch | null;
   /** changes whenever another screen shows: focus then moves to that screen's heading */
   screenKey?: string;
+  /** "איך זה עובד?": opens the first-visit cards again (README part 155) */
+  onHelp?: () => void;
 }
 
 function MenuSwitchBox({ sw, onNavigate }: { sw: MenuSwitch; onNavigate?: () => void }) {
@@ -56,7 +58,7 @@ function MenuSwitchBox({ sw, onNavigate }: { sw: MenuSwitch; onNavigate?: () => 
   );
 }
 
-function NavList({ nav, active, onGo, counts, onNavigate, menuSwitch }: Pick<ShellProps, 'nav' | 'active' | 'onGo' | 'counts' | 'menuSwitch'> & { onNavigate?: () => void }) {
+function NavList({ nav, active, onGo, counts, onNavigate, menuSwitch, onHelp }: Pick<ShellProps, 'nav' | 'active' | 'onGo' | 'counts' | 'menuSwitch' | 'onHelp'> & { onNavigate?: () => void }) {
   const item = (a: AreaId) => {
     const Icon = ICON[a] ?? ChevronLeft;
     const n = counts?.[a] ?? 0;
@@ -97,7 +99,16 @@ function NavList({ nav, active, onGo, counts, onNavigate, menuSwitch }: Pick<She
           <ChevronLeft size={16} aria-hidden />
         </Link>
       )}
-      <ul className="dsh-bottom">{nav.bottom.map(item)}</ul>
+      <ul className="dsh-bottom">
+        {onHelp && (
+          <li>
+            <button type="button" className="dsh-item dsh-help" aria-haspopup="dialog" onClick={() => { onNavigate?.(); onHelp(); }}>
+              <CircleHelp size={18} aria-hidden /><span>איך זה עובד?</span>
+            </button>
+          </li>
+        )}
+        {nav.bottom.map(item)}
+      </ul>
     </>
   );
 }
@@ -111,7 +122,7 @@ function Brand({ onClick }: { onClick?: () => void }) {
   );
 }
 
-export default function DashboardShell({ nav, active, onGo, email, onLogout, title, sub, srTitle, tools, counts, children, footer, menuSwitch, screenKey }: ShellProps) {
+export default function DashboardShell({ nav, active, onGo, email, onLogout, title, sub, srTitle, tools, counts, children, footer, menuSwitch, screenKey, onHelp }: ShellProps) {
   const [open, setOpen] = useState(false);
   const headRef = useRef<HTMLHeadingElement>(null);
   const shownKey = useRef<string | undefined>(screenKey);
@@ -164,7 +175,7 @@ export default function DashboardShell({ nav, active, onGo, email, onLogout, tit
 
       <aside className="dsh-side">
         <div className="dsh-side-top"><Brand /></div>
-        <nav className="dsh-nav" aria-label="ניווט ראשי"><NavList nav={nav} active={active} onGo={onGo} counts={counts} menuSwitch={menuSwitch} /></nav>
+        <nav className="dsh-nav" aria-label="ניווט ראשי"><NavList nav={nav} active={active} onGo={onGo} counts={counts} menuSwitch={menuSwitch} onHelp={onHelp} /></nav>
         {account()}
       </aside>
 
@@ -176,7 +187,7 @@ export default function DashboardShell({ nav, active, onGo, email, onLogout, tit
               <Brand onClick={() => setOpen(false)} />
               <button type="button" ref={closeRef} className="dsh-iconbtn" aria-label="סגירת התפריט" onClick={() => setOpen(false)}><X size={22} aria-hidden /></button>
             </div>
-            <nav className="dsh-nav" aria-label="ניווט ראשי"><NavList nav={nav} active={active} onGo={onGo} counts={counts} menuSwitch={menuSwitch} onNavigate={() => setOpen(false)} /></nav>
+            <nav className="dsh-nav" aria-label="ניווט ראשי"><NavList nav={nav} active={active} onGo={onGo} counts={counts} menuSwitch={menuSwitch} onHelp={onHelp} onNavigate={() => setOpen(false)} /></nav>
             {account(() => setOpen(false))}
           </div>
         </div>
