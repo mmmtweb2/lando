@@ -1607,6 +1607,13 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
 
   async function save() {
     if (!page) return;
+    // Images, sections, languages and colours already applied are saved on the spot: with nothing
+    // pending, the button just confirms (fix 01.12: it used to stay disabled and confuse owners).
+    if (Object.keys(edits).length === 0 && !colorOverrides.primary && !colorOverrides.accent) {
+      setSaveStatus('saved');
+      setTimeout(() => setSaveStatus('idle'), 2500);
+      return;
+    }
     setSaveStatus('saving');
     // In a language's view the typed texts belong to that language (they become the owner's own wording).
     if (activeTr && Object.keys(edits).length) {
@@ -5103,7 +5110,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
               )}
               <button
                 onClick={save}
-                disabled={saveStatus === 'saving' || (Object.keys(edits).length === 0 && !colorOverrides.primary && !colorOverrides.accent)}
+                disabled={saveStatus === 'saving'}
                 className="flex-shrink-0 flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
                   backgroundColor: saveStatus === 'saving' ? '#94a3b8' : '#22c55e',
