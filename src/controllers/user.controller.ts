@@ -1,4 +1,5 @@
 import { cancelSubscription } from '../services/seoSubscription.service';
+import { removeMemberships } from '../services/teamAccess.service';
 import { revokeAndDeleteGbpConnection } from '../services/gbpAccount';
 import { randomBytes } from 'crypto';
 import { Request, Response } from 'express';
@@ -378,6 +379,10 @@ export async function deleteAccount(req: Request, res: Response): Promise<void> 
     serverError(res, profileError, '[USER]');
     return;
   }
+
+  // Team access (README part 154): the owner's own members went with the profile (FK cascade); the
+  // memberships this person held in OTHER accounts go now.
+  await removeMemberships(email);
 
   const { error: authError } = await supabase.auth.admin.deleteUser(userId);
   if (authError) {

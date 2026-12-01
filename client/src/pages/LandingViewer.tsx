@@ -173,6 +173,8 @@ interface LandingPage {
   enable_form: boolean;
   design_style?: string | null;
   isOwner?: boolean;
+  /** Team access (README part 154): 'editor' = a member of the owner's account; edits, never publishes. */
+  accessRole?: 'owner' | 'editor';
   status?: 'draft' | 'published' | null;
   created_at?: string | null;
   published_at?: string | null;
@@ -4551,7 +4553,10 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
             </svg>
             <span className="truncate">הדף במצב טיוטה: גלוי לכל מי שיש לו הקישור, אך לא ניתן לשלוח דרכו פניות עד לפרסום</span>
           </div>
-          {canEdit && (
+          {canEdit && page.accessRole === 'editor' && (
+            <span className="flex-shrink-0 text-xs font-medium text-amber-900">רק בעלי החשבון יכולים לפרסם את הדף</span>
+          )}
+          {canEdit && page.accessRole !== 'editor' && (
             <button
               onClick={openPublishFlow}
               className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white transition active:scale-95 shadow-sm whitespace-nowrap"

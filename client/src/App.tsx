@@ -32,6 +32,7 @@ const Login          = lazy(loadLogin);
 const ResetPassword  = lazy(() => import('./pages/ResetPassword'));
 const Dashboard      = lazy(() => import('./pages/Dashboard'));
 const SeoLanding     = lazy(() => import('./pages/SeoLanding'));
+const TeamAccept     = lazy(() => import('./pages/TeamAccept'));
 
 /** Shown while a route chunk loads: a light branded screen (QA 24.11: a blank white page read as
     broken). It fades in after 150ms, so a cached chunk never flashes it, and says what is happening. */
@@ -258,6 +259,8 @@ export default function App() {
             <Route path="/create"    element={<Wizard />} />
             <Route path="/login"     element={<Login />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            {/* Team access (README part 154): the link in the invite email. */}
+            <Route path="/team/accept" element={<TeamAccept />} />
             <Route path="/p/:slug"   element={<LandingViewer />} />
             {/* Page languages (README part 142): /p/<slug>/fr, and /fr on the page's own subdomain.
                 /b/<sub>/fr is matched by the /b/:subdomain/:subSlug route below (the server resolves it). */}

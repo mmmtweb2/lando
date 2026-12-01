@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { isActiveMember } from '../services/teamAccess.service';
 import { Request, Response } from 'express';
 import { supabase } from '../config/supabase';
 import { generateAiContent, regenerateSectionText, checkBusinessCoherence, suggestIntakeQuestions, type AiContent } from '../services/ai.service';
@@ -331,7 +332,12 @@ export async function getLandingPage(req: Request, res: Response): Promise<void>
   // optionalAuth on the route) replaces the old client-side
   // `user.email === page.owner_email` comparison, which needed owner_email
   // on the client to work.
-  const isOwner = !!(req.authEmail && ownerEmail && req.authEmail === ownerEmail.toLowerCase());
+  const isAccountOwner = !!(req.authEmail && ownerEmail && req.authEmail === ownerEmail.toLowerCase());
+  // Team access (README part 154): an ACTIVE member of the owner's account edits the page like the owner
+  // (accessRole 'editor': the editor hides publishing; the server refuses publish/delete for members anyway).
+  const isMember = !isAccountOwner && !!(req.authEmail && ownerEmail) && !!(await isActiveMember(ownerEmail!, req.authEmail!));
+  const isOwner = isAccountOwner || isMember;
+  const accessRole: 'owner' | 'editor' | undefined = isAccountOwner ? 'owner' : isMember ? 'editor' : undefined;
 
   // Draft pages are pre-payment/pre-publish — Moshe's explicit decision is that
   // only the owner (or an admin) should be able to view one at all, not "visible
@@ -424,7 +430,7 @@ export async function getLandingPage(req: Request, res: Response): Promise<void>
   const google = parentId ? null : await googleBlockForPage(data as { id: string; owner_email?: string | null; parent_id?: string | null; ai_content?: unknown }, isOwner);
   // README part 146: the owner's editor offers "עדכון הדף לפי פרטי העסק" when a business card stands behind the page.
   const card_refresh = isOwner && !parentId ? !!(await cardForPage(data as { id: string; owner_email?: string | null; parent_id?: string | null })) : false;
-  res.json({ ...publicData, status: pageStatus, canonical_url, whiteLabel, isOwner, translations, ...(isOwner ? { translations_ready } : {}), ...(google ? { google } : {}), ...(card_refresh ? { card_refresh } : {}) });
+  res.json({ ...publicData, status: pageStatus, canonical_url, whiteLabel, isOwner, ...(accessRole ? { accessRole } : {}), translations, ...(isOwner ? { translations_ready } : {}), ...(google ? { google } : {}), ...(card_refresh ? { card_refresh } : {}) });
 }
 
 /**

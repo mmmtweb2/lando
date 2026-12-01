@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { applyAccountHeader } from './actingAccount';
 
 /**
  * fetch() wrapper that attaches the logged-in user's Supabase access token as
@@ -14,5 +15,7 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   const token = data.session?.access_token;
   const headers = new Headers(init.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  // Team access (README part 154): inside the dashboard, a member working in an owner's account says which one.
+  applyAccountHeader(input, (k, v) => headers.set(k, v));
   return fetch(input, { ...init, headers });
 }

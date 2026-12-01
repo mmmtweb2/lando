@@ -8,6 +8,7 @@ import siteRouter from './site.routes';
 import seoRouter from './seo.routes';
 import publicAuditRouter from './publicAudit.routes';
 import ratingsRouter from './ratings.routes';
+import teamRouter from './team.routes';
 
 const router = Router();
 
@@ -20,5 +21,6 @@ router.use('/site', siteRouter);
 router.use('/seo', seoRouter);
 router.use('/public', publicAuditRouter);
 router.use('/ratings', ratingsRouter);
+router.use('/team', teamRouter);
 
 export default router;

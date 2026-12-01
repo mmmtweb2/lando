@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { OWNER_ONLY, isMemberView } from '../lib/actingAccount';
 import { Link } from 'react-router-dom';
 import { Loader2, Star, CheckCircle2, AlertCircle } from 'lucide-react';
 import { authFetch } from '../lib/api';
@@ -377,6 +378,7 @@ export default function BusinessAuditCard({ mode = 'account', onSelect, onPendin
                     <RoleTag who="you" />
                     <span>חברו את העסק לחשבון, כדי להמשיך להקמה. כדי לנהל את הכרטיס עצמו תתבקשו בהמשך להתחבר עם חשבון הגוגל שמנהל אותו.</span>
                   </p>
+                  {isMemberView() ? <p className="text-sm text-slate-600">{OWNER_ONLY.chooseBusiness}</p> : (
                   <button
                     type="button"
                     onClick={saveCurrent}
@@ -385,6 +387,7 @@ export default function BusinessAuditCard({ mode = 'account', onSelect, onPendin
                   >
                     {saving ? 'מחברים…' : 'חיבור העסק לחשבון'}
                   </button>
+                  )}
                 </>
               )}
               {saveMsg && <p className="text-sm text-rose-700" role="alert">{saveMsg}</p>}

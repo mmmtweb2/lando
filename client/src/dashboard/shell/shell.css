@@ -110,3 +110,24 @@ button.dsh-offer { width: 100%; text-align: start; }
   .dsh-drawer { animation: none; }
   .dsh-item, .dsh-offer { transition: none; }
 }
+
+/* ---------- account switcher (team access, README part 154) ---------- */
+.dsh-switch-side { flex: none; padding: 0 16px 12px; }
+.dsh-switch-bar { padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--dsh-line); }
+@media (min-width: 1024px) { .dsh-switch-bar { display: none; } }
+.acct-switch { display: flex; flex-direction: column; gap: 4px; }
+.acct-switch-label { font-size: 12px; font-weight: 700; color: var(--dsh-muted); padding: 0 4px; }
+.acct-switch-box { position: relative; }
+.acct-switch select {
+  appearance: none; -webkit-appearance: none; width: 100%; min-height: 44px; padding: 0 12px 0 36px; border-radius: 12px;
+  border: 1px solid var(--dsh-line); background: var(--dsh-bg); color: var(--dsh-ink); font: inherit; font-size: 14px; font-weight: 600;
+  text-overflow: ellipsis; cursor: pointer;
+}
+.acct-switch select:hover { border-color: #b9c6e4; }
+.acct-switch-hint { margin: 0; padding: 0 4px; font-size: 12px; line-height: 1.4; color: var(--dsh-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-switch-chev { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); color: var(--dsh-muted); pointer-events: none; }
+.dsh-shared-note {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border-radius: 14px;
+  background: #EEF3FF; border: 1px solid #C9D7FB; color: var(--dsh-ink); font-size: 14px; line-height: 1.5;
+}
+.dsh-shared-note button { min-height: 44px; padding: 0 4px; background: none; font-weight: 700; color: #1E4FD6; text-decoration: underline; text-underline-offset: 3px; }

@@ -3,6 +3,7 @@ import { dismissDraft, listDrafts, publishDraft } from '../controllers/reviewDra
 import { getBusinessServices, putBusinessServices } from '../controllers/businessServices.controller';
 import express, { Router } from 'express';
 import { requireAuth } from '../middleware/auth.middleware';
+import { requireAccountOwner } from '../middleware/actingAccount';
 import { rateLimit } from '../middleware/rateLimit';
 import { requireProduct } from '../middleware/product.middleware';
 import {
@@ -37,9 +38,9 @@ router.post('/track/:businessId', trackLimiter, trackExternalEvent);
 // re-read from SUMIT server-to-server first, and a SUMIT payment id can be used once, ever.
 const subLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, message: 'יותר מדי בקשות. נסו שוב בעוד דקה.' });
 router.get('/plans', subLimiter, subPlans);
-router.get('/subscription', subLimiter, requireAuth, subStatus);
-router.post('/subscription/start', subLimiter, requireAuth, startSub);
-router.post('/subscription/cancel', subLimiter, requireAuth, cancelSub);
+router.get('/subscription', subLimiter, requireAuth, requireAccountOwner, subStatus);
+router.post('/subscription/start', subLimiter, requireAuth, requireAccountOwner, startSub);
+router.post('/subscription/cancel', subLimiter, requireAuth, requireAccountOwner, cancelSub);
 // Same reasoning as payments /return (routes/payment.routes.ts): each hit can cost a SUMIT call.
 const subReturnLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 30, message: 'יותר מדי בקשות. נסו שוב בעוד כמה דקות.' });
 router.get('/subscription/return', subLimiter, subReturnLimiter, subscriptionReturn);
@@ -120,12 +121,12 @@ router.put('/setup/:key', ...gated, putSetup);
 // The callback is public (Google redirects the browser to it) and trusts only the signed state.
 const gbpLimiter = rateLimit({ windowMs: 60 * 1000, max: 15, message: 'יותר מדי בקשות. נסו שוב בעוד דקה.' });
 router.get('/gbp/status', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.status);
-router.get('/gbp/oauth/start', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.start);
+router.get('/gbp/oauth/start', gbpLimiter, requireAuth, requireAccountOwner, requireProduct('seo_autopilot'), gbp.start);
 router.get('/gbp/oauth/callback', gbpLimiter, gbp.callback);
-router.post('/gbp/disconnect', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.disconnect);
+router.post('/gbp/disconnect', gbpLimiter, requireAuth, requireAccountOwner, requireProduct('seo_autopilot'), gbp.disconnect);
 router.get('/gbp/stats', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.stats);
-router.put('/gbp/location', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.chooseLocation);
-router.post('/gbp/use-connected', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.useConnected);
+router.put('/gbp/location', gbpLimiter, requireAuth, requireAccountOwner, requireProduct('seo_autopilot'), gbp.chooseLocation);
+router.post('/gbp/use-connected', gbpLimiter, requireAuth, requireAccountOwner, requireProduct('seo_autopilot'), gbp.useConnected);
 
 // The automatic product (docs/mvp-plan.md, part A; migration 048): the business card everything is
 // written from, the customer's automation choices, the weekly posts and the activity log.

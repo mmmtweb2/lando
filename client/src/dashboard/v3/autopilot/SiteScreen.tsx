@@ -10,6 +10,9 @@ import { samplePage } from './sample';
 import { isApproved } from './mode';
 import type { Autopilot } from './useAutopilot';
 import type { PhraseIdea, PhrasePage, Phrases } from './types';
+import { OWNER_ONLY, isMemberView } from '../../../lib/actingAccount';
+
+const MEMBER_DRAFT_BODY = 'קראו אותו ותקנו מה שצריך. כשהוא מוכן, בעלי החשבון יפרסמו אותו.';
 
 // "הדף והחיפושים שלכם": the landing page that comes with the promotion subscription (one state,
 // one action), and under it the search-phrase pages. A promotion customer has pages without having
@@ -27,7 +30,8 @@ interface Props {
   morePagesLink: boolean;
 }
 
-type Included = 'yes' | 'no' | 'wait' | 'error';
+/** 'hidden': a team member (README part 154) never sees what the subscription covers */
+type Included = 'yes' | 'no' | 'wait' | 'error' | 'hidden';
 
 /** The landing page that comes with the subscription: one state, one action. Also shown at the end of the short setup. */
 export function IncludedCard({ auto, page, onBusiness, onPlan }: Omit<Props, 'morePagesLink'>) {
@@ -49,7 +53,9 @@ export function IncludedCard({ auto, page, onBusiness, onPlan }: Omit<Props, 'mo
   const editHref = cur ? `/p/${encodeURIComponent(cur.slug)}?edit=1` : '#';
 
   // A draft is "included" only when the server says so: the subscription's one page may already be another page.
-  const draftId = state === 'draft' && cur?.id ? cur.id : null;
+  // Team access: a member edits the page but never creates or publishes it (README part 154).
+  const member = isMemberView();
+  const draftId = state === 'draft' && cur?.id && !member ? cur.id : null;
   const [checked, setChecked] = useState<{ id: string; v: 'yes' | 'no' | 'error' } | null>(null);
   const [again, setAgain] = useState(0);
   const { checkIncluded } = auto;
@@ -64,11 +70,11 @@ export function IncludedCard({ auto, page, onBusiness, onPlan }: Omit<Props, 'mo
   }, [draftId, checkIncluded, again]);
   const mine = !!draftId && pub.phase !== 'idle' && pub.id === draftId;
   const needsPayment = mine && pub.phase === 'payment';
-  const included: Included = !draftId ? 'yes' : needsPayment ? 'no' : checked?.id === draftId ? checked.v : 'wait';
+  const included: Included = member ? 'hidden' : !draftId ? 'yes' : needsPayment ? 'no' : checked?.id === draftId ? checked.v : 'wait';
   const publishing = mine && pub.phase === 'busy';
 
   const title = { none: SITE.noneTitle, busy: SITE.busyTitle, draft: SITE.draftTitle, published: SITE.liveTitle, frozen: SITE.frozenTitle, other: SITE.otherTitle }[state];
-  const draftBody = included === 'yes' || included === 'wait' ? SITE.draftBodyIncluded : SITE.draftBodyNotIncluded;
+  const draftBody = member ? MEMBER_DRAFT_BODY : included === 'yes' || included === 'wait' ? SITE.draftBodyIncluded : SITE.draftBodyNotIncluded;
   const body = { none: SITE.noneBody, busy: SITE.busyBody, draft: draftBody, published: SITE.liveBody, frozen: SITE.frozenBody, other: '' }[state];
 
   const open = (href: string, label: string) => (auto.preview
@@ -103,7 +109,14 @@ export function IncludedCard({ auto, page, onBusiness, onPlan }: Omit<Props, 'mo
           {state === 'published' && cur?.url && <p className="dv4-url" dir="ltr">{cur.url.replace(/^https?:\/\//, '')}</p>}
         </div>
         <div className="dv4-page-action">
-          {state === 'none' && (
+          {member && state === 'none' && <p className="dv4-quiet">{OWNER_ONLY.createPage}</p>}
+          {member && state === 'draft' && (
+            <>
+              {second(editHref, SITE.editPage)}
+              <p className="dv4-quiet">{OWNER_ONLY.publishPage}</p>
+            </>
+          )}
+          {!member && state === 'none' && (
             <>
               <button type="button" className="dv3-btn" disabled={!!blocked} aria-describedby={blocked ? 'dv4-page-why' : undefined} onClick={auto.createLanding}>{SITE.create}</button>
               {blocked && (
@@ -113,7 +126,7 @@ export function IncludedCard({ auto, page, onBusiness, onPlan }: Omit<Props, 'mo
               )}
             </>
           )}
-          {state === 'draft' && (included === 'yes' || included === 'wait') && (
+          {!member && state === 'draft' && (included === 'yes' || included === 'wait') && (
             <>
               <button type="button" className="dv3-btn" disabled={included === 'wait' || publishing} aria-busy={included === 'wait' || publishing} onClick={() => draftId && auto.publishPage(draftId)}>
                 {publishing ? SITE.publishing : SITE.publish}
@@ -121,8 +134,8 @@ export function IncludedCard({ auto, page, onBusiness, onPlan }: Omit<Props, 'mo
               {second(editHref, SITE.editPage)}
             </>
           )}
-          {state === 'draft' && included === 'error' && open(draftHref, SITE.openDraft)}
-          {state === 'draft' && included === 'no' && open(draftHref, needsPayment ? SITE.toPage : SITE.openDraft)}
+          {!member && state === 'draft' && included === 'error' && open(draftHref, SITE.openDraft)}
+          {!member && state === 'draft' && included === 'no' && open(draftHref, needsPayment ? SITE.toPage : SITE.openDraft)}
           {(state === 'published' || state === 'other') && (
             <>
               {open(liveHref, SITE.openLive)}
@@ -191,7 +204,7 @@ function PhrasesBlock({ auto, data }: { auto: Autopilot; data: Phrases }) {
       </div>
       <div>
         <h4>{SITE.ideas}</h4>
-        {!canCreate ? <p className="dv4-quiet">{SITE.limit}</p> : data.ideas.length === 0 ? <p className="dv4-quiet">{SITE.noIdeas}</p> : (
+        {isMemberView() ? <p className="dv4-quiet">{OWNER_ONLY.createPage}</p> : !canCreate ? <p className="dv4-quiet">{SITE.limit}</p> : data.ideas.length === 0 ? <p className="dv4-quiet">{SITE.noIdeas}</p> : (
           <>
             <ul className="dv4-phrases">
               {data.ideas.map((i) => (
@@ -249,7 +262,7 @@ export default function SiteScreen({ auto, page, onBusiness, onPlan, morePagesLi
         {phrases?.status === 'ok' && <PhrasesBlock auto={auto} data={phrases.data} />}
       </section>
 
-      {morePagesLink && (
+      {morePagesLink && !isMemberView() && (
         <Link to="/create" className="dv4-softlink">
           <span><strong>{SITE.morePages}</strong><small>{SITE.morePagesSub}</small></span>
           <ChevronLeft size={18} aria-hidden />

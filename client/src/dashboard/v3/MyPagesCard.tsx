@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { isMemberView } from '../../lib/actingAccount';
 import { ExternalLink, FileText } from 'lucide-react';
 import type { PageSummary } from '../shell/bridge';
 import { orderPages } from './pageOrder';
@@ -22,7 +23,7 @@ export default function MyPagesCard({ pages, ownPageId }: { pages: readonly Page
       <div className="dv4-card-head"><h3 id="dv4-mypages">הדפים שלכם</h3></div>
       {list.length === 0 ? (
         <p className="dv4-quiet">
-          עוד אין לכם דף. <Link to="/create" className="dv4-mypages-link">ליצירת דף</Link>
+          עוד אין לכם דף. {!isMemberView() && <Link to="/create" className="dv4-mypages-link">ליצירת דף</Link>}
         </p>
       ) : (
         <ul>
