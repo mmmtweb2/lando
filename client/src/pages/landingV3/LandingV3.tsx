@@ -6,6 +6,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ComponentType, ReactNode } from 'react';
 import { Camera, Phone, Plus, X } from 'lucide-react';
 import { buildPalette } from './color';
+import { groupWords, keepTogether } from '../../lib/keepTogether';
 import { Bidi } from '../../components/Bidi';
 import { TeamSection, beforeAfterHasContent, renderBeforeAfter, renderPracticalGuide, teamHasContent, type Kit } from './HealthSections';
 import type { SectionKey, TeamMember } from '../../config/pageCategory';
@@ -115,7 +116,8 @@ const DIALS = {
 // ── small pieces ──────────────────────────────────────────────────────────────
 
 function Words({ text, base = 0, hlLast = false }: { text: string; base?: number; hlLast?: boolean }) {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+  // Units, not raw words: "בת ים" and short words like "של" never break apart (fix 01.12).
+  const words = groupWords(text);
   return (
     <>
       {words.map((w, i) => {
@@ -322,7 +324,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
   let no = 0;
   const nextNo = () => String(++no).padStart(2, '0');
   const folio = (n: string, title: ReactNode) => (
-    <header className="folio" data-io=""><span className="no">{n}</span><h2>{title}</h2><i className="rule" /></header>
+    <header className="folio" data-io=""><span className="no">{n}</span><h2>{typeof title === 'string' ? keepTogether(title) : title}</h2><i className="rule" /></header>
   );
 
   // about: first sentence is the statement, the rest is body copy (edit mode edits the whole text)
@@ -383,7 +385,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
                   <div className="sub">
                     {(subtitle || c.isEditing) && (c.isEditing
                       ? <ET as="p" className="lead" value={subtitle} onCommit={(v) => c.setEdit('hero.subtitle', v)} isEditing />
-                      : <p className="lead">{subtitle}</p>)}
+                      : <p className="lead">{keepTogether(subtitle)}</p>)}
                     <div className="cta-row">
                       <a className="btn" {...cta(c.ctaHref)}>{c.ctaIcon}{ctaText}</a>
                       {c.phone && (health && c.isWhatsApp
@@ -419,7 +421,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
               <div className="sub">
                 {(subtitle || c.isEditing) && (c.isEditing
                   ? <ET as="p" className="lead" value={subtitle} onCommit={(v) => c.setEdit('hero.subtitle', v)} isEditing />
-                  : <p className="lead">{subtitle}</p>)}
+                  : <p className="lead">{keepTogether(subtitle)}</p>)}
                 <div className="cta-row">
                   <a className="btn" {...cta(c.ctaHref)}>{c.ctaIcon}{ctaText}</a>
                   {c.phone && (health && c.isWhatsApp
