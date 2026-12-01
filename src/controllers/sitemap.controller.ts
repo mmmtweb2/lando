@@ -34,7 +34,7 @@ export async function serveSitemap(_req: Request, res: Response): Promise<void> 
     `  <url>\n    <loc>${SITE_URL}/</loc>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
   ];
 
-  for (const path of ['/seo', '/audit']) {
+  for (const path of ['/pages', '/seo', '/audit']) {
     urls.push(`  <url>\n    <loc>${SITE_URL}${path}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.9</priority>\n  </url>`);
   }
 

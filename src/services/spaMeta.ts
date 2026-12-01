@@ -10,12 +10,19 @@ export interface SpaMeta { title: string; description: string; path: string }
 
 export const SITE_URL = 'https://pagey.co.il';
 
-// Keep the texts in sync with the client (SeoLanding.tsx Helmet, PublicAudit.tsx document.title).
+// Keep the texts in sync with the client (Home.tsx / MarketingLanding.tsx / SeoLanding.tsx Helmet,
+// PublicAudit.tsx document.title, and client/index.html for "/").
 export const SPA_META: Record<string, SpaMeta> = {
-  // The home page keeps the title/description already in client/index.html; the entry only adds the canonical.
+  // The home page (redesign phase 1: the umbrella page) — the same title/description as client/index.html.
   '/': {
     path: '/',
-    title: 'Pagey — דף נחיתה מקצועי בדקה בערך',
+    title: 'Pagey — העוזר שלכם לקידום העסק בדיגיטל',
+    description: 'Pagey הוא עוזר AI לעסקים קטנים: דף נחיתה מקצועי לעסק, וקידום בגוגל שעובד בשבילכם כל שבוע. ביעילות, במהירות, בקלות ובמחיר טוב.',
+  },
+  // The landing-page product (the former homepage content, README part 158).
+  '/pages': {
+    path: '/pages',
+    title: 'Pagey — דף נחיתה מקצועי לעסק בדקה בערך',
     description: 'Pagey בונה לעסק שלכם דף נחיתה מקצועי ומותאם למובייל בדקה בערך, בעזרת AI — בעברית, בלי מעצב ובלי מתכנת. בונים בחינם, משלמים רק כשמפרסמים.',
   },
   '/login': {
@@ -25,8 +32,8 @@ export const SPA_META: Record<string, SpaMeta> = {
   },
   '/seo': {
     path: '/seo',
-    title: 'בדיקה חינמית לכרטיס העסק שלך בגוגל | Pagey',
-    description: 'בדוק בחינם, בדקה, מה חסר בכרטיס העסק שלך בגוגל ואיך הוא מוגדר לעומת עסקים דומים באזור. בלי הבטחות ובלי חבילות מנופחות.',
+    title: 'Pagey SEO · קידום העסק בגוגל: מנוי שעובד בשבילכם כל שבוע',
+    description: 'Pagey SEO, קידום העסק בגוגל: פוסט בכרטיס כל שבוע, תשובות לביקורות, כרטיס מעודכן ודוח חודשי, ודף נחיתה לעסק כלול במנוי. בלי הבטחת דירוג.',
   },
   '/audit': {
     path: '/audit',

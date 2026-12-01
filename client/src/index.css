@@ -56,6 +56,14 @@ body {
 @keyframes landoRipple { 0%{transform:scale(0.6);opacity:.5} 100%{transform:scale(2.4);opacity:0} }
 .lando-ripple { animation: landoRipple 5.5s ease-out infinite; }
 
+/* Redesign phase 1 moods: waving arm, pointing nudge, working gear (LandoBot in components/Lando.tsx). */
+@keyframes landoWave { 0%,60%,100%{transform:rotate(0)} 10%{transform:rotate(-14deg)} 25%{transform:rotate(10deg)} 40%{transform:rotate(-10deg)} 50%{transform:rotate(4deg)} }
+.lando-wave { animation: landoWave 2.6s ease-in-out infinite; }
+@keyframes landoNudge { 0%,100%{transform:translateX(0);opacity:1} 50%{transform:translateX(-3px);opacity:.55} }
+.lando-nudge { animation: landoNudge 1.6s ease-in-out infinite; }
+@keyframes landoSpin { to { transform: rotate(360deg) } }
+.lando-spin { animation: landoSpin 6s linear infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .lando-pulse,.lando-bob,.lando-blink,.lando-float,.lando-shake,.lando-hover,.lando-blob,.glow-pulse,.lando-ripple { animation: none; }
+  .lando-pulse,.lando-bob,.lando-blink,.lando-float,.lando-shake,.lando-hover,.lando-blob,.glow-pulse,.lando-ripple,.lando-wave,.lando-nudge,.lando-spin { animation: none; }
 }
