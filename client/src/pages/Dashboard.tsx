@@ -39,6 +39,10 @@ import { useIntro } from '../dashboard/intro/useIntro';
 import CouponField, { type CouponQuote } from '../components/CouponField';
 import { PageRefreshButton } from '../components/PageRefreshDialog';
 import { REFRESH } from '../lib/pageRefresh';
+import TeamAccessCard from '../components/TeamAccessCard';
+import AccountSwitcher from '../components/AccountSwitcher';
+import { getActingAccount, setActingAccount } from '../lib/actingAccount';
+import { accountLabel, teamApi, type SharedAccount } from '../lib/team';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -347,9 +351,11 @@ async function sharePage(url: string, businessName: string, onCopied: () => void
 }
 
 function PageGrid({
-  pages, onDelete, onRenew, renewingId, renewalPrice, includedId = null, onToggleOptOut, optOutBusyId = null,
+  pages, onDelete, onRenew, renewingId, renewalPrice, includedId = null, onToggleOptOut, optOutBusyId = null, shared = false,
 }: {
   pages: PageRow[];
+  /** team access: a member in an owner's account edits pages, but never deletes, renews or buys */
+  shared?: boolean;
   onToggleOptOut?: (id: string, optOut: boolean) => void;
   optOutBusyId?: string | null;
   /** the page that comes with the promotion subscription (shown with a tag) */
@@ -368,11 +374,13 @@ function PageGrid({
         <LandoBot mood="default" size={64} />
         <div>
           <p className="text-sm font-semibold text-slate-900">עדיין אין דפים בחשבון</p>
-          <p className="mt-1 text-sm text-slate-500">צרו את דף הנחיתה הראשון שלכם — זה לוקח כמה דקות.</p>
+          {!shared && <p className="mt-1 text-sm text-slate-500">צרו את דף הנחיתה הראשון שלכם — זה לוקח כמה דקות.</p>}
         </div>
-        <Link to="/create" className={`${btnPrimary} mt-1`}>
-          <Plus size={15} /> דף חדש
-        </Link>
+        {!shared && (
+          <Link to="/create" className={`${btnPrimary} mt-1`}>
+            <Plus size={15} /> דף חדש
+          </Link>
+        )}
       </div>
     );
   }
@@ -411,10 +419,10 @@ function PageGrid({
               {(p.view_count ?? 0).toLocaleString('he-IL')} צפיות · {(p.cta_click_count ?? 0).toLocaleString('he-IL')} קליקים
             </p>
           )}
-          {needsRenewal(p) && !(p.status === 'published' && p.renewal_opt_out_at) && (
+          {!shared && needsRenewal(p) && !(p.status === 'published' && p.renewal_opt_out_at) && (
             <RenewalNotice page={p} onRenew={onRenew} busy={renewingId === p.id} renewalPrice={renewalPrice} />
           )}
-          {onToggleOptOut && includedId !== p.id && (
+          {!shared && onToggleOptOut && includedId !== p.id && (
             <RenewalChoice page={p} onToggle={onToggleOptOut} busy={optOutBusyId === p.id} />
           )}
           {p.card_refresh && (
@@ -459,14 +467,23 @@ function PageGrid({
                 </button>
               )}
             </div>
-            <button
-              onClick={() => onDelete(p.id, p.business_name)}
-              title="מחק דף"
-              className="flex items-center gap-1 text-xs text-slate-400 hover:text-red-600 transition-colors flex-shrink-0"
-            >
-              <Trash2 size={12} />
-              מחק
-            </button>
+            {shared ? (
+              <Link
+                to={`/p/${p.slug}?edit=1`}
+                className="flex items-center gap-1 text-xs font-medium text-[#1E4FD6] hover:text-[#2E63F6] transition-colors flex-shrink-0"
+              >
+                עריכת הדף
+              </Link>
+            ) : (
+              <button
+                onClick={() => onDelete(p.id, p.business_name)}
+                title="מחק דף"
+                className="flex items-center gap-1 text-xs text-slate-400 hover:text-red-600 transition-colors flex-shrink-0"
+              >
+                <Trash2 size={12} />
+                מחק
+              </button>
+            )}
           </div>
         </div>
       ))}
@@ -542,6 +559,18 @@ export default function Dashboard() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
 
+  // Team access (README part 154): the accounts this person may also manage, and which one the dashboard shows.
+  const [sharedAccounts, setSharedAccounts] = useState<SharedAccount[]>([]);
+  const [acting, setActing] = useState<string | null>(() => getActingAccount());
+  const actingAccount = acting ? sharedAccounts.find((a) => a.ownerEmail === acting) ?? null : null;
+  const shared = acting !== null;
+  function switchAccount(owner: string | null) {
+    setActingAccount(owner);
+    setActing(owner);
+    // A full reload: every screen (the promotion screens keep their own data) starts over for the account now shown.
+    window.location.assign('/dashboard');
+  }
+
   // Handle the return from the SUMIT payment redirect (?payment=success|cancelled|review|error).
   useEffect(() => {
     const status = new URLSearchParams(window.location.search).get('payment');
@@ -612,6 +641,15 @@ export default function Dashboard() {
       setDataLoading(true);
       setDataError(false);
       try {
+        // Team access: which other accounts this person may manage. A stored choice that is no longer valid
+        // (access removed) falls back to the person's own account.
+        let accounts: SharedAccount[] = [];
+        try { accounts = (await teamApi.accounts()).accounts; } catch { /* the switcher just does not show */ }
+        const storedActing = getActingAccount();
+        const actingNow = storedActing && accounts.some((a) => a.ownerEmail === storedActing) ? storedActing : null;
+        if (storedActing && !actingNow) setActingAccount(null);
+        if (!cancelled) { setSharedAccounts(accounts); setActing(actingNow); }
+
         // Both fetched via the backend (service-role, token-authenticated) so the
         // browser never touches the DB directly and RLS can stay locked to deny-all.
         const pagesRes = await authFetch('/api/landing/my-pages');
@@ -620,8 +658,16 @@ export default function Dashboard() {
         const pageRows = (pagesData ?? []) as PageRow[];
         if (!cancelled) setPages(pageRows);
 
+        // In an owner's account a member never sees billing: the account's products only, nothing else.
+        if (actingNow) {
+          const acct = accounts.find((a) => a.ownerEmail === actingNow)!;
+          if (!cancelled) {
+            setPlan({ tier: 'free', label: '', pageCredits: 0, pageCreditsTotal: 0, activePages: 0, monthlyCreate: 0, createdThisPeriod: 0, whiteLabel: false, entitlements: { pagey_pages: true, seo_autopilot: acct.hasSeo } });
+            setSeoSub(null);
+          }
+        }
         // Plan + usage (non-blocking for the rest of the dashboard).
-        try {
+        if (!actingNow) try {
           const planRes = await authFetch('/api/users/plan');
           if (planRes.ok) {
             const pd = await planRes.json() as {
@@ -820,7 +866,11 @@ export default function Dashboard() {
   const dashV2 = dashV2Enabled(isAdminAccount);
   // ?dash=v1 / ?dash=v2: the older promotion dashboards, which bring their own inner navigation.
   const mode: PromoMode = !dashV2 || !dashV3Enabled() ? 'classic' : promoMode;
-  const nav = kind ? navFor(kind, mode) : null;
+  const baseNav = kind ? navFor(kind, mode) : null;
+  // In an owner's account a member has no credits and nothing to buy: those entries are not shown.
+  const nav = baseNav && shared
+    ? { ...baseNav, offer: null, groups: baseNav.groups.map((g) => ({ ...g, items: g.items.filter((a) => a !== 'credits') })) }
+    : baseNav;
   const inPromo = kind !== null && isPromoArea(area);
 
   // The landing page that comes with the promotion subscription: the one the subscription names,
@@ -855,15 +905,17 @@ export default function Dashboard() {
   const openBundles = () => { setBundleAck(false); setShowPlans(true); };
 
   const HEAD: Record<string, { title: string; sub: string }> = {
-    pages: { title: AREA_LABEL.pages, sub: 'כל דפי הנחיתה שבניתם, במקום אחד.' },
-    leads: { title: AREA_LABEL.leads, sub: 'פניות שהגיעו דרך הדפים שלכם.' },
+    pages: shared ? { title: 'הדפים של החשבון', sub: 'אפשר לערוך כל דף. פרסום ומחיקה נשארים אצל בעלי החשבון.' } : { title: AREA_LABEL.pages, sub: 'כל דפי הנחיתה שבניתם, במקום אחד.' },
+    leads: { title: AREA_LABEL.leads, sub: shared ? 'פניות שהגיעו דרך הדפים של החשבון.' : 'פניות שהגיעו דרך הדפים שלכם.' },
     credits: { title: AREA_LABEL.credits, sub: 'יתרת הדפים לפרסום, וקרדיטים ליצירה ולעריכה.' },
-    settings: { title: AREA_LABEL.settings, sub: hasSeo ? 'המנוי, הסיסמה והחשבון.' : 'הסיסמה, התמיכה והחשבון.' },
+    settings: shared
+      ? { title: AREA_LABEL.settings, sub: 'אתם עובדים בחשבון של מישהו אחר.' }
+      : { title: AREA_LABEL.settings, sub: hasSeo ? 'המנוי, שיתוף הגישה, הסיסמה והחשבון.' : 'שיתוף הגישה, הסיסמה, התמיכה והחשבון.' },
     promote: { title: AREA_LABEL.promote, sub: 'מוצר נפרד מדפי הנחיתה, במנוי חודשי.' },
   };
   const head = !kind || inPromo ? null : HEAD[area];
   // Credits belong to the pages product: they show inside its area only, never for promotion only.
-  const tools: ReactNode = kind && kind !== 'promo' && (area === 'pages' || area === 'leads' || area === 'credits') ? (
+  const tools: ReactNode = !shared && kind && kind !== 'promo' && (area === 'pages' || area === 'leads' || area === 'credits') ? (
     <>
       <WalletBadge email={user.email} refreshKey={walletKey} />
       <button onClick={openCredits} className={`${btnSecondary} min-h-[44px]`}>
@@ -901,6 +953,7 @@ export default function Dashboard() {
       title={head?.title} sub={head?.sub} tools={tools} footer={legalFooter}
       menuSwitch={inPromo ? menuSwitch : null} screenKey={kind ? area : undefined}
       onHelp={kind ? intro.openDeck : undefined}
+      switcher={sharedAccounts.length > 0 ? <AccountSwitcher accounts={sharedAccounts} current={acting} onChange={switchAccount} /> : null}
       srTitle={inPromo ? `${PROMO_LABEL}: ${AREA_LABEL[area]}` : kind ? `${PAGES_LABEL}: ${AREA_LABEL[area]}` : 'הדשבורד שלכם'}
     >
 
@@ -1105,18 +1158,38 @@ export default function Dashboard() {
           </div>
         )}
 
-          <SeoReturnBanner />
+          {shared && (
+            <div className="dsh-shared-note" role="status">
+              <span>אתם מנהלים עכשיו את <strong>{actingAccount ? accountLabel(actingAccount) : 'החשבון המשותף'}</strong>. חיוב, מחיקה ושיתוף גישה נשארים אצל בעלי החשבון.</span>
+              <button type="button" onClick={() => switchAccount(null)}>חזרה לחשבון שלי</button>
+            </div>
+          )}
 
-          <JourneyBanner />
+          {!shared && <SeoReturnBanner />}
+
+          {!shared && <JourneyBanner />}
 
           {/* One quiet ask to rate us, only at the right moment and never after "not now". */}
-          {area !== 'settings' && <RatingAsk />}
+          {!shared && area !== 'settings' && <RatingAsk />}
 
           {kind && intro.deckOpen && <IntroDeck cards={cardsFor(kind)} onClose={intro.closeDeck} onStart={startFromIntro} />}
           {kind && intro.hint && <AreaHint id={intro.hint} onClose={intro.closeHint} />}
 
           {kind === null ? (
             <div className="dsh-load" aria-busy="true" aria-label="טוען"><span /><span /><span /></div>
+          ) : area === 'settings' && shared ? (
+            /* ── Settings inside an owner's account: nothing of theirs to change here ── */
+            <div className="flex flex-col gap-4">
+              <div className={`${surface} p-5 flex flex-col gap-2`}>
+                <h2 className="text-sm font-semibold text-slate-900">החשבון של {actingAccount?.business || acting}</h2>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  קיבלתם גישה לנהל את הקידום בגוגל ולערוך את דפי הנחיתה של החשבון הזה.
+                  המנוי, התשלומים, מחיקת דפים, החיבור לגוגל ושיתוף הגישה נשארים אצל בעלי החשבון ({acting}).
+                </p>
+                <button type="button" onClick={() => switchAccount(null)} className={`${btnSecondary} self-start min-h-[44px]`}>חזרה לחשבון שלי</button>
+              </div>
+              <SetPasswordCard />
+            </div>
           ) : area === 'settings' ? (
             /* ── Settings and billing: the subscription, the password, support, the account ── */
             <div className="flex flex-col gap-4">
@@ -1127,6 +1200,9 @@ export default function Dashboard() {
                   <SeoSubscriptionCard />
                 </section>
               )}
+
+              {/* Team access (README part 154): share the dashboard and page editing with up to 5 people. */}
+              <TeamAccessCard />
 
               {/* Set a password (for users who signed up via magic link) */}
               <SetPasswordCard />
@@ -1250,10 +1326,10 @@ export default function Dashboard() {
                 <StatCard label="לידים החודש" value={String(leadsSummary.month_total)} icon={<Users size={14} />} />
               </div>
 
-              <GoogleDraftCard />
+              {!shared && <GoogleDraftCard />}
 
               <section className="dsh-section" aria-label="הדפים שלי">
-                <div className="flex items-center justify-between gap-4 flex-wrap">
+                {!shared && <div className="flex items-center justify-between gap-4 flex-wrap">
                   <p className="text-sm text-slate-500">
                     {plan && plan.pageCredits > 0 ? `נשארו ${plan.pageCredits} דפים לפרסום ביתרה.` : 'פרסום דף נוסף נעשה מהדף עצמו.'}
                     {' '}
@@ -1262,8 +1338,9 @@ export default function Dashboard() {
                   <Link to="/create" className={`${btnPrimary} min-h-[44px]`}>
                     <Plus size={15} /> דף חדש
                   </Link>
-                </div>
+                </div>}
                 <PageGrid
+                  shared={shared}
                   pages={pages}
                   onDelete={handleDeletePage}
                   onRenew={handleRenewPage}

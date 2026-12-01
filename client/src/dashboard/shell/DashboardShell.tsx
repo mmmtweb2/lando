@@ -46,6 +46,8 @@ export interface ShellProps {
   screenKey?: string;
   /** "איך זה עובד?": opens the first-visit cards again (README part 155) */
   onHelp?: () => void;
+  /** the account switcher (team access, README part 154); only for someone with access to another account */
+  switcher?: ReactNode;
 }
 
 function MenuSwitchBox({ sw, onNavigate }: { sw: MenuSwitch; onNavigate?: () => void }) {
@@ -122,7 +124,7 @@ function Brand({ onClick }: { onClick?: () => void }) {
   );
 }
 
-export default function DashboardShell({ nav, active, onGo, email, onLogout, title, sub, srTitle, tools, counts, children, footer, menuSwitch, screenKey, onHelp }: ShellProps) {
+export default function DashboardShell({ nav, active, onGo, email, onLogout, title, sub, srTitle, tools, counts, children, footer, menuSwitch, screenKey, onHelp, switcher }: ShellProps) {
   const [open, setOpen] = useState(false);
   const headRef = useRef<HTMLHeadingElement>(null);
   const shownKey = useRef<string | undefined>(screenKey);
@@ -175,6 +177,7 @@ export default function DashboardShell({ nav, active, onGo, email, onLogout, tit
 
       <aside className="dsh-side">
         <div className="dsh-side-top"><Brand /></div>
+        {switcher && <div className="dsh-switch-side">{switcher}</div>}
         <nav className="dsh-nav" aria-label="ניווט ראשי"><NavList nav={nav} active={active} onGo={onGo} counts={counts} menuSwitch={menuSwitch} onHelp={onHelp} /></nav>
         {account()}
       </aside>
@@ -201,6 +204,7 @@ export default function DashboardShell({ nav, active, onGo, email, onLogout, tit
           <Brand />
           <span className="dsh-bar-where">{nav ? (nav.groups.find((g) => g.items.includes(active))?.label ?? AREA_LABEL[active]) : ''}</span>
         </header>
+        {switcher && <div className="dsh-switch-bar">{switcher}</div>}
 
         <main id="dsh-main" className="dsh-main" tabIndex={-1}>
           {title ? (

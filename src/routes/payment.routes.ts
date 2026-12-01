@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { startPayment, paymentReturn, validateCoupon } from '../controllers/payment.controller';
 import { requireAuth } from '../middleware/auth.middleware';
+import { requireAccountOwner } from '../middleware/actingAccount';
 import { rateLimit } from '../middleware/rateLimit';
 
 const router = Router();
@@ -12,7 +13,7 @@ const startLimiter = rateLimit({
 });
 
 // Start a payment (authenticated) → returns a SUMIT redirect URL.
-router.post('/start', requireAuth, startLimiter, startPayment);
+router.post('/start', requireAuth, requireAccountOwner, startLimiter, startPayment);
 
 // Live coupon preview (authenticated, read-only — no redemption is consumed
 // here; startPayment re-validates and is the only thing that counts a use).
@@ -26,6 +27,7 @@ router.post('/validate-coupon',
   rateLimit({ windowMs: 60 * 60 * 1000, max: 60, message: COUPON_LIMIT_MSG }),
   rateLimit({ windowMs: 60 * 1000, max: 12, message: COUPON_LIMIT_MSG }),
   requireAuth,
+  requireAccountOwner,
   rateLimit({ windowMs: 60 * 60 * 1000, max: 30, message: COUPON_LIMIT_MSG, key: (req) => `acct:${req.authEmail ?? req.ip ?? 'unknown'}` }),
   validateCoupon);
 

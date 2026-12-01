@@ -6,6 +6,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import { rejectOversizeBody } from '../middleware/bodyLimit';
 import { LEAD_MAX_BODY_BYTES } from '../utils/leadInput';
 import { requireAuth, requireOwnPage, optionalAuth } from '../middleware/auth.middleware';
+import { requireAccountOwner } from '../middleware/actingAccount';
 import { prefillFromGoogle } from '../controllers/landingPrefill.controller';
 import { addTranslation, editTranslation, listTranslations, publishTranslation, refreshTranslation, removeTranslation } from '../controllers/landingTranslation.controller';
 import { getGooglePhotos, postGooglePhotos } from '../controllers/pageGoogle.controller';
@@ -88,12 +89,15 @@ router.post('/:slug/track-cta-click', trackLimiter, trackCtaClick);
 router.post('/:slug/event', trackLimiter, trackLeadEvent); // WhatsApp / call click → lead_events (migration 026)
 
 // ── Destructive / owner-only actions ──────────────────────────────────────────
+// Team access (README part 154): requireOwnPage also lets an ACTIVE member of the page owner's account through,
+// but only on the member routes (middleware/actingAccount.ts EDITOR_ROUTES). Publishing, renewal, the
+// included-page check and deletion are not on that list and also carry requireAccountOwner.
 // requireAuth verifies the caller's identity from a real Supabase token;
 // requireOwnPage confirms they own the page (or are an admin). This closes the
 // hole where anyone with a page ID could edit/publish/delete/deface it.
-router.get('/:id/included', requireAuth, requireOwnPage, getIncludedPublish);
-router.post('/:id/renewal-opt-out', requireAuth, requireOwnPage, renewalOptOut);
-router.post('/:id/publish', requireAuth, requireOwnPage, publishLandingPage);
+router.get('/:id/included', requireAuth, requireOwnPage, requireAccountOwner, getIncludedPublish);
+router.post('/:id/renewal-opt-out', requireAuth, requireOwnPage, requireAccountOwner, renewalOptOut);
+router.post('/:id/publish', requireAuth, requireOwnPage, requireAccountOwner, publishLandingPage);
 router.patch('/:id/category', requireAuth, requireOwnPage, updatePageCategory);
 router.post('/:id/regenerate-text', requireAuth, requireOwnPage, aiLimiter, regenerateText);
 router.post('/:id/use-ai-edit', requireAuth, requireOwnPage, aiLimiter, useAiEdit);
@@ -119,7 +123,7 @@ const refreshLimiter = rateLimit({ windowMs: 60 * 1000, max: 6, message: 'יות
 router.post('/:id/refresh-from-card', refreshLimiter, requireAuth, requireOwnPage, postRefreshPreview);
 router.post('/:id/refresh-from-card/apply', refreshLimiter, requireAuth, requireOwnPage, postRefreshApply);
 router.patch('/:id', requireAuth, requireOwnPage, updateLandingPage);
-router.delete('/:id', requireAuth, requireOwnPage, deleteLandingPage);
+router.delete('/:id', requireAuth, requireOwnPage, requireAccountOwner, deleteLandingPage);
 
 // Public, unauthenticated (visitor submitting the contact form) — rate-limited.
 router.post('/:id/lead', leadLimiter, rejectOversizeBody(LEAD_MAX_BODY_BYTES), leadPageLimiter, submitLead);

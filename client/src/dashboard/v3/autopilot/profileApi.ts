@@ -2,6 +2,7 @@
 // the server and the preview's in-memory sample. Every answer is normalized here, so the screens
 // only ever see the shapes in profileTypes.ts.
 import { authFetch } from '../../../lib/api';
+import { applyAccountHeader } from '../../../lib/actingAccount';
 import { supabase } from '../../../lib/supabase';
 import { GENERIC_ERROR } from '../autopilotCopy';
 import { PHOTOS, PROFILE } from './profileCopy';
@@ -245,6 +246,7 @@ export const serverProfileApi: ProfileApi = {
       const x = new XMLHttpRequest();
       x.open('POST', '/api/seo/gbp/photos');
       if (token) x.setRequestHeader('Authorization', `Bearer ${token}`);
+      applyAccountHeader('/api/seo/gbp/photos', (k, v) => x.setRequestHeader(k, v));
       x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
       x.onerror = () => reject(new ProfileError(GENERIC_ERROR));
       x.onload = () => {
