@@ -169,8 +169,9 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
   // The setup shows only on the home, in the setup menu. Every other area shows its own screen (README part 149).
   const choice = promoScreen({ area, setup: setupKind, menu, finishing: finishingNow });
   const mode: PromoMode = choice.menu === 'setup' && setupKind !== 'none' ? 'setup' : hmode === 'loading' ? 'unknown' : isAuto ? 'auto' : 'legacy';
-  const { onMode, onMenu, go: goArea } = bridge;
+  const { onMode, onMenu, onProduct, go: goArea } = bridge;
   useEffect(() => { onMode(mode); }, [mode, onMode]);
+  useEffect(() => { if (hmode !== 'loading') onProduct?.(isAuto ? 'auto' : 'legacy'); }, [hmode, isAuto, onProduct]);
   // Opening another area (a click or a direct link) is a move to the full menu: remember it, so the home that
   // follows keeps the full menu too, until the customer goes back to the setup.
   useEffect(() => { if (setupKind !== 'none' && !finishingNow && choice.menu !== menu) setMenu(choice.menu); }, [setupKind, finishingNow, choice.menu, menu, setMenu]);

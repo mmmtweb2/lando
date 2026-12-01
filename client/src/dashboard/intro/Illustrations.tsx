@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { CardId } from './intro';
+import type { ArtId } from './cards';
 
 // One big, simple picture per card. Inline SVG, brand colours, no text inside (the card says it once, in words).
 // Decorative: the title and the sentence carry the meaning, so every picture is aria-hidden.
@@ -164,9 +164,132 @@ function Page() {
   );
 }
 
-const ART: Record<CardId, () => ReactElement> = { profile: Profile, work: Work, reviews: Reviews, inquiries: Inquiries, page: Page };
+/** "הבית: הצעד הבא" (the older screens): a short list of steps, the first ones done, the next one lit */
+function Steps() {
+  const rows = [0, 1, 2, 3];
+  return (
+    <>
+      <defs>{shadow('s-steps')}</defs>
+      <rect x="40" y="12" width="160" height="136" rx="16" fill="#fff" filter="url(#s-steps)" />
+      {rows.map((r) => {
+        const y = 36 + r * 30;
+        const done = r < 2;
+        const next = r === 2;
+        return (
+          <g key={r}>
+            {next && <rect x="50" y={y - 13} width="140" height="26" rx="10" fill={PANEL} />}
+            {done ? <Check x={176} y={y} r={9} /> : <circle cx="176" cy={y} r="8" fill="#fff" stroke={next ? BLUE : LINE} strokeWidth="3" />}
+            <rect x={next ? 88 : 100} y={y - 4} width={next ? 74 : 62} height="8" rx="4" fill={done ? LINE : next ? NAVY : LINE} />
+          </g>
+        );
+      })}
+      <g filter="url(#s-steps)">
+        <circle cx="64" cy="96" r="12" fill={BLUE} />
+      </g>
+      <path d="M67 90l-6 6 6 6" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  );
+}
 
-export default function IntroArt({ id }: { id: CardId }) {
+/** "מה מתפרסם לבד": three rows, each with an on/off switch */
+function Toggles() {
+  const rows: { on: boolean; lock?: boolean }[] = [{ on: true }, { on: true }, { on: false, lock: true }];
+  return (
+    <>
+      <defs>{shadow('s-tog')}</defs>
+      <rect x="34" y="14" width="172" height="132" rx="16" fill="#fff" filter="url(#s-tog)" />
+      {rows.map((row, r) => {
+        const y = 44 + r * 38;
+        return (
+          <g key={r}>
+            <rect x="96" y={y - 9} width="92" height="8" rx="4" fill={NAVY} opacity={row.lock ? 0.85 : 1} />
+            <rect x="118" y={y + 4} width="70" height="6" rx="3" fill={LINE} />
+            <rect x="46" y={y - 11} width="40" height="22" rx="11" fill={row.on ? MINT : '#C3CEE8'} />
+            <circle cx={row.on ? 75 : 57} cy={y} r="8" fill="#fff" />
+            {row.lock && (
+              <g>
+                <rect x="21" y={y - 3} width="14" height="11" rx="2.5" fill={CORAL} />
+                <path d={`M24 ${y - 3}v-3a4 4 0 0 1 8 0v3`} fill="none" stroke={CORAL} strokeWidth="2.5" />
+              </g>
+            )}
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+/** many pages: "הדפים שלכם", "תוכן ודפים" */
+function Pages() {
+  const sheet = (x: number, y: number, rot: number, front: boolean) => (
+    <g transform={`rotate(${rot} ${x + 50} ${y + 60})`}>
+      <rect x={x} y={y} width="100" height="120" rx="12" fill="#fff" filter="url(#s-pages)" />
+      <rect x={x} y={y} width="100" height="34" rx="12" fill={front ? BLUE : PANEL} />
+      <rect x={x} y={y + 22} width="100" height="12" fill={front ? BLUE : PANEL} />
+      {front && <rect x={x + 30} y={y + 12} width="58" height="9" rx="4.5" fill="#fff" />}
+      <rect x={x + 22} y={y + 48} width="66" height="6" rx="3" fill={LINE} />
+      <rect x={x + 34} y={y + 62} width="54" height="6" rx="3" fill={LINE} />
+      {front && <rect x={x + 48} y={y + 92} width="40" height="14" rx="7" fill={BLUE} />}
+    </g>
+  );
+  return (
+    <>
+      <defs>{shadow('s-pages')}</defs>
+      {sheet(48, 24, -8, false)}
+      {sheet(92, 20, 6, false)}
+      {sheet(70, 18, 0, true)}
+    </>
+  );
+}
+
+/** "הגדרות ושיתוף גישה": you, and someone you invited, on one account */
+function Team() {
+  const person = (cx: number, cy: number, fill: string) => (
+    <g>
+      <circle cx={cx} cy={cy - 14} r="13" fill={fill} />
+      <path d={`M${cx - 24} ${cy + 22}a24 22 0 0 1 48 0z`} fill={fill} />
+    </g>
+  );
+  return (
+    <>
+      <defs>{shadow('s-team')}</defs>
+      <rect x="40" y="18" width="160" height="124" rx="18" fill="#fff" filter="url(#s-team)" />
+      {person(146, 76, BLUE)}
+      {person(94, 82, NAVY)}
+      <rect x="70" y="114" width="100" height="16" rx="8" fill={PANEL} />
+      <rect x="84" y="119" width="58" height="6" rx="3" fill={LINE} />
+      <g filter="url(#s-team)">
+        <circle cx="176" cy="40" r="15" fill={MINT} />
+      </g>
+      <path d="M176 33v14M169 40h14" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" />
+    </>
+  );
+}
+
+/** "התקדמות": bars that grow, month by month (a chart reads left to right, also in Hebrew) */
+function Progress() {
+  const bars = [34, 48, 44, 66, 84];
+  return (
+    <>
+      <defs>{shadow('s-prog')}</defs>
+      <rect x="34" y="14" width="172" height="132" rx="16" fill="#fff" filter="url(#s-prog)" />
+      <rect x="52" y="124" width="136" height="3" rx="1.5" fill={LINE} />
+      {bars.map((h, k) => {
+        const x = 62 + k * 26;
+        return <rect key={k} x={x} y={122 - h} width="18" height={h} rx="5" fill={k === bars.length - 1 ? BLUE : k === bars.length - 2 ? '#7FA0FA' : PANEL} />;
+      })}
+      <path d="M71 70 L97 56 L123 62 L149 42 L175 26" fill="none" stroke={MINT} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="175" cy="26" r="6" fill={MINT} />
+    </>
+  );
+}
+
+const ART: Record<ArtId, () => ReactElement> = {
+  profile: Profile, work: Work, reviews: Reviews, inquiries: Inquiries, page: Page,
+  steps: Steps, toggles: Toggles, pages: Pages, team: Team, progress: Progress,
+};
+
+export default function IntroArt({ id }: { id: ArtId }) {
   const Art = ART[id];
   return (
     <svg viewBox="0 0 240 160" className="intro-art" aria-hidden focusable="false">

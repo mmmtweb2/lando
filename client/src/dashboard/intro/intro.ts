@@ -1,33 +1,23 @@
 import type { AccountKind, AreaId, PromoMode } from '../shell/areas';
 
-// The dashboard's first-visit explanation (README part 155). Pure: no React, no network.
-//   1. A short deck of cards, shown once on the first dashboard visit, re-opened from "איך זה עובד?".
+// The dashboard's first-visit explanation (README parts 155 and 157). Pure: no React, no network.
+//   1. A deck of cards, shown once on the first dashboard visit, re-opened from "איך זה עובד?".
+//      The cards themselves are built from the account's sidebar in cards.ts.
 //   2. One plain line at the top of a main area, the first few times it opens, until it is closed.
 // The customer is a small business owner: very few words, plural second person, no jargon.
 // Remembered per account in this browser (there is no per-user settings column on the server).
 
-export type CardId = 'profile' | 'work' | 'reviews' | 'inquiries' | 'page';
 /** promo: the promotion product's deck (promotion only, or both products); pages: the pages-only deck */
 export type DeckId = 'promo' | 'pages';
 
-export interface IntroCard { id: CardId; title: string; line: string }
-
-export const CARD_COPY: Record<CardId, IntroCard> = {
-  profile: { id: 'profile', title: 'הכרטיס שלכם בגוגל', line: 'מה שלקוחות רואים כשהם מחפשים אתכם.' },
-  work: { id: 'work', title: 'אנחנו עובדים בשבילכם', line: 'פוסט חדש בכל שבוע, ותשובות מוכנות לביקורות.' },
-  reviews: { id: 'reviews', title: 'ביקורות חדשות', line: 'שולחים ללקוחות קישור בקליק, והם משאירים ביקורת.' },
-  inquiries: { id: 'inquiries', title: 'פניות מלקוחות', line: 'כל פנייה מגיעה לכאן, וגם למייל שלכם.' },
-  page: { id: 'page', title: 'דף הנחיתה שלכם', line: 'רוצים לשנות משהו? לוחצים על הטקסט וכותבים.' },
-};
-
-const DECKS: Record<DeckId, CardId[]> = {
-  promo: ['profile', 'work', 'reviews', 'inquiries', 'page'],
-  // pages only: the page and its inquiries; nothing about Google the account does not have
-  pages: ['page', 'inquiries'],
-};
-
 export const deckFor = (kind: AccountKind): DeckId => (kind === 'pages' ? 'pages' : 'promo');
-export const cardsFor = (kind: AccountKind): IntroCard[] => DECKS[deckFor(kind)].map((id) => CARD_COPY[id]);
+
+/**
+ * The version of the deck. A new version opens by itself once more for everyone, even for an account that saw
+ * the older one (v1 = README part 155, five fixed cards; v2 = part 157, a card per sidebar area).
+ * The hints are not versioned: a hint closed stays closed.
+ */
+export const INTRO_VERSION = 2;
 
 /** The words around the cards. */
 export const INTRO_UI = {
@@ -36,6 +26,9 @@ export const INTRO_UI = {
   prev: 'הקודם',
   skip: 'דלגו',
   start: 'בואו נתחיל',
+  open: 'לפתיחת המסך',
+  you: 'אתם',
+  we: 'אנחנו',
   help: 'איך זה עובד?',
   hintClose: 'הבנתי',
   hintCloseLabel: 'הסתרת ההסבר',
@@ -75,6 +68,8 @@ export const HINT_MAX_VISITS = 3;
 // ── what this account has seen ──────────────────────────────────────────────────
 
 export interface IntroState {
+  /** the deck version the `decks` below belong to */
+  v: number;
   /** the decks that were shown (automatically or from the link); each opens by itself once */
   decks: DeckId[];
   /** visits per hint */
@@ -83,7 +78,7 @@ export interface IntroState {
   closed: HintId[];
 }
 
-export const EMPTY_STATE: IntroState = { decks: [], hints: {}, closed: [] };
+export const EMPTY_STATE: IntroState = { v: INTRO_VERSION, decks: [], hints: {}, closed: [] };
 
 const DECK_IDS: readonly DeckId[] = ['promo', 'pages'];
 const HINT_IDS = Object.keys(HINT_COPY) as HintId[];
@@ -95,7 +90,9 @@ export function parseState(raw: string | null | undefined): IntroState {
   try { v = JSON.parse(raw); } catch { return EMPTY_STATE; }
   if (!v || typeof v !== 'object') return EMPTY_STATE;
   const o = v as Record<string, unknown>;
-  const decks = Array.isArray(o.decks) ? DECK_IDS.filter((d) => (o.decks as unknown[]).includes(d)) : [];
+  // decks seen in an older version (or before versions existed) do not count: the new deck opens once more
+  const current = o.v === INTRO_VERSION;
+  const decks = current && Array.isArray(o.decks) ? DECK_IDS.filter((d) => (o.decks as unknown[]).includes(d)) : [];
   const closed = Array.isArray(o.closed) ? HINT_IDS.filter((h) => (o.closed as unknown[]).includes(h)) : [];
   const hints: IntroState['hints'] = {};
   if (o.hints && typeof o.hints === 'object') {
@@ -104,7 +101,7 @@ export function parseState(raw: string | null | undefined): IntroState {
       if (typeof n === 'number' && Number.isFinite(n) && n > 0) hints[h] = Math.floor(n);
     }
   }
-  return { decks, hints, closed };
+  return { v: INTRO_VERSION, decks, hints, closed };
 }
 
 /**
