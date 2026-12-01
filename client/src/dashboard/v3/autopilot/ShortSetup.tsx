@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { OWNER_ONLY, isMemberView } from '../../../lib/actingAccount';
 import { ArrowLeft, Check } from 'lucide-react';
 import NoProfileGuide from '../../../components/NoProfileGuide';
 import type { IncludedPage } from '../../shell/bridge';
@@ -31,6 +32,8 @@ function Connect({ auto }: { auto: Autopilot }) {
   const { gbp } = auto;
   if (guide) return <div className="dv4-card"><NoProfileGuide onBack={() => setGuide(false)} /></div>;
   if (!gbp || !gbp.enabled) return <div className="dv4-card"><p className="dv4-lead">{CARD.connectOff}</p></div>;
+  // Team access: connecting Google belongs to the account owner (README part 154).
+  if (isMemberView()) return <div className="dv4-card"><p className="dv4-lead">{OWNER_ONLY.connectGoogle}</p></div>;
   const again = gbp.connected && gbp.needsReconnect;
   const connect = async () => {
     setBusy(true); setErr(null);

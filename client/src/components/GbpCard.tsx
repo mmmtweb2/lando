@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { OWNER_ONLY, isMemberView } from '../lib/actingAccount';
 import { Phone, Navigation, MousePointerClick, Eye } from 'lucide-react';
 import { authFetch } from '../lib/api';
 
@@ -106,9 +107,12 @@ export default function GbpCard() {
 
   if (!status || !status.enabled) return returnMsg && status ? <p className="dv2-card-flat p-4 text-sm text-[var(--ink)]">{returnMsg}</p> : null;
 
-  const connectBtn = (label: string) => (
+  // Team access (README part 154): connecting, choosing and disconnecting the listing belong to the owner.
+  const member = isMemberView();
+  const ownerNote = <p className="mt-3 text-sm text-[var(--muted)]">{OWNER_ONLY.connectGoogle}</p>;
+  const connectBtn = (label: string) => (member ? ownerNote : (
     <button type="button" disabled={busy} onClick={connect} className="dv2-btn mt-3 disabled:opacity-50">{label}</button>
-  );
+  ));
 
   return (
     <section className="dv2-card p-5 sm:p-6" aria-labelledby="gbp-title">
@@ -149,7 +153,8 @@ export default function GbpCard() {
           <button type="button" className="dv2-btn-ghost mt-3" onClick={loadStats}>נסו שוב</button>
         </>
       )}
-      {stats?.kind === 'choose' && (
+      {stats?.kind === 'choose' && member && ownerNote}
+      {stats?.kind === 'choose' && !member && (
         <>
           <p className="mt-1 text-sm text-[var(--muted)]">בחשבון כמה עסקים. איזה מהם להציג?</p>
           <ul className="mt-3 flex flex-col gap-2">
@@ -160,7 +165,7 @@ export default function GbpCard() {
           {stats.locations.length === 0 && <p className="mt-2 text-sm text-[var(--muted)]">לא נמצאו עסקים בחשבון גוגל שחובר. אפשר לנתק ולחבר חשבון אחר.</p>}
         </>
       )}
-      {stats?.kind === 'ok' && stats.match?.status === 'mismatch' && (
+      {stats?.kind === 'ok' && stats.match?.status === 'mismatch' && !member && (
         <div className="mt-3 rounded-[10px] border border-amber-300 bg-amber-50 p-4" role="alert" aria-labelledby="gbp-mismatch">
           <p id="gbp-mismatch" className="text-[15px] font-bold text-[var(--ink)]">הכרטיס שחובר בגוגל הוא לא העסק שבחרתם</p>
           <p className="mt-1 text-sm leading-relaxed text-[var(--ink)]">
@@ -202,7 +207,8 @@ export default function GbpCard() {
         </>
       )}
 
-      {status.connected && (
+      {status.connected && member && <div className="mt-4 border-t border-[var(--line)] pt-3">{ownerNote}</div>}
+      {status.connected && !member && (
         <div className="mt-4 border-t border-[var(--line)] pt-3">
           {!confirming ? (
             <button type="button" className="min-h-[44px] text-sm font-semibold text-[var(--muted)] underline" onClick={() => setConfirming(true)}>ניתוק החשבון</button>

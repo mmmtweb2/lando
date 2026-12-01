@@ -47,3 +47,21 @@ export function applyAccountHeader(url: string, set: (name: string, value: strin
   const v = accountHeaderFor(url, window.location.pathname, getActingAccount());
   if (v) set(ACCOUNT_HEADER, v);
 }
+
+/**
+ * Is the dashboard showing someone else's account (team access)? Screens use it to HIDE what only the owner
+ * may do, with a short note instead (the server refuses those calls anyway). The Dashboard drops a stored
+ * choice that is no longer valid before any promotion screen renders.
+ */
+export function isMemberView(): boolean {
+  if (typeof window === 'undefined') return false;
+  return getActingAccount() !== null && window.location.pathname.startsWith('/dashboard');
+}
+
+/** The short notes shown where an owner-only button would be. */
+export const OWNER_ONLY = {
+  connectGoogle: 'רק בעלי החשבון יכולים לחבר את כרטיס העסק בגוגל או לנתק אותו.',
+  createPage: 'רק בעלי החשבון יכולים ליצור דפים חדשים.',
+  publishPage: 'רק בעלי החשבון יכולים לפרסם את הדף.',
+  chooseBusiness: 'רק בעלי החשבון יכולים לבחור את העסק ולחבר אותו לחשבון.',
+} as const;

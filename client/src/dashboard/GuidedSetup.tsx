@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { OWNER_ONLY, isMemberView } from '../lib/actingAccount';
 import { ArrowLeft, Check as CheckIcon, Copy, ExternalLink, Loader2 } from 'lucide-react';
 import { authFetch } from '../lib/api';
 import { takePlace, trackAccount } from '../lib/journeyClient';
@@ -76,6 +77,8 @@ function ConnectBody({ onSaved }: { onSaved: () => void }) {
   useEffect(() => { const p = takePlace(); if (p) void Promise.resolve().then(() => save(p)); }, [save]);
 
   if (noProfile) return <NoProfileGuide onBack={() => setNoProfile(false)} />;
+  // Team access (README part 154): choosing the business belongs to the account owner.
+  if (isMemberView()) return <p className="text-sm text-[var(--muted)]">{OWNER_ONLY.chooseBusiness}</p>;
 
   return (
     <div className="flex flex-col gap-3">

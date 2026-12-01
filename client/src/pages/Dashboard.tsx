@@ -888,7 +888,7 @@ export default function Dashboard() {
     .map((p) => ({ id: p.id, slug: p.slug, name: p.business_name, status: p.status ?? 'draft', url: shareUrl(p.slug, p.subdomain), createdAt: p.created_at ?? null }));
   const bridge: PromoBridge = {
     area: isPromoArea(area) ? area : 'home', go, onMode: setPromoMode,
-    page: dataError ? null : includedPage, morePagesLink: kind === 'promo',
+    page: dataError ? null : includedPage, morePagesLink: kind === 'promo' && !shared,
     pages: pageList, onMenu: setMenuSwitch,
   };
 
@@ -1260,7 +1260,7 @@ export default function Dashboard() {
             <PromoteScreen />
           ) : inPromo ? (
             /* ── קידום בגוגל: its own screens; the sidebar chooses which one ── */
-            dashV2 ? <SeoDashboardV2 showPageUpsell={kind === 'promo'} bridge={bridge} /> : <SeoProductPanel showPageUpsell={kind === 'promo'} />
+            dashV2 ? <SeoDashboardV2 showPageUpsell={kind === 'promo' && !shared} bridge={bridge} /> : <SeoProductPanel showPageUpsell={kind === 'promo' && !shared} />
           ) : dataError ? errorBox : area === 'credits' ? (
             /* ── דפי נחיתה: page balance, AI credits, the white-label add-on, referrals ── */
             <div className="flex flex-col gap-4">

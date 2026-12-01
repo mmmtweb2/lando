@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { isMemberView } from '../lib/actingAccount';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import BusinessAuditCard from '../components/BusinessAuditCard';
@@ -135,7 +136,7 @@ function Loaded({ data, showPageUpsell }: { data: SeoOverview; showPageUpsell: b
               {showPageUpsell && (
                 <div className="dv2-card p-5 text-center">
                   <p className="text-sm text-[var(--muted)]">מחזיקים רק בקידום בגוגל. רוצים גם דף נחיתה לעסק?</p>
-                  <Link to="/create" className="dv2-btn-ghost mt-3">יצירת דף ב-Pagey</Link>
+                  {!isMemberView() && <Link to="/create" className="dv2-btn-ghost mt-3">יצירת דף ב-Pagey</Link>}
                 </div>
               )}
             </div>

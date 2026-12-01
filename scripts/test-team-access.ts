@@ -109,6 +109,20 @@ const lastToken = (): string => /token=([A-Za-z0-9_-]{43})/.exec(sent[sent.lengt
   for (const own of ['/api/users/plan', '/api/payments/start', '/api/team/members', '/api/users/auth', '/api/ratings/mine'])
     assert.equal(accountHeaderFor(own, '/dashboard', OWNER), null, `${own} belongs to the signed-in person`);
 
+  // ── client: owner-only buttons are hidden for members (a note instead), not left to answer 403 ──
+  for (const [file, needles] of [
+    ['client/src/components/GbpCard.tsx', ['isMemberView()', 'OWNER_ONLY.connectGoogle']],
+    ['client/src/dashboard/v3/autopilot/ShortSetup.tsx', ['isMemberView()', 'OWNER_ONLY.connectGoogle']],
+    ['client/src/dashboard/v3/autopilot/SiteScreen.tsx', ['isMemberView()', 'OWNER_ONLY.publishPage', 'OWNER_ONLY.createPage']],
+    ['client/src/dashboard/GuidedSetup.tsx', ['isMemberView()', 'OWNER_ONLY.chooseBusiness']],
+    ['client/src/components/BusinessAuditCard.tsx', ['isMemberView()', 'OWNER_ONLY.chooseBusiness']],
+    ['client/src/pages/LandingViewer.tsx', ["page.accessRole !== 'editor'"]],
+    ['client/src/pages/Dashboard.tsx', ['shared={shared}', '<TeamAccessCard />', "area === 'settings' && shared"]],
+  ] as Array<[string, string[]]>) {
+    const src = readFileSync(join(__dirname, '..', file), 'utf8');
+    for (const n of needles) assert.ok(src.includes(n), `${file} gates owner-only UI (${n})`);
+  }
+
   const server = app.listen(0);
   const base = `http://127.0.0.1:${(server.address() as any).port}`;
   const call = async (method: string, path: string, who: string | null, opts: { body?: unknown; account?: string } = {}) => {
