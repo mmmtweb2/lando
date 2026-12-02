@@ -2,6 +2,7 @@ import { AlertTriangle, ClipboardCheck, FileText, ImageMinus, ImagePlus, MapPin,
 import { Skeleton } from '../../ui';
 import { ACTIVITY, ACTIVITY_LABEL, ACTIVITY_LABEL_OTHER } from '../autopilotCopy';
 import { LoadError } from './bits';
+import PageyEmpty from '../../pagey/PageyEmpty';
 import { relTime } from './format';
 import type { Activity, ActivityKind, Loadable } from './types';
 
@@ -40,17 +41,18 @@ export function ActivityLines({ activity, limit, onRetry, empty }: { activity: L
 }
 
 /** The whole list, on its own screen. */
-export default function ActivityFeed({ activity, onRetry }: { activity: Loadable<Activity[]>; onRetry: () => void }) {
+export default function ActivityFeed({ activity, onRetry, onAutomation }: { activity: Loadable<Activity[]>; onRetry: () => void; onAutomation?: () => void }) {
   const items = activity.status === 'ok' ? newestFirst(activity.data) : [];
   return (
     <section className="dv4-card" aria-label={ACTIVITY.title}>
       {activity.status === 'loading' && <div className="flex flex-col gap-3" aria-busy="true" aria-label="טוען"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>}
       {activity.status === 'error' && <LoadError text={ACTIVITY.error} onRetry={onRetry} />}
       {activity.status === 'ok' && items.length === 0 && (
-        <div className="dv4-empty">
-          <strong>{ACTIVITY.empty}</strong>
-          <p>{ACTIVITY.emptySub}</p>
-        </div>
+        <PageyEmpty
+          className="pg-empty-inline" mood="working" seo
+          title={ACTIVITY.empty} text={ACTIVITY.emptySub}
+          action={onAutomation && <button type="button" className="pg-empty-secondary" onClick={onAutomation}>{ACTIVITY.emptyCta}</button>}
+        />
       )}
       {items.length > 0 && (
         <ol className="dv3-a-feed">

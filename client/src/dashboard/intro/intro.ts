@@ -14,10 +14,11 @@ export const deckFor = (kind: AccountKind): DeckId => (kind === 'pages' ? 'pages
 
 /**
  * The version of the deck. A new version opens by itself once more for everyone, even for an account that saw
- * the older one (v1 = README part 155, five fixed cards; v2 = part 157, a card per sidebar area).
+ * the older one (v1 = README part 155, five fixed cards; v2 = part 157, a card per sidebar area; v3 = part 159,
+ * the first card is Pagey saying hello, and Pagey stands in for a few drawings).
  * The hints are not versioned: a hint closed stays closed.
  */
-export const INTRO_VERSION = 2;
+export const INTRO_VERSION = 3;
 
 /** The words around the cards. */
 export const INTRO_UI = {

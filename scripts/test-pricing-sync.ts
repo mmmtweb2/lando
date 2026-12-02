@@ -35,7 +35,7 @@ ok(savingPercent('bundle5') === 20 && savingPercent('bundle10') === 40, 'saving 
 ok(fmt(1500) === '1,500' && fmt(250) === '250', 'fmt');
 
 // No hand-typed prices in the pages that display them (comments are ignored).
-const files = ['client/src/pages/MarketingLanding.tsx', 'client/src/pages/Dashboard.tsx', 'client/src/pages/LandingViewer.tsx', 'client/src/pages/legal/Terms.tsx'];
+const files = ['client/src/pages/MarketingLanding.tsx', 'client/src/pages/Home.tsx', 'client/src/pages/SeoLanding.tsx','client/src/pages/Dashboard.tsx', 'client/src/pages/LandingViewer.tsx', 'client/src/pages/legal/Terms.tsx'];
 // Old odd prices are caught anywhere; the new round ones (250, 1,000, ...) only next to a currency sign,
 // because plain 200 / 400 / 150 also appear as pixel sizes and animation numbers.
 const stale = /(^|[^0-9A-Za-z.,/\[-])(249|990|1,490|198|149|399)(?![0-9])/;

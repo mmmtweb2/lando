@@ -10,6 +10,11 @@ ok(metaForPath('/seo')?.path === '/seo', '/seo known');
 ok(metaForPath('/seo/')?.path === '/seo', 'trailing slash');
 ok(metaForPath('/audit')?.path === '/audit', '/audit known');
 ok(metaForPath('/')?.path === '/' && metaForPath('/login')?.path === '/login', '/ and /login known (canonical)');
+// Redesign phase 1 (README part 158): the landing-page product moved from / to /pages, with its own head.
+ok(metaForPath('/pages')?.path === '/pages' && metaForPath('/pages/')?.path === '/pages', '/pages known');
+ok(SPA_META['/'].title.includes('העוזר שלכם לקידום העסק בדיגיטל'), 'home is the umbrella page');
+ok(html.includes(`<title>${SPA_META['/'].title}</title>`), 'index.html title matches the home entry');
+ok(SPA_META['/seo'].title.includes('Pagey SEO') && SPA_META['/seo'].title.includes('קידום'), '/seo: Pagey SEO next to קידום בגוגל');
 ok(metaForPath('/dashboard') === null && metaForPath('/create') === null && metaForPath('/p/x') === null, 'others untouched');
 ok(metaForPath('/__proto__') === null && metaForPath('/constructor') === null, 'no prototype lookups');
 
@@ -22,7 +27,7 @@ for (const k of Object.keys(SPA_META)) {
   ok(out.includes(`<meta property="og:url" content="https://pagey.co.il${k}"`), `${k} og:url`);
   ok(out.includes(`<link rel="canonical" href="https://pagey.co.il${k}" />`), `${k} canonical`);
   ok((out.match(/<title>/g) ?? []).length === 1 && (out.match(/rel="canonical"/g) ?? []).length === 1, `${k} no duplicates`);
-  if (k !== '/') ok(!out.includes('Pagey — דף נחיתה מקצועי בדקה בערך'), `${k} home title gone`);
+  if (k !== '/') ok(!out.includes(`<title>${SPA_META['/'].title}</title>`), `${k} home title gone`);
 }
 // Escaping: a hostile value can never break out of the attribute.
 const evil = applySpaMeta(html, { path: '/x', title: 'a"><script>1</script>', description: 'd"&<' });

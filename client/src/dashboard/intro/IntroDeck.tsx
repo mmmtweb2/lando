@@ -4,6 +4,7 @@ import { ArrowLeft, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { AreaId } from '../shell/areas';
 import { useReducedMotion } from 'framer-motion';
 import IntroArt from './Illustrations';
+import { LandoBot } from '../../components/Lando';
 import { INTRO_UI, keyDelta, stepCard, swipeDelta } from './intro';
 import type { AreaCard, IntroCard, SummaryCard } from './cards';
 import './intro.css';
@@ -18,6 +19,8 @@ interface Props {
   onStart: () => void;
   /** "לפתיחת המסך": closes the deck and opens that area */
   onOpen?: (area: AreaId) => void;
+  /** a promotion account: Pagey wears the Pagey SEO badge */
+  seo?: boolean;
 }
 
 function YouWe({ card }: { card: AreaCard }) {
@@ -48,7 +51,7 @@ function Summary({ card, titleId, lineId }: { card: SummaryCard; titleId: string
   );
 }
 
-export default function IntroDeck({ cards: given, onClose, onStart, onOpen }: Props) {
+export default function IntroDeck({ cards: given, onClose, onStart, onOpen, seo = false }: Props) {
   // the cards are fixed for as long as the deck is open, even if the account's menu changes behind it
   const [cards] = useState(given);
   const [i, setI] = useState(0);
@@ -136,7 +139,12 @@ export default function IntroDeck({ cards: given, onClose, onStart, onOpen }: Pr
           <div key={card.id} className="intro-card" data-dir={dir}>
             {card.kind === 'summary' ? <Summary card={card} titleId={titleId} lineId={lineId} /> : (
               <>
-                <div className="intro-pic"><IntroArt id={card.art} /></div>
+                {/* Pagey himself where he reads better than a drawing (redesign phase 2); decorative either way */}
+                <div className="intro-pic" data-bot={card.mood ? 'true' : undefined}>
+                  {card.mood
+                    ? <span className="intro-bot" aria-hidden><LandoBot mood={card.mood} size={118} label="" badge={seo ? 'seo' : undefined} /></span>
+                    : <IntroArt id={card.art} />}
+                </div>
                 <h2 id={titleId} className="intro-title">{card.title}</h2>
                 <p id={lineId} className="intro-line">{card.line}</p>
                 <YouWe card={card} />

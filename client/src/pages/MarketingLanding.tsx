@@ -1,15 +1,22 @@
 import { PRICING, fmt, perPage, savingPercent } from '../config/pricing';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sparkles, Zap, Globe, Smartphone, Palette, MessageSquare,
-  Check, ChevronDown, ArrowLeft, Wand2, Rocket, Menu, X, Mail, Search, Star, CalendarCheck, BarChart3,
+  Check, ChevronDown, ArrowLeft, Wand2, Rocket, Mail, Search, Star, CalendarCheck, BarChart3,
 } from 'lucide-react';
-import { LandoBot, LandoMark, type LandoMood } from '../components/Lando';
+import { LandoBot, type LandoMood } from '../components/Lando';
+import { SiteFooter, SiteHeader, type NavItem } from '../components/marketing/SiteChrome';
+import CustomerRatings from '../components/ratings/CustomerRatings';
 import { trackEvent } from '../lib/track';
 import { getPublicConfig } from '../lib/publicConfig';
 import { OPERATOR } from '../config/operator';
+
+// /pages — the sales page of Pagey · דף נחיתה לעסק. Until redesign phase 1 (README part 158,
+// docs/redesign-pagey-assistant.md) this was the homepage; "/" is now the umbrella page (Home.tsx).
+// Pagey speaks in first person about what it does; tracking events are unchanged (home_seo_click etc.).
 
 // ─── Brand ────────────────────────────────────────────────────────────────────
 // Single source of truth — change here to rebrand.
@@ -76,7 +83,7 @@ function AnimatedDemo() {
               <motion.div key="form" dir="rtl"
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                 className="absolute inset-0 p-6 flex flex-col gap-4">
-                <p className="text-sm font-bold text-slate-700">ספרו לנו על העסק</p>
+                <p className="text-sm font-bold text-slate-700">ספרו לי על העסק</p>
                 <div>
                   <label className="text-[11px] text-slate-400">שם העסק</label>
                   <div className="mt-1 rounded-lg border-2 px-3 py-2.5 text-sm font-semibold text-slate-800 min-h-[42px]" style={{ borderColor: PRIMARY, background: 'var(--shell)' }}>
@@ -112,7 +119,7 @@ function AnimatedDemo() {
                     <Wand2 size={24} className="text-white" />
                   </span>
                 </div>
-                <p className="text-sm font-semibold text-slate-700">בונים את הדף שלכם…</p>
+                <p className="text-sm font-semibold text-slate-700">אני בונה את הדף שלכם…</p>
                 <div className="w-full max-w-[200px] h-2 rounded-full bg-slate-100 overflow-hidden">
                   <motion.div className="h-full rounded-full" style={{ background: GRAD }}
                     initial={{ width: '10%' }} animate={{ width: '92%' }} transition={{ duration: 2, ease: 'easeOut' }} />
@@ -346,10 +353,13 @@ function SeoProductSection() {
         <div className="lando-blob absolute rounded-full" style={{ top: -60, insetInlineEnd: -40, width: 220, height: 220, background: 'rgba(111,231,255,0.14)', filter: 'blur(55px)' }} />
         <div className="relative grid lg:grid-cols-2 gap-10 items-center">
           <div>
-            <p className="text-sm font-bold" style={{ color: GLOW }}>מוצר נוסף של Pagey</p>
-            <h2 className="mt-2 text-3xl sm:text-4xl font-extrabold text-white leading-tight">רוצים שגם יפנו אליכם מגוגל?</h2>
+            <p className="flex items-center gap-3 text-sm font-bold" style={{ color: GLOW }}>
+              <span className="flex-shrink-0 rounded-2xl bg-white p-1.5"><LandoBot mood="working" badge="seo" size={46} label="" /></span>
+              Pagey SEO · קידום בגוגל
+            </p>
+            <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-white leading-tight">רוצים שגם יפנו אליכם מגוגל?</h2>
             <p className="mt-4 text-base leading-relaxed" style={{ color: '#C3CDE8' }}>
-              במנוי קידום העסק בגוגל אנחנו מטפלים בכרטיס העסק שלכם בגוגל כל שבוע, ואתם ממשיכים לעבוד.
+              במנוי הזה אני מטפל בכרטיס העסק שלכם בגוגל כל שבוע, ואתם ממשיכים לעבוד.
               {' '}₪{fmt(PRICING.seoSubscription.monthly)} לחודש כולל מע"מ, ודף הנחיתה של העסק כלול במנוי.
             </p>
             <div className="mt-7 flex flex-col sm:flex-row gap-3">
@@ -360,17 +370,17 @@ function SeoProductSection() {
               <Link to="/seo" onClick={() => trackEvent('home_seo_click', { location: 'section_more' })}
                 className="rounded-xl px-6 py-3.5 text-base font-bold inline-flex items-center justify-center gap-2 border transition hover:bg-white/10"
                 style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}>
-                מה כולל המנוי
+                מה כולל הקידום בגוגל
               </Link>
             </div>
             <p className="mt-3 text-xs" style={{ color: '#9FB0D9' }}>הבדיקה חינמית, לוקחת דקה ולא דורשת הרשמה. בלי הבטחת דירוג.</p>
           </div>
           <ul className="grid sm:grid-cols-2 gap-4">
             {[
-              { icon: <CalendarCheck size={20} />, t: 'פוסט חדש כל שבוע', d: 'נכתב מפרטי העסק שאישרתם. אפשר לערוך או לעצור לפני שהוא עולה.' },
-              { icon: <Star size={20} />, t: 'תשובות לביקורות', d: 'לביקורות טובות אנחנו עונים בשמכם. לביקורת שלילית מכינים טיוטה לאישור שלכם.' },
+              { icon: <CalendarCheck size={20} />, t: 'פוסט חדש כל שבוע', d: 'אני כותב אותו מפרטי העסק שאישרתם. אפשר לערוך או לעצור לפני שהוא עולה.' },
+              { icon: <Star size={20} />, t: 'תשובות לביקורות', d: 'לביקורות טובות אני עונה בשמכם. לביקורת שלילית אני מכין טיוטה לאישור שלכם.' },
               { icon: <Search size={20} />, t: 'כרטיס מעודכן', d: 'אתר, שעות, חגים ותמונות מתעדכנים בגוגל מתוך האזור האישי.' },
-              { icon: <BarChart3 size={20} />, t: 'דוח חודשי', d: 'מה עשינו החודש, וכמה פניות הגיעו: שיחות, וואטסאפ וטפסים.' },
+              { icon: <BarChart3 size={20} />, t: 'דוח חודשי', d: 'מה עשיתי החודש, וכמה פניות הגיעו: שיחות, וואטסאפ וטפסים.' },
             ].map((b) => (
               <li key={b.t} className="rounded-2xl p-5" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}>
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style={{ background: 'rgba(111,231,255,0.14)', color: GLOW }}>{b.icon}</div>
@@ -386,12 +396,22 @@ function SeoProductSection() {
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
+function navTrack(item: NavItem, where: string) {
+  if (item === 'seo') trackEvent('home_seo_click', { location: where });
+}
+
 export default function MarketingLanding() {
   const [scrolled, setScrolled] = useState(false);
   const [scrollMood, setScrollMood] = useState<LandoMood>('default');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [whatsapp, setWhatsapp] = useState<string | null>(null);
   const heroRef = useRef<HTMLDivElement>(null);
+  const { hash } = useLocation();
+  // Old links like pagey.co.il/#pricing are sent here by Home.tsx: scroll to the section once it exists.
+  useEffect(() => {
+    if (!hash) return;
+    const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }), 60);
+    return () => clearTimeout(t);
+  }, [hash]);
   useEffect(() => {
     let alive = true;
     getPublicConfig().then((c) => { if (alive) setWhatsapp(c?.concierge ? (c.concierge.replace(/\D/g, '') || null) : null); });
@@ -427,71 +447,44 @@ export default function MarketingLanding() {
         <LandoBot mood={scrollMood} size={64} />
       </div>
 
-      {/* ── Nav ──────────────────────────────────────────────────────────── */}
-      <header className={`fixed top-0 inset-x-0 z-50 transition ${scrolled || menuOpen ? 'bg-white/95 backdrop-blur border-b border-slate-100 shadow-sm' : ''}`}>
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <LandoMark size={34} />
-            <span className="font-extrabold text-lg" style={{ color: NAVY }}>{BRAND}</span>
-          </div>
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
-            <a href="#how" className="hover:text-[#2E63F6] transition">איך זה עובד</a>
-            {SHOWCASE.length > 0 && <a href="#examples" className="hover:text-[#2E63F6] transition">דוגמאות</a>}
-            <a href="#pricing" className="hover:text-[#2E63F6] transition">מחירים</a>
-            <a href="#faq" className="hover:text-[#2E63F6] transition">שאלות</a>
-            <Link to="/seo" onClick={() => trackEvent('home_seo_click', { location: 'nav' })} className="hover:text-[#2E63F6] transition">קידום העסק בגוגל</Link>
-          </nav>
-          <div className="flex items-center gap-3">
-            <Link to="/login" className="hidden sm:block text-sm font-medium text-slate-600 hover:text-[#2E63F6] transition">התחברות</Link>
-            <Link to="/create" className="rounded-xl px-4 py-2 text-sm font-bold text-white shadow-sm hover:opacity-90 transition" style={{ background: GRAD }}>
-              צרו דף בחינם
-            </Link>
-            <button onClick={() => setMenuOpen((o) => !o)} className="md:hidden w-9 h-9 flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 transition" aria-label="תפריט">
-              {menuOpen ? <X size={20} /> : <Menu size={20} />}
-            </button>
-          </div>
-        </div>
+      <Helmet>
+        <title>Pagey — דף נחיתה מקצועי לעסק בדקה בערך</title>
+        <meta name="description" content="Pagey בונה לעסק שלכם דף נחיתה מקצועי ומותאם למובייל בדקה בערך, בעזרת AI — בעברית, בלי מעצב ובלי מתכנת. בונים בחינם, משלמים רק כשמפרסמים." />
+        <link rel="canonical" href="https://pagey.co.il/pages" />
+      </Helmet>
 
-        {/* Mobile dropdown menu */}
-        {menuOpen && (
-          <div className="md:hidden border-t border-slate-100 px-6 py-4 flex flex-col gap-3 text-sm font-medium text-slate-700">
-            <a href="#how" onClick={() => setMenuOpen(false)} className="py-1">איך זה עובד</a>
-            {SHOWCASE.length > 0 && <a href="#examples" onClick={() => setMenuOpen(false)} className="py-1">דוגמאות</a>}
-            <a href="#pricing" onClick={() => setMenuOpen(false)} className="py-1">מחירים</a>
-            <a href="#faq" onClick={() => setMenuOpen(false)} className="py-1">שאלות</a>
-            <Link to="/seo" onClick={() => { setMenuOpen(false); trackEvent('home_seo_click', { location: 'menu' }); }} className="py-1">קידום העסק בגוגל</Link>
-            <Link to="/login" onClick={() => setMenuOpen(false)} className="py-1" style={{ color: PRIMARY }}>התחברות</Link>
-          </div>
-        )}
-      </header>
+      {/* ── Nav (shared with "/" and "/seo") ─────────────────────────────── */}
+      <SiteHeader onNav={navTrack} cta={{ to: '/create', label: 'צרו דף בחינם' }} />
 
       {/* ── Hero ─────────────────────────────────────────────────────────── */}
-      <Section className="pt-32 pb-20">
+      <Section className="pt-12 sm:pt-16 pb-20">
         <div ref={heroRef} className="grid lg:grid-cols-2 gap-12 items-center">
           <div className="text-center lg:text-right">
+            {/* Phones: Pagey at work, above the headline (the demo's companion is for wider screens). */}
+            <div className="mb-4 flex justify-center sm:hidden"><LandoBot mood="working" size={76} /></div>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-              className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold mb-6"
-              style={{ background: 'var(--shell)', color: PRIMARY }}>
-              <Sparkles size={13} /> נכתב ומעוצב בעזרת בינה מלאכותית
+              className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold mb-6 bg-white ring-1 ring-[#C6D2F2]"
+              style={{ color: PRIMARY }}>
+              <Sparkles size={14} aria-hidden /> Pagey · דף נחיתה לעסק, בעזרת AI
             </motion.div>
             <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}
               style={{ color: NAVY }}
-              className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.1] tracking-tight">
+              className="text-4xl sm:text-5xl lg:text-6xl font-black leading-[1.1] tracking-tight">
               דף נחיתה מקצועי<br />
-              <span style={{ background: GRAD, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+              <span style={{ color: PRIMARY }}>
                 בדקה בערך
               </span>
             </motion.h1>
             <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
-              className="mt-6 text-lg text-slate-500 leading-relaxed max-w-lg mx-auto lg:mx-0">
-              ספרו לנו על העסק, והמערכת כותבת את התוכן, בוחרת עיצוב ותמונות ובונה דף נחיתה שמוכן לפרסום. בלי מעצב, בלי מתכנת, בעברית.
+              className="mt-6 text-lg text-slate-600 leading-relaxed max-w-lg mx-auto lg:mx-0">
+              ספרו לי על העסק, ואני כותב את התוכן, בוחר עיצוב ותמונות ובונה דף נחיתה שמוכן לפרסום. בלי מעצב, בלי מתכנת, בעברית.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
               className="mt-8 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
               <Link to="/create" className="rounded-xl px-7 py-3.5 text-base font-bold text-white shadow-lg hover:opacity-90 transition inline-flex items-center justify-center gap-2" style={{ background: GRAD }}>
                 נסו עכשיו — בחינם <ArrowLeft size={18} />
               </Link>
-              <a href="#how" className="rounded-xl px-7 py-3.5 text-base font-bold text-slate-700 border border-slate-200 hover:bg-slate-50 transition inline-flex items-center justify-center gap-2">
+              <a href="#how" className="rounded-xl px-7 py-3.5 text-base font-bold text-slate-700 bg-white border border-slate-300 hover:border-[#0E2148] transition inline-flex items-center justify-center gap-2">
                 איך זה עובד
               </a>
             </motion.div>
@@ -501,12 +494,12 @@ export default function MarketingLanding() {
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2 }}
             className="relative">
             <AnimatedDemo />
-            <div className="absolute -bottom-8 -left-6 lando-hover pointer-events-none hidden sm:block">
-              <LandoBot mood="default" size={120} />
+            <div className="absolute -bottom-10 -left-10 lando-hover pointer-events-none hidden sm:block">
+              <LandoBot mood="working" size={104} label="" />
             </div>
-            <div className="absolute bottom-8 left-24 hidden sm:block">
+            <div className="absolute -bottom-6 left-20 hidden sm:block">
               <div className="bg-white border rounded-2xl rounded-bl-sm px-3.5 py-2 text-xs font-bold shadow-md" style={{ borderColor: '#C6D2F2', color: NAVY }}>
-                דקה בערך וזה מוכן ✦
+                אני בונה, אתם מפרסמים ✦
               </div>
             </div>
           </motion.div>
@@ -516,15 +509,15 @@ export default function MarketingLanding() {
       {/* ── How it works ─────────────────────────────────────────────────── */}
       <Section id="how" className="py-20 bg-[#EAEEF9]">
         <div className="text-center mb-14">
-          <h2 className="text-3xl sm:text-4xl font-extrabold">שלושה צעדים. זהו.</h2>
+          <h2 className="text-3xl sm:text-4xl font-black" style={{ color: NAVY }}>שלושה צעדים. זהו.</h2>
           <GlowBar />
-          <p className="mt-3 text-slate-500">מרעיון לדף מפורסם — בלי שום ידע טכני.</p>
+          <p className="mt-3 text-slate-600">מרעיון לדף מפורסם, בלי שום ידע טכני.</p>
         </div>
         <div className="grid md:grid-cols-3 gap-6">
           {[
-            { n: '1', icon: <MessageSquare size={22} />, t: 'ספרו על העסק', d: 'שם, תחום, וכמה מילים. אפשר גם להעלות לוגו ותמונות משלכם.' },
-            { n: '2', icon: <Wand2 size={22} />, t: 'המערכת בונה', d: 'תוכן משכנע, צבעים, תמונות ומבנה. הכל נבנה מול העיניים שלכם.' },
-            { n: '3', icon: <Rocket size={22} />, t: 'ערכו ופרסמו', d: 'שינוי טקסט, צבעים ותמונות בקליק. מפרסמים — והדף באוויר עם כתובת משלו.' },
+            { n: '1', icon: <MessageSquare size={22} />, t: 'ספרו לי על העסק', d: 'שם, תחום, וכמה מילים. אפשר גם להעלות לוגו ותמונות משלכם.' },
+            { n: '2', icon: <Wand2 size={22} />, t: 'אני בונה', d: 'תוכן משכנע, צבעים, תמונות ומבנה. הכל נבנה מול העיניים שלכם.' },
+            { n: '3', icon: <Rocket size={22} />, t: 'אתם עורכים ומפרסמים', d: 'שינוי טקסט, צבעים ותמונות בקליק. מפרסמים, והדף באוויר עם כתובת משלו.' },
           ].map((s, i) => (
             <motion.div key={s.n} initial={{ opacity: 0, y: 26, scale: 0.95 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true }} transition={{ delay: i * 0.2, type: 'spring', stiffness: 90, damping: 16 }}>
               <HeadFrame>
@@ -540,7 +533,7 @@ export default function MarketingLanding() {
         </div>
       </Section>
 
-      <LandoDivider mood="success" text="שלושה צעדים ואתם באוויר ✦" />
+      <LandoDivider mood="success" text="שלושה צעדים. הקפה אפילו לא הספיק להתקרר ✦" />
 
       {/* ── Features (dark band — depth + contrast) ──────────────────────── */}
       <Section className="py-6">
@@ -554,8 +547,8 @@ export default function MarketingLanding() {
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 relative">
             <FeatureCard dark icon={<Zap size={20} />} title="מהיר באמת" desc="דף שלם ומוכן לפרסום בפחות מדקה. בלי לחכות למעצב או למתכנת." />
-            <FeatureCard dark icon={<Sparkles size={20} />} title="תוכן שכותב עצמו" desc="כותרות, תיאורי שירותים וכפתורי פנייה, כתובים בשבילכם בשפה שיווקית ברורה." />
-            <FeatureCard dark icon={<Palette size={20} />} title="עיצוב מותאם" desc="פלטת צבעים ותמונות שנבחרות אוטומטית לפי תחום העסק והמותג שלכם." />
+            <FeatureCard dark icon={<Sparkles size={20} />} title="תוכן שאני כותב" desc="כותרות, תיאורי שירותים וכפתורי פנייה. אני כותב אותם בשבילכם, בשפה ברורה." />
+            <FeatureCard dark icon={<Palette size={20} />} title="עיצוב מותאם" desc="אני בוחר צבעים ותמונות לפי תחום העסק והמותג שלכם." />
             <FeatureCard dark icon={<Smartphone size={20} />} title="מושלם במובייל" desc="כל דף נראה מצוין בנייד — שם רוב הלקוחות שלכם באמת נמצאים." />
             <FeatureCard dark icon={<MessageSquare size={20} />} title="פניות מלקוחות" desc="טופס פנייה מובנה בדף. כל פנייה מגיעה אליכם ונשמרת באזור האישי." />
             <FeatureCard dark icon={<Globe size={20} />} title="באוויר בכתובת משלכם" desc="מפרסמים בקליק והדף עולה לרשת עם קישור לשיתוף בוואטסאפ וברשתות." />
@@ -623,7 +616,7 @@ export default function MarketingLanding() {
                 'בונים ועורכים בחינם, משלמים רק כשמפרסמים',
                 'כתובת משלכם, לשיתוף בוואטסאפ, ברשתות ובכרטיס בגוגל',
                 'טופס פנייה: כל פנייה מגיעה אליכם ונשמרת באזור האישי',
-                `${PRICING.singlePage.aiCredits} שינויים חכמים בדף במתנה (המערכת כותבת מחדש קטע לבקשתכם)`,
+                `${PRICING.singlePage.aiCredits} שינויים חכמים בדף במתנה (אני כותב מחדש קטע לבקשתכם)`,
                 `אפשר לבנות את הדף מחדש מאפס עד ${PRICING.singlePage.createAllowance} פעמים`,
                 `אחרי שנה: חידוש ב-${PRICING.renewal.base} ₪, רק אם תבחרו. אין חיוב אוטומטי`,
               ].map((f) => (
@@ -633,8 +626,12 @@ export default function MarketingLanding() {
             <Link to="/create" className="mt-8 block text-center rounded-xl py-3.5 font-bold text-white shadow hover:opacity-90 transition" style={{ background: GRAD }}>
               התחילו לבנות בחינם
             </Link>
-            <p className="mt-4 text-xs text-center text-slate-500">
-              יש לכם מנוי לקידום העסק בגוגל? הדף כבר כלול במנוי, ואין צורך לקנות אותו בנפרד.
+            <p className="mt-4 text-sm text-center text-slate-600 leading-relaxed">
+              צריכים גם קידום בגוגל?{' '}
+              <Link to="/seo" onClick={() => trackEvent('home_seo_click', { location: 'pricing_note' })} className="font-bold underline underline-offset-4" style={{ color: PRIMARY }}>
+                Pagey SEO · קידום בגוגל
+              </Link>{' '}
+              כולל דף נחיתה, בלי לקנות אותו בנפרד.
             </p>
           </div>
         </div>
@@ -644,6 +641,9 @@ export default function MarketingLanding() {
 
       <SeoProductSection />
 
+      {/* Real customers' ratings of the landing-page product; renders nothing until 3 are approved. */}
+      <CustomerRatings product="pages" />
+
       {/* ── FAQ ──────────────────────────────────────────────────────────── */}
       <Section id="faq" className="py-20 bg-[#E7EBF7]">
         <div className="text-center mb-10">
@@ -651,10 +651,11 @@ export default function MarketingLanding() {
           <GlowBar />
         </div>
         <div className="max-w-3xl mx-auto">
-          <FaqItem q="באמת אפשר לבנות דף בלי שום ידע טכני?" a="כן. ממלאים כמה שדות על העסק, והמערכת עושה את כל השאר: תוכן, עיצוב ותמונות. אתם רק עורכים ומפרסמים." />
+          <FaqItem q="באמת אפשר לבנות דף בלי שום ידע טכני?" a="כן. ממלאים כמה שדות על העסק, ואני עושה את כל השאר: תוכן, עיצוב ותמונות. אתם רק עורכים ומפרסמים." />
           <FaqItem q="צריך לשלם כדי לנסות?" a="לא. בונים ורואים את הדף בחינם. משלמים רק כשרוצים לפרסם אותו לאוויר." />
-          <FaqItem q="אפשר לערוך את הדף אחרי שנבנה?" a="בהחלט. אפשר לשנות טקסטים, צבעים ותמונות ישירות על הדף, וגם לבקש מהמערכת לכתוב מחדש קטע שלם." />
+          <FaqItem q="אפשר לערוך את הדף אחרי שנבנה?" a="בהחלט. אפשר לשנות טקסטים, צבעים ותמונות ישירות על הדף, וגם לבקש ממני לכתוב מחדש קטע שלם." />
           <FaqItem q="הדף יעבוד טוב בנייד?" a="כן. כל דף נבנה מותאם למובייל אוטומטית — שם נמצאים רוב הלקוחות." />
+          <FaqItem q="יש לי כבר מנוי Pagey SEO. צריך לקנות דף?" a="לא. במנוי Pagey SEO · קידום בגוגל דף הנחיתה של העסק כבר כלול, והקישור אליו נכנס לכרטיס שלכם בגוגל כשהוא מתפרסם." />
           <FaqItem q="אני בונה הרבה דפים, יש מחיר משתלם?" a={`כן, ובלי מנוי. חבילת ${PRICING.bundle5.pages} דפים עולה ₪${fmt(PRICING.bundle5.price)} (₪${perPage('bundle5')} לדף), וחבילת ${PRICING.bundle10.pages} דפים ₪${fmt(PRICING.bundle10.price)} (₪${perPage('bundle10')} לדף, וגם בלי הכיתוב "נוצר באמצעות Pagey" בתחתית הדפים). זה תשלום אחד: כל פרסום מוריד דף אחד מהיתרה, והיתרה לא פגה. חבילה גם מוזילה את החידוש השנתי (${PRICING.renewal.atFivePages} ₪ לדף בחבילת ${PRICING.bundle5.pages}, ${PRICING.renewal.atTenPages} ₪ בחבילת ${PRICING.bundle10.pages}, במקום ${PRICING.renewal.base} ₪). רוכשים מהאזור האישי.`} />
           <FaqItem q="מה קורה עם פניות של לקוחות?" a="לכל דף יש טופס פנייה. כל פנייה מגיעה אליכם ונשמרת באזור האישי, ואפשר לייצא את כולן לאקסל." />
           <FaqItem q="אפשר לחבר דומיין משלי?" a="עדיין לא. כל דף מקבל כתובת משלו, למשל השם-שלכם.pagey.co.il, ואפשר לקשר אליה מכל מקום: מהכרטיס בגוגל, מהאינסטגרם, מוואטסאפ ומאתר קיים." />
@@ -703,8 +704,8 @@ export default function MarketingLanding() {
         <div className="max-w-3xl mx-auto">
           <HeadFrame filled>
             <div className="p-12 sm:p-16 text-center text-white">
-              <h2 className="text-3xl sm:text-4xl font-extrabold">הדף הבא של העסק שלכם<br />מחכה להיבנות</h2>
-              <p className="mt-4 text-white/90">נסו עכשיו — בונים בחינם, משלמים רק כשמפרסמים.</p>
+              <h2 className="text-3xl sm:text-4xl font-black">הדף הבא של העסק שלכם<br />מחכה להיבנות</h2>
+              <p className="mt-4 text-white/90">נסו עכשיו: בונים בחינם, משלמים רק כשמפרסמים.</p>
               <Link to="/create" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-8 py-4 text-base font-extrabold shadow-lg hover:scale-105 transition" style={{ color: PRIMARY }}>
                 צרו דף נחיתה עכשיו <ArrowLeft size={18} />
               </Link>
@@ -713,24 +714,8 @@ export default function MarketingLanding() {
         </div>
       </Section>
 
-      {/* ── Footer ───────────────────────────────────────────────────────── */}
-      <footer className="relative z-10 border-t border-slate-100 py-10 px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <LandoMark size={26} />
-            <span className="font-bold">{BRAND}</span>
-          </div>
-          <p className="text-xs text-slate-600">© {new Date().getFullYear()} {BRAND} · דפי נחיתה וקידום העסק בגוגל, לעסקים בישראל</p>
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-slate-500">
-            <Link to="/create" className="inline-flex min-h-[44px] items-center hover:text-[#2E63F6] transition">צרו דף</Link>
-            <Link to="/seo" onClick={() => trackEvent('home_seo_click', { location: 'footer' })} className="inline-flex min-h-[44px] items-center hover:text-[#2E63F6] transition">קידום העסק בגוגל</Link>
-            <Link to="/login" className="inline-flex min-h-[44px] items-center hover:text-[#2E63F6] transition">התחברות</Link>
-            <Link to="/terms" className="inline-flex min-h-[44px] items-center hover:text-[#2E63F6] transition">תנאי שימוש</Link>
-            <Link to="/privacy" className="inline-flex min-h-[44px] items-center hover:text-[#2E63F6] transition">מדיניות פרטיות</Link>
-            <Link to="/accessibility" className="inline-flex min-h-[44px] items-center hover:text-[#2E63F6] transition">הצהרת נגישות</Link>
-          </div>
-        </div>
-      </footer>
+      {/* ── Footer (shared) ──────────────────────────────────────────────── */}
+      <div className="relative z-10"><SiteFooter onNav={navTrack} /></div>
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { useWebsiteSuggestion } from './useGbpProfile';
 import './dashboard-v3-profile.css';
 import { shortDate } from './format';
 import { autoAvailable, isApproved } from './mode';
+import { ownerPaused, type NoteActionId } from '../../pagey/note';
 import { homeNumbers, last30, type HomeNumbers } from './numbers';
 import { sampleFlag } from './sample';
 import type { Autopilot } from './useAutopilot';
@@ -44,11 +45,13 @@ export function FirstStep({ auto, onOpen }: { auto: Autopilot; onOpen: () => voi
 /** We are working, since when, and the month's one number. */
 export function HomeHero({ auto, numbers }: { auto: Autopilot; numbers: HomeNumbers }) {
   const at = auto.truth.status === 'ok' ? auto.truth.data?.approvedAt ?? null : null;
+  // Publishing switched off by the owner: the banner must not say "we are working for you" (same layout).
+  const paused = ownerPaused(auto.automation.status === 'ok' ? auto.automation.data : null);
   return (
-    <section className="dv4-hero" aria-labelledby="dv4-hero">
+    <section className="dv4-hero" data-paused={paused ? 'true' : undefined} aria-labelledby="dv4-hero">
       <div className="dv4-hero-text">
-        <h2 id="dv4-hero"><span className="dv4-pulse" aria-hidden />{HOME.heroTitle}</h2>
-        {at && <p>{HOME.heroSince(shortDate(at))}</p>}
+        <h2 id="dv4-hero"><span className="dv4-pulse" aria-hidden />{paused ? HOME.heroPaused : HOME.heroTitle}</h2>
+        {paused ? <p>{HOME.heroPausedSub}</p> : at && <p>{HOME.heroSince(shortDate(at))}</p>}
         {numbers.impressions !== null && <p>{HOME.heroSeen(numbers.impressions)}</p>}
       </div>
       <p className="dv4-hero-num">
@@ -59,7 +62,8 @@ export function HomeHero({ auto, numbers }: { auto: Autopilot; numbers: HomeNumb
   );
 }
 
-function toPost() {
+/** Scrolls to the next post and puts the focus on its heading ("מה מחכה לכם", and the note's "לאישור הפוסט"). */
+export function toPost() {
   const el = document.getElementById('dv3-post');
   if (!el) return;
   let reduce = false;
@@ -69,6 +73,11 @@ function toPost() {
 }
 
 interface WaitingProps {
+  /**
+   * "פתק מ-Pagey" is on screen (redesign phase 2): its one ask ('none' = it asks nothing). The list then leaves out
+   * that same item and the calm "nothing waits" line, and hides itself when nothing else is left. null = no note.
+   */
+  noteAsk?: NoteActionId | 'none' | null;
   auto: Autopilot;
   /** review reply drafts that wait for approval */
   pendingReplies: number;
@@ -77,7 +86,7 @@ interface WaitingProps {
 }
 
 /** "מה מחכה לכם": only what cannot move without the owner. Otherwise one calm line. */
-export function Waiting({ auto, pendingReplies, onReviews, onProfile }: WaitingProps) {
+export function Waiting({ auto, pendingReplies, onReviews, onProfile, noteAsk = null }: WaitingProps) {
   const a = auto.automation.status === 'ok' ? auto.automation.data : null;
   const posts = auto.posts.status === 'ok' ? auto.posts.data : [];
   const postWaits = !!a && a.live && a.postsMode === 'approve' && posts.some((p) => p.status === 'scheduled');
@@ -101,7 +110,12 @@ export function Waiting({ auto, pendingReplies, onReviews, onProfile }: WaitingP
   if (pendingReplies > 0) items.push({ key: 'replies', Icon: MessageSquare, title: HOME.replies(pendingReplies), sub: HOME.repliesSub, cta: HOME.repliesCta, onClick: onReviews });
   if (postWaits) items.push({ key: 'post', Icon: FileCheck, title: HOME.post, sub: HOME.postSub, cta: HOME.postCta, onClick: toPost });
 
+  // what the note already says is not said twice
+  const SAME: Partial<Record<NoteActionId, string>> = { reconnect: 'gbp', approve_replies: 'replies', approve_post: 'post' };
+  const dup = noteAsk && noteAsk !== 'none' ? SAME[noteAsk] : undefined;
+  if (dup) items.splice(0, items.length, ...items.filter((i) => i.key !== dup));
   const noteEl = siteNote && <div aria-live="polite"><Notice kind={siteNote.kind}>{siteNote.text}</Notice></div>;
+  if (items.length === 0 && noteAsk) return noteEl || null;
   if (items.length === 0) {
     return (
       <>
@@ -172,14 +186,14 @@ interface HomeProps extends WaitingProps {
   onRefresh: () => void;
 }
 
-export function AutoHome({ auto, summary, items, pendingReplies, onReviews, onProfile, onActivity, onExtras, onRefresh }: HomeProps) {
+export function AutoHome({ auto, summary, items, pendingReplies, onReviews, onProfile, onActivity, onExtras, onRefresh, noteAsk = null }: HomeProps) {
   // `&numbers=split` (preview only): as if the list were cut before it reaches 30 days back
   const own = auto.preview && sampleFlag('numbers') === 'split' ? null : last30(items);
   const numbers = homeNumbers(summary, own, auto.numbers);
   return (
     <>
       <HomeHero auto={auto} numbers={numbers} />
-      <Waiting auto={auto} pendingReplies={pendingReplies} onReviews={onReviews} onProfile={onProfile} />
+      <Waiting auto={auto} pendingReplies={pendingReplies} onReviews={onReviews} onProfile={onProfile} noteAsk={noteAsk} />
       <NextPostCard auto={auto} approved={isApproved(auto)} />
       <Results auto={auto} numbers={numbers} onAll={onActivity} />
       <div className="dv4-homefoot">

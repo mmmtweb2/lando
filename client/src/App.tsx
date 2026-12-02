@@ -8,7 +8,9 @@ import MarketingTags from './components/MarketingTags';
 import { UserProvider, useUser } from './context/UserContext';
 import type { UserProfile } from './context/UserContext';
 
-import MarketingLanding from './pages/MarketingLanding';
+// Redesign phase 1 (docs/redesign-pagey-assistant.md): "/" is the short umbrella homepage (main bundle);
+// the landing-page product's sales page (the former homepage) is /pages, in its own chunk.
+import Home            from './pages/Home';
 import NotFound        from './pages/NotFound';
 import { TRANSLATION_LANGS } from './i18n/landingLanguages';
 // QA 24.11: /terms, /privacy and /accessibility stayed blank for seconds. They are static text that
@@ -32,6 +34,7 @@ const Login          = lazy(loadLogin);
 const ResetPassword  = lazy(() => import('./pages/ResetPassword'));
 const Dashboard      = lazy(() => import('./pages/Dashboard'));
 const SeoLanding     = lazy(() => import('./pages/SeoLanding'));
+const MarketingLanding = lazy(() => import('./pages/MarketingLanding'));
 const TeamAccept     = lazy(() => import('./pages/TeamAccept'));
 
 /** Shown while a route chunk loads: a light branded screen (QA 24.11: a blank white page read as
@@ -255,7 +258,8 @@ export default function App() {
           <PreloadLogin />
           <Suspense fallback={<RouteFallback />}>
           <Routes>
-            <Route path="/"          element={subSlug ? <LandingViewer slugOverride={subSlug} /> : <MarketingLanding />} />
+            <Route path="/"          element={subSlug ? <LandingViewer slugOverride={subSlug} /> : <Home />} />
+            <Route path="/pages"     element={subSlug ? <NotFound /> : <MarketingLanding />} />
             <Route path="/create"    element={<Wizard />} />
             <Route path="/login"     element={<Login />} />
             <Route path="/reset-password" element={<ResetPassword />} />

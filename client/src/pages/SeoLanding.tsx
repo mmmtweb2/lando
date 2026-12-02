@@ -9,13 +9,19 @@ import {
 import { getPublicConfig } from '../lib/publicConfig';
 import { trackEvent } from '../lib/track';
 import CustomerRatings from '../components/ratings/CustomerRatings';
+import { LandoBot } from '../components/Lando';
+import { SiteFooter, SiteHeader, type NavItem } from '../components/marketing/SiteChrome';
+import { PRICING, fmt } from '../config/pricing';
 
-// /seo: the public sales page of the Google-promotion subscription (v2, 17.11.2026, README part 134).
+// /seo: the public sales page of the Google-promotion subscription (v2, 17.11.2026, README part 134;
+// redesign phase 1, README part 158: named "Pagey SEO · קידום בגוגל", Pagey speaks in first person as the
+// assistant that works for you, the included landing page is stated up front, shared site header/footer).
 // Content rules, all deliberate (marketing spec + legal audit 16.11):
-//  - the subscription and its price are stated (250/month or 2,500/year incl. VAT, landing page included);
+//  - the subscription and its price are stated (config/pricing.ts PRICING.seoSubscription, incl. VAT, landing page included);
 //  - no testimonials and no number presented as real: every number on this page sits inside an element
 //    labelled "המחשה" (illustration); no ranking promise, no superlatives ("קידום הוגן");
-//  - plural second person; no jargon in visible copy (no "SEO" / "profile" / "GBP"), no Google logo;
+//  - plural second person; no jargon in visible copy (no "profile" / "GBP"), no Google logo. The product
+//    name "Pagey SEO" is used, and always with "קידום בגוגל" next to it (approved spec, 2.12.2026);
 //  - "your data stays yours" only; an export is NOT promised until it exists;
 //  - what the page says the product does matches the code: 48 hours to edit a post, never on Shabbat or at
 //    night, 4-5 star reviews answered automatically, 1-3 star reviews drafted for approval, the listing
@@ -29,18 +35,18 @@ const CYAN = '#6FE7FF';
 const PAPER = '#F4F7FC';
 const LEAF = '#0E7A55';
 
-const PRICE = { month: 250, year: 2500 } as const;
+const PRICE = { month: PRICING.seoSubscription.monthly, year: PRICING.seoSubscription.annual } as const;
 
 const FAQ: { id: string; q: string; a: string; more: string }[] = [
-  { id: 'price', q: 'כמה זה עולה?', a: '₪250 לחודש או ₪2,500 לשנה, כולל מע"מ.', more: 'המנוי החודשי מתחדש כל חודש עד שמבטלים, מהאזור האישי. המנוי השנתי הוא תשלום אחד ולא מתחדש מעצמו. ביטול תוך 14 יום מהתשלום הראשון: החזר מלא. אחרי כן, ביטול עוצר חידוש בלבד, בכפוף לזכויות הביטול לפי דין. דף הנחיתה של העסק כלול בשניהם. הבדיקה של הכרטיס חינמית.' },
+  { id: 'price', q: 'כמה זה עולה?', a: `₪${fmt(PRICE.month)} לחודש או ₪${fmt(PRICE.year)} לשנה, כולל מע"מ.`, more:'המנוי החודשי מתחדש כל חודש עד שמבטלים, מהאזור האישי. המנוי השנתי הוא תשלום אחד ולא מתחדש מעצמו. ביטול תוך 14 יום מהתשלום הראשון: החזר מלא. אחרי כן, ביטול עוצר חידוש בלבד, בכפוף לזכויות הביטול לפי דין. דף הנחיתה של העסק כלול בשניהם. הבדיקה של הכרטיס חינמית.' },
   { id: 'auto', q: 'מה מתפרסם בכרטיס בלי שנאשר?', a: 'פוסט שבועי ותשובות לביקורות טובות.', more: 'כל פוסט מחכה 48 שעות שבהן אפשר לקרוא, לערוך או לעצור אותו, ולא מתפרסם בשבת ובלילה. אפשר לעבור לאישור ידני של כל פוסט ותשובה, או לכבות, מתי שרוצים.' },
   { id: 'edit', q: 'אפשר לשנות בעצמנו פרטים בכרטיס?', a: 'כן, מהאזור האישי.', more: 'אתר, טלפונים, שעות פעילות, חגים וימים מיוחדים, תיאור, שירותים ותמונות. השינוי עובר לכרטיס בגוגל, ולפעמים גוגל בודקת אותו כמה ימים לפני שהוא מופיע.' },
-  { id: 'reviews', q: 'אתם כותבים ביקורות בשמנו?', a: 'לא.', more: 'את הביקורת הלקוח כותב בעצמו, ואנחנו עוזרים לכם לבקש אותה בלחיצה מהוואטסאפ. אנחנו כן עונים לביקורות בשמכם: לביקורת של 4-5 כוכבים התשובה מתפרסמת לבד, ולביקורת של 1-3 כוכבים אנחנו מכינים טיוטה שמחכה לאישור שלכם.' },
-  { id: 'rank', q: 'תבטיחו מקום ראשון בגוגל?', a: 'לא.', more: 'אף אחד לא יכול להבטיח את זה, ואנחנו לא מבטיחים. אנחנו דואגים שהכרטיס יהיה מלא, פעיל ועונה ללקוחות.' },
-  { id: 'website', q: 'צריך אתר?', a: 'לא.', more: 'כרטיס העסק בגוגל לא תלוי באתר. דף נחיתה לעסק כלול במנוי, והקישור אליו נכנס לכרטיס כשהדף מתפרסם.' },
+  { id: 'reviews', q: 'אתם כותבים ביקורות בשמנו?', a: 'לא.', more: 'את הביקורת הלקוח כותב בעצמו, ואני עוזר לכם לבקש אותה בלחיצה מהוואטסאפ. אני כן עונה לביקורות בשמכם: לביקורת של 4-5 כוכבים התשובה מתפרסמת לבד, ולביקורת של 1-3 כוכבים אני מכין טיוטה שמחכה לאישור שלכם.' },
+  { id: 'rank', q: 'תבטיחו מקום ראשון בגוגל?', a: 'לא.', more: 'אף אחד לא יכול להבטיח את זה, ואני לא מבטיח. אני דואג שהכרטיס יהיה מלא, פעיל ועונה ללקוחות.' },
+  { id: 'website', q: 'צריך אתר?', a: 'לא. דף נחיתה לעסק כלול במנוי.', more: 'כרטיס העסק בגוגל לא תלוי באתר. אני בונה לעסק דף נחיתה, בלי תשלום נוסף, והקישור אליו נכנס לכרטיס כשהדף מתפרסם.' },
   { id: 'nocard', q: 'אין לנו כרטיס עסק בגוגל, מה עושים?', a: 'מתחילים ביצירה שלו.', more: 'יש הדרכה צעד-צעד ליצירה ולאימות, ואפשר להמשיך בהכנות בזמן שמחכים לאישור של גוגל.' },
-  { id: 'busy', q: 'אין לנו זמן ואנחנו לא טכנולוגיים. מתאים?', a: 'כן.', more: 'אחרי חיבור הכרטיס ואישור אחד של פרטי העסק, אנחנו עושים את העבודה השוטפת. אם נתקעתם, אפשר לכתוב לנו בוואטסאפ.' },
-  { id: 'ai', q: 'זה עוזר גם בתשובות של צ\'אטים כמו ChatGPT?', a: 'אנחנו לא יכולים להבטיח שתופיעו בתשובה.', more: 'צ\'אטים וגוגל קוראים מידע שכתוב בצורה ברורה: שירותים, אזורי שירות ושעות. כרטיס מלא ומעודכן ודף נחיתה מסודר הם הבסיס לזה, והבדיקה החינמית מראה מה חסר.' },
+  { id: 'busy', q: 'אין לנו זמן ואנחנו לא טכנולוגיים. מתאים?', a: 'כן.', more: 'אחרי חיבור הכרטיס ואישור אחד של פרטי העסק, אני עושה את העבודה השוטפת. אם נתקעתם, אפשר לכתוב לנו בוואטסאפ.' },
+  { id: 'ai', q: 'זה עוזר גם בתשובות של צ\'אטים כמו ChatGPT?', a: 'אני לא יכול להבטיח שתופיעו בתשובה.', more: 'צ\'אטים וגוגל קוראים מידע שכתוב בצורה ברורה: שירותים, אזורי שירות ושעות. כרטיס מלא ומעודכן ודף נחיתה מסודר הם הבסיס לזה, והבדיקה החינמית מראה מה חסר.' },
   { id: 'time', q: 'כמה זמן לוקחת הבדיקה החינמית?', a: 'דקה.', more: 'כותבים שם עסק ועיר ומקבלים ציון ורשימה של מה לתקן קודם.' },
   { id: 'data', q: 'המידע שלנו נשאר שלנו?', a: 'כן.', more: 'המידע של העסק נשאר שלכם, ואפשר לנתק את החיבור לגוגל בכל רגע.' },
 ];
@@ -166,18 +172,18 @@ const YOU = [
   'קוראים ומאשרים טיוטת תשובה כשמגיעה ביקורת של 1-3 כוכבים.',
 ];
 const US = [
-  'כותבים ומפרסמים פוסט בכרטיס כל שבוע.',
-  'עונים לביקורות של 4-5 כוכבים.',
-  'בונים דף נחיתה לעסק ודפים לחיפושים באזור שלכם.',
-  'שומרים על הכרטיס מעודכן: שעות, חגים, אתר ושירותים.',
-  'שולחים דוח חודשי: מה עשינו ואיך הגיעו הפניות.',
+  'כותב ומפרסם פוסט בכרטיס כל שבוע.',
+  'עונה לביקורות של 4-5 כוכבים.',
+  'בונה דף נחיתה לעסק ודפים לחיפושים באזור שלכם.',
+  'שומר על הכרטיס מעודכן: שעות, חגים, אתר ושירותים.',
+  'שולח דוח חודשי: מה עשיתי ואיך הגיעו הפניות.',
 ];
 
 function YouAndUs() {
   return (
     <section id="split" className="px-5 py-16 sm:py-24">
       <div className="mx-auto max-w-6xl">
-        <SectionHead title="מה אתם עושים, מה אנחנו עושים" lead="החלק שלכם קצר ורובו בהתחלה. השאר קורה כל שבוע, גם כשאתם עסוקים." />
+        <SectionHead title="מה אתם עושים, מה אני עושה" lead="החלק שלכם קצר ורובו בהתחלה. השאר אני עושה כל שבוע, גם כשאתם עסוקים." />
         <div className="mt-10 grid overflow-hidden rounded-3xl ring-1 ring-slate-200 md:grid-cols-[2fr_3fr]">
           <div className="bg-white p-6 sm:p-8">
             <h3 className="text-xl font-black" style={{ color: NAVY }}>אתם</h3>
@@ -191,8 +197,13 @@ function YouAndUs() {
             </ul>
           </div>
           <div className="p-6 text-white sm:p-8" style={{ backgroundColor: NAVY }}>
-            <h3 className="text-xl font-black">אנחנו</h3>
-            <p className="mt-1 text-sm font-semibold text-blue-200">כל שבוע, לבד</p>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-xl font-black">אני, Pagey</h3>
+                <p className="mt-1 text-sm font-semibold text-blue-200">כל שבוע, לבד</p>
+              </div>
+              <span className="flex-shrink-0 rounded-2xl bg-white p-1.5"><LandoBot mood="working" badge="seo" size={52} label="" /></span>
+            </div>
             <ul className="mt-6 grid gap-4 sm:grid-cols-2">
               {US.map(t => (
                 <li key={t} className="flex items-start gap-3 text-blue-50">
@@ -207,6 +218,29 @@ function YouAndUs() {
   );
 }
 
+// ── The landing page is included (redesign phase 1: say it up front, not only in the plan card) ──
+function PageIncluded() {
+  return (
+    <section id="page-included" className="px-5 pb-16 sm:pb-24" aria-labelledby="page-included-title">
+      <div className="mx-auto grid max-w-6xl items-center gap-6 rounded-3xl p-6 ring-1 ring-blue-200 sm:p-8 md:grid-cols-[auto_1fr_auto]" style={{ backgroundColor: '#EEF3FF' }}>
+        <div className="hidden md:block"><LandoBot mood="request" size={92} label="" /></div>
+        <div>
+          <p className="text-sm font-black" style={{ color: BLUE }}>כלול במנוי, בלי תוספת תשלום</p>
+          <h2 id="page-included-title" className="mt-1 text-2xl font-black leading-tight sm:text-3xl" style={{ color: NAVY }}>וגם דף נחיתה לעסק</h2>
+          <p className="mt-2 max-w-2xl leading-relaxed text-slate-700">
+            אני בונה לעסק דף נחיתה מקצועי, אותו דף שאפשר לקנות לבד ב-Pagey. הקישור אליו נכנס לכרטיס בגוגל, וכל פנייה מהדף מגיעה אליכם.
+          </p>
+        </div>
+        <Link to="/pages" onClick={() => trackEvent('seo_page_included_click')}
+          className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-white px-6 text-base font-extrabold ring-1 ring-blue-200 transition hover:ring-[#2E63F6] ${focusRing}`}
+          style={{ color: BLUE }}>
+          איך נראה דף כזה <ArrowLeft size={18} aria-hidden />
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 // ── A normal week: Sunday to Saturday, Shabbat shaded ──
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
@@ -214,7 +248,7 @@ function Week() {
   return (
     <section id="week" className="px-5 py-16 sm:py-24" style={{ backgroundColor: PAPER }}>
       <div className="mx-auto max-w-6xl">
-        <SectionHead title="שבוע רגיל איתנו" lead="שבוע לדוגמה. בכל שלב אפשר לעצור, לערוך או לעבור לאישור ידני." />
+        <SectionHead title="שבוע רגיל איתי" lead="שבוע לדוגמה. בכל שלב אפשר לעצור, לערוך או לעבור לאישור ידני." />
 
         <ol className="mt-10 grid grid-cols-1 gap-1.5 sm:grid-cols-7 sm:gap-2" aria-label="שבוע לדוגמה">
           {DAYS.map((d, i) => {
@@ -240,7 +274,7 @@ function Week() {
           {[
             { I: PenLine, t: 'פוסט חדש, ו-48 שעות לבדוק אותו', d: 'הפוסט נכתב רק מפרטי העסק שאישרתם. אפשר לקרוא, לשנות או לעצור. אם לא נגעתם, הוא מתפרסם לבד, אף פעם לא בשבת ולא בלילה.' },
             { I: Star, t: 'ביקורות נענות', d: 'לביקורת של 4-5 כוכבים התשובה יוצאת לבד. לביקורת של 1-3 כוכבים מחכה לכם טיוטה, והיא נשלחת רק כשתאשרו.' },
-            { I: FileText, t: 'בסוף החודש: דוח', d: 'מה פרסמנו, לאילו ביקורות ענינו, וכמה פניות הגיעו ומאיפה.' },
+            { I: FileText, t: 'בסוף החודש: דוח', d: 'מה פרסמתי, לאילו ביקורות עניתי, וכמה פניות הגיעו ומאיפה.' },
           ].map(({ I, t, d }) => (
             <li key={t} className="border-t-2 pt-4" style={{ borderColor: NAVY }}>
               <h3 className="flex items-center gap-2 text-lg font-extrabold" style={{ color: NAVY }}><I size={19} aria-hidden />{t}</h3>
@@ -328,7 +362,7 @@ function Report() {
         <div>
           <SectionHead light title="לא רק כמה פניות. גם איך הן הגיעו." lead="הדוח החודשי מפריד בין פניות ישירות לבין מי שרק ביקש מסלול, ומראה כמה פעמים הכרטיס הוצג ומאיפה הגיעו האנשים." />
           <ul className="mt-8 space-y-3 text-blue-50">
-            {['שיחות, וואטסאפ וטפסים: פניות ישירות', 'בקשות מסלול מוצגות בנפרד, הן לא פנייה', 'כמה פעמים הכרטיס הוצג בחיפושים ובמפות', 'מאיפה: מהכרטיס בגוגל או מדף הנחיתה', 'ומה עשינו החודש: פוסטים ותשובות'].map(t => (
+            {['שיחות, וואטסאפ וטפסים: פניות ישירות', 'בקשות מסלול מוצגות בנפרד, הן לא פנייה', 'כמה פעמים הכרטיס הוצג בחיפושים ובמפות', 'מאיפה: מהכרטיס בגוגל או מדף הנחיתה', 'ומה עשיתי החודש: פוסטים ותשובות'].map(t => (
               <li key={t} className="flex items-start gap-3"><Check size={18} className="mt-0.5 flex-shrink-0" style={{ color: CYAN }} aria-hidden />{t}</li>
             ))}
           </ul>
@@ -390,12 +424,12 @@ function Fair() {
       <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1fr_1.3fr]">
         <div>
           <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl" style={{ backgroundColor: PAPER, color: LEAF }}><ShieldCheck size={26} aria-hidden /></div>
-          <SectionHead title="קידום הוגן" lead="אנחנו לא מבטיחים מקום ראשון בגוגל, כי אי אפשר להבטיח את זה. מה שכן מבטיחים:" />
+          <SectionHead title="קידום הוגן" lead="אני לא מבטיח מקום ראשון בגוגל, כי אי אפשר להבטיח את זה. מה שאני כן מבטיח:" />
         </div>
         <ul className="divide-y divide-slate-200 self-center border-y border-slate-200">
           {[
             'בלי הבטחת דירוג.',
-            'בלי ביקורות מזויפות: את הביקורת הלקוח כותב בעצמו. אנחנו עוזרים לבקש אותה מכל לקוח, ועונים לביקורות בשמכם לפי ההגדרות שבחרתם.',
+            'בלי ביקורות מזויפות: את הביקורת הלקוח כותב בעצמו. אני עוזר לבקש אותה מכל לקוח, ועונה לביקורות בשמכם לפי ההגדרות שבחרתם.',
             'בלי מאות דפים גנריים ובלי קניית קישורים.',
             'כל מה שמתפרסם בשמכם מבוסס רק על פרטי העסק שאישרתם, ואפשר לעצור כל דבר.',
             'המידע של העסק נשאר שלכם.',
@@ -411,9 +445,9 @@ function Fair() {
 const INCLUDED = [
   'פוסט בכרטיס כל שבוע',
   'תשובות לביקורות טובות, וטיוטה לאישורכם לביקורת שלילית',
-  'דף נחיתה לעסק ודפים לחיפושים באזור שלכם',
+  'דף נחיתה לעסק, כלול, ודפים לחיפושים באזור שלכם',
   'עריכת הכרטיס בגוגל מהאזור האישי, כולל תמונות',
-  'דוח חודשי: מה עשינו ואיך הגיעו הפניות',
+  'דוח חודשי: מה עשיתי ואיך הגיעו הפניות',
   'ערכה לבקשת ביקורות מהלקוחות',
 ];
 
@@ -429,7 +463,7 @@ function Plans({ plansRef, conciergeHref }: { plansRef: React.RefObject<HTMLElem
         <div className="mt-10 grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
           <article className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 ring-1 ring-slate-200 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <h3 className="text-xl font-black" style={{ color: NAVY }}>קידום העסק בגוגל</h3>
+              <h3 className="text-xl font-black" style={{ color: NAVY }}>Pagey SEO · קידום בגוגל</h3>
               <div className="inline-flex rounded-full p-1" style={{ backgroundColor: PAPER }} role="group" aria-label="תקופת המנוי">
                 {(['month', 'year'] as const).map(c => (
                   <button key={c} type="button" aria-pressed={cycle === c} onClick={() => setCycle(c)}
@@ -488,6 +522,11 @@ function Plans({ plansRef, conciergeHref }: { plansRef: React.RefObject<HTMLElem
   );
 }
 
+function navTrack(item: NavItem, where: string) {
+  trackEvent('seo_nav_click', { item, location: where });
+  if (item === 'audit') trackEvent('seo_cta_audit_click', { location: `nav_${where}` });
+}
+
 export default function SeoLanding() {
   const reduce = useReducedMotion();
   const [concierge, setConcierge] = useState<string | null>(null);
@@ -541,30 +580,38 @@ export default function SeoLanding() {
   return (
     <div dir="rtl" className="min-h-screen bg-white font-sans text-slate-800">
       <Helmet>
-        <title>קידום העסק בגוגל: מנוי שעובד בשבילכם כל שבוע | Pagey</title>
-        <meta name="description" content="מנוי לקידום העסק בגוגל: פוסט בכרטיס כל שבוע, תשובות לביקורות, דף נחיתה, עריכת הכרטיס מהאזור האישי ודוח חודשי שמראה איך הגיעו הפניות. ₪250 לחודש או ₪2,500 לשנה, כולל מע״מ. בלי הבטחת דירוג." />
+        <title>Pagey SEO · קידום העסק בגוגל: מנוי שעובד בשבילכם כל שבוע</title>
+        <meta name="description" content={`Pagey SEO, קידום העסק בגוגל: פוסט בכרטיס כל שבוע, תשובות לביקורות, כרטיס מעודכן ודוח חודשי, ודף נחיתה לעסק כלול במנוי. ₪${fmt(PRICE.month)} לחודש או ₪${fmt(PRICE.year)} לשנה, כולל מע״מ. בלי הבטחת דירוג.`} />
         <link rel="canonical" href="https://pagey.co.il/seo" />
         <script type="application/ld+json">{JSON.stringify(ld)}</script>
       </Helmet>
 
-      {/* 1. Hero */}
-      <header className="relative overflow-hidden px-5 pb-20 pt-6 sm:pb-24" style={{ backgroundColor: NAVY }}>
-        <nav className="mx-auto flex max-w-6xl items-center justify-between" aria-label="ראשי">
-          <Link to="/" className={`rounded text-xl font-black text-white ${focusRing}`}>Pagey</Link>
-          <Link to="/login" className={`inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-bold text-blue-100 hover:text-white ${focusRing}`}>כניסה</Link>
-        </nav>
+      <SiteHeader onNav={navTrack} />
 
+      <main>
+      {/* 1. Hero */}
+      <section className="relative overflow-hidden px-5 pb-20 pt-10 sm:pb-24 sm:pt-14" style={{ backgroundColor: NAVY }} aria-label="Pagey SEO · קידום בגוגל">
         {/* a quiet search-map grid behind the hero, the one decorative touch on the page */}
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]"
           style={{ backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '56px 56px' }} />
 
-        <div className="relative mx-auto mt-10 grid max-w-6xl items-center gap-14 sm:mt-14 md:grid-cols-[1.15fr_1fr]">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-14 md:grid-cols-[1.15fr_1fr]">
           <div>
+            {/* Pagey SEO introduces itself: the same character, with the magnifying-glass badge, at work */}
+            <div className="mb-6 flex items-center gap-3">
+              <span className="flex h-[72px] w-[72px] flex-shrink-0 items-center justify-center rounded-2xl bg-white">
+                <LandoBot mood="working" badge="seo" size={56} />
+              </span>
+              <span>
+                <span className="block text-base font-black text-white">Pagey SEO · קידום בגוגל</span>
+                <span className="block text-sm font-semibold" style={{ color: CYAN }}>העוזר שעובד בשבילכם בגוגל, כל שבוע</span>
+              </span>
+            </div>
             <h1 className="text-[2.35rem] font-black leading-[1.12] tracking-tight text-white sm:text-6xl">
               הכרטיס שלכם בגוגל עובד כל שבוע, גם כשאתם עסוקים
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-blue-100 sm:text-xl">
-              אנחנו מפרסמים פוסט, עונים לביקורות, שומרים על הפרטים מעודכנים ושולחים דוח שמראה מאיפה הגיעו הפניות. אתם עובדים, ואנחנו דואגים שהכרטיס שלכם יהיה מלא, פעיל ועונה ללקוחות.
+              אני מפרסם בשבילכם פוסט, עונה לביקורות, שומר על הפרטים מעודכנים ושולח דוח שמראה מאיפה הגיעו הפניות. ודף נחיתה לעסק? כלול במנוי.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
               <AuditCta location="hero" />
@@ -573,14 +620,14 @@ export default function SeoLanding() {
                 לתוכנית ולמחיר
               </button>
             </div>
-            <p className="mt-4 text-sm text-blue-200">הבדיקה חינמית, לוקחת דקה ולא דורשת הרשמה. המנוי: ₪250 לחודש, כולל מע"מ.</p>
+            <p className="mt-4 text-sm text-blue-200">הבדיקה חינמית, לוקחת דקה ולא דורשת הרשמה. המנוי: ₪{fmt(PRICE.month)} לחודש, כולל מע"מ ודף נחיתה.</p>
           </div>
           <HeroPhone />
         </div>
-      </header>
+      </section>
 
-      <main>
         <YouAndUs />
+        <PageIncluded />
         <Week />
         <ListingSync />
         <Report />
@@ -619,14 +666,7 @@ export default function SeoLanding() {
         </section>
       </main>
 
-      <footer className="px-5 py-8 text-center text-xs text-slate-500">
-        <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2" aria-label="קישורים">
-          <Link to="/" className="inline-flex min-h-[44px] items-center px-1 hover:underline">Pagey</Link>
-          <Link to="/privacy" className="inline-flex min-h-[44px] items-center px-1 hover:underline">מדיניות פרטיות</Link>
-          <Link to="/terms" className="inline-flex min-h-[44px] items-center px-1 hover:underline">תנאי שימוש</Link>
-          <Link to="/accessibility" className="inline-flex min-h-[44px] items-center px-1 hover:underline">הצהרת נגישות</Link>
-        </nav>
-      </footer>
+      <SiteFooter onNav={navTrack} />
     </div>
   );
 }

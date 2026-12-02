@@ -129,7 +129,8 @@ export function PostHistory({ auto }: { auto: Autopilot }) {
   return (
     <section className="dv4-card" aria-labelledby="dv4-history">
       <div className="dv4-card-head"><h3 id="dv4-history">{POST.history}</h3></div>
-      {history.length === 0 ? <p className="dv4-quiet">{POST.historyEmpty}</p> : (
+      {/* the activity list above already carries Pagey's empty state: one character per screen */}
+      {history.length === 0 ? <p className="dv4-quiet">{POST.historyEmpty} {POST.historyEmptySub}</p> : (
         <ul className="dv4-history">
           {history.map((p) => (
             <li key={p.id}>

@@ -121,8 +121,9 @@ export const STEPS = {
 export const ACTIVITY = {
   title: 'מה עשינו בשבילכם',
   hint: 'כל פעולה שלנו נרשמת כאן, מהחדשה לישנה.',
-  empty: 'עוד אין פעולות ברשימה.',
-  emptySub: 'כאן יופיעו פוסטים שכתבנו ופרסמנו, תשובות לביקורות ודפים שיצרנו, עם התאריך של כל פעולה.',
+  empty: 'עוד אין פעולות ברשימה',
+  emptySub: 'כל פוסט שאכתוב ואפרסם, כל תשובה לביקורת וכל דף שאבנה יירשמו כאן, עם תאריך.',
+  emptyCta: 'מה מתפרסם לבד',
   error: 'לא הצלחנו לטעון את רשימת הפעולות.',
   more: 'הצגת כל הפעולות', less: 'הצגת האחרונות בלבד',
 };
@@ -168,6 +169,8 @@ export const POST = {
   error: 'לא הצלחנו לטעון את הפוסטים.',
   history: 'פוסטים שפורסמו',
   historyEmpty: 'עוד לא פורסמו פוסטים.',
+  /** redesign phase 2: the empty state, said by Pagey */
+  historyEmptySub: 'הפוסט הראשון שאפרסם בכרטיס שלכם בגוגל יופיע כאן.',
   publishedAt: (when: string) => `פורסם ${when}`,
 };
 
@@ -211,6 +214,9 @@ export const BACK_MORE = 'חזרה ל״עוד״';
 /** The home once the product works by itself: what we do first, what the owner may do last. */
 export const HOME = {
   heroTitle: 'אנחנו עובדים בשבילכם',
+  /** publishing switched off by the owner (redesign phase 2): same banner, not "working" */
+  heroPaused: 'Pagey בהפסקה',
+  heroPausedSub: 'לא מתפרסם כלום עד שתפעילו מחדש.',
   heroSince: (date: string) => `מאז ${date}`,
   heroNumber: 'פניות החודש',
   heroNumberNone: 'עדיין אין פניות החודש',
@@ -409,6 +415,9 @@ export const KIT = {
 export const REVIEWS_AREA = {
   draftsTitle: 'תשובות שמחכות לאישור שלכם',
   draftsEmpty: 'אין תשובות שמחכות לכם',
+  /** redesign phase 2: the empty state, said by Pagey, with one action */
+  draftsEmptySub: 'כשתגיע ביקורת שצריכה את המילה שלכם, אכין טיוטה ואחכה לכם כאן.',
+  draftsEmptyCta: 'לשליחת קישור לביקורת',
   draftsHint: 'לביקורת של 1-3 כוכבים אנחנו מכינים טיוטה ומחכים לכם. היא נשלחת לגוגל רק כשתלחצו "פרסום", בדיוק בנוסח שבתיבה.',
   embedTitle: 'הצגת ביקורות באתר שלכם',
   embedLead: 'הדביקו את הקוד באתר, במקום שבו תרצו להציג ביקורות. הביקורות נטענות מגוגל בכל צפייה (עד 5, לפי הבחירה של גוגל), וכל אחת מקושרת לביקורת המקורית.',
