@@ -5,7 +5,7 @@ import { isDesignV3 } from '../lib/designChoice';
 import { PRICING, perPage } from '../config/pricing';
 import { Helmet } from 'react-helmet-async';
 import { motion, AnimatePresence, useScroll, useSpring, useReducedMotion, useTransform, useInView } from 'framer-motion';
-import { Loader2, MapPin, Mail, Phone, Pencil, Check, ChevronDown, ExternalLink as ExternalLinkIcon, Camera, Upload, Sparkles, EyeOff, Eye, LayoutDashboard, Clock, Share2, Star, Zap, Gem, Award, Target, Layers, Compass, ChevronLeft, X, Plus, Tag, ImagePlus } from 'lucide-react';
+import { Loader2, MapPin, Mail, Phone, Pencil, Check, ChevronDown, ExternalLink as ExternalLinkIcon, Camera, Upload, Sparkles, EyeOff, Eye, LayoutDashboard, Clock, Share2, Star, Zap, Gem, Award, Target, Layers, Compass, ChevronLeft, X, Plus, Tag, ImagePlus, MoreHorizontal } from 'lucide-react';
 import { useUser } from '../context/UserContext';
 import WalletBadge from '../components/WalletBadge';
 import { authFetch } from '../lib/api';
@@ -1181,6 +1181,20 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
   const [paletteOpen, setPaletteOpen] = useState(false);
   // The quiet category selector (README part 141): detected category + "שינוי", only in edit mode.
   const [catOpen, setCatOpen] = useState(false);
+  // README part 160: on a phone the bottom edit bar keeps "שמור שינויים" visible; the less-used tools sit in "עוד".
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
+  const moreSheetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    moreSheetRef.current?.querySelector<HTMLElement>('a, button')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setMoreOpen(false); moreBtnRef.current?.focus(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
+  useEffect(() => { if (!isEditingMode) setMoreOpen(false); }, [isEditingMode]);
   const [catChoosing, setCatChoosing] = useState(false);
   const [catBusy, setCatBusy] = useState(false);
   const [catError, setCatError] = useState<string | null>(null);
@@ -5047,13 +5061,15 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       />
 
       {/* ── Edit toolbar — shown only to page owner / admin ─────────────────── */}
+      {/* README part 160: on a phone (below sm) "שמור שינויים" is always on screen and fills the free width;
+          "לאזור אישי" and the AI rewrites move into the "עוד" sheet. sm and up: the full bar as before. */}
       {toolbarVisible && (
-        <div className="fixed bottom-0 inset-x-0 z-50 flex items-center justify-between px-5 py-3 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_24px_rgba(0,0,0,0.08)]">
-          <div className="flex items-center gap-2">
+        <div data-edit-toolbar className="fixed bottom-0 inset-x-0 z-50 flex items-center justify-between gap-2 px-3 sm:px-5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:py-3 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_24px_rgba(0,0,0,0.08)]">
+          <div className="flex items-center gap-2 flex-shrink-0">
             <Link
               to="/dashboard"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition active:scale-95">
-              <LayoutDashboard size={15} />
+              className={`${isEditingMode ? 'hidden sm:flex' : 'flex'} min-h-[44px] items-center gap-2 px-4 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition active:scale-95`}>
+              <LayoutDashboard size={15} aria-hidden />
               לאזור אישי
             </Link>
             <button
@@ -5061,20 +5077,33 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
                 if (isEditingMode) setEdits({});
                 setIsEditingMode((v) => !v);
               }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition active:scale-95"
+              className="flex min-h-[44px] items-center gap-2 px-3 sm:px-4 rounded-xl text-sm font-semibold transition active:scale-95"
               style={{
                 backgroundColor: isEditingMode ? '#f1f5f9' : primary,
                 color: isEditingMode ? '#475569' : textOnColor(primary),
               }}>
-              <Pencil size={15} />
-              {isEditingMode ? 'ביטול עריכה' : 'עריכת דף'}
+              <Pencil size={15} aria-hidden />
+              {isEditingMode ? <><span className="sm:hidden">ביטול</span><span className="hidden sm:inline">ביטול עריכה</span></> : 'עריכת דף'}
             </button>
+            {isEditingMode && (
+              <button
+                ref={moreBtnRef}
+                type="button"
+                onClick={() => setMoreOpen((v) => !v)}
+                aria-haspopup="dialog"
+                aria-expanded={moreOpen}
+                aria-controls="edit-more-sheet"
+                className="sm:hidden flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 px-3 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition active:scale-95">
+                <MoreHorizontal size={17} aria-hidden />
+                עוד
+              </button>
+            )}
           </div>
 
           {isEditingMode && (
-            <div className="flex items-center gap-3 min-w-0">
-              {/* AI rewrite buttons — coming soon. Not in another language's view: they rewrite the Hebrew. */}
-              <div className={`flex items-center gap-2 flex-shrink-0${activeTr ? ' hidden' : ''}`}>
+            <div className="flex flex-1 sm:flex-none items-center justify-end gap-3 min-w-0">
+              {/* AI rewrite buttons. Not in another language's view: they rewrite the Hebrew. Phones: in "עוד". */}
+              <div className={`hidden ${activeTr ? '' : 'sm:flex'} items-center gap-2 flex-shrink-0`}>
                 <button
                   onClick={() => handleRewrite('hero')}
                   disabled={rewriteStatus === 'rewriting'}
@@ -5103,24 +5132,70 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
                 />
               )}
               {saveStatus === 'saved' && (
-                <span className="text-sm font-semibold text-emerald-600 flex-shrink-0">✓ נשמר!</span>
+                <span className="hidden sm:inline text-sm font-semibold text-emerald-600 flex-shrink-0">✓ נשמר!</span>
               )}
               {saveStatus === 'error' && (
-                <span className="text-sm font-semibold text-red-500 flex-shrink-0">שגיאה בשמירה</span>
+                <span className="hidden sm:inline text-sm font-semibold text-red-500 flex-shrink-0">שגיאה בשמירה</span>
               )}
+              <span className="sr-only" role="status" aria-live="polite">
+                {saveStatus === 'saved' ? 'נשמר' : saveStatus === 'error' ? 'שגיאה בשמירה' : ''}
+              </span>
               <button
                 onClick={save}
                 disabled={saveStatus === 'saving'}
-                className="flex-shrink-0 flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex flex-1 sm:flex-none min-w-0 min-h-[44px] items-center justify-center gap-2 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
-                  backgroundColor: saveStatus === 'saving' ? '#94a3b8' : '#22c55e',
+                  backgroundColor: saveStatus === 'saving' ? '#94a3b8' : '#16a34a',
                   color: '#fff',
                 }}>
-                {saveStatus === 'saving' ? 'שומר...' : 'שמור שינויים'}
+                {saveStatus === 'saving' ? 'שומר...' : (
+                  <>
+                    <span className="sm:hidden">{saveStatus === 'saved' ? '✓ נשמר' : saveStatus === 'error' ? 'לא נשמר. שוב' : 'שמור שינויים'}</span>
+                    <span className="hidden sm:inline">שמור שינויים</span>
+                  </>
+                )}
               </button>
             </div>
           )}
         </div>
+      )}
+
+      {/* Phone "עוד" sheet: the tools that do not fit next to "שמור שינויים". */}
+      {toolbarVisible && isEditingMode && moreOpen && (
+        <>
+          <div className="sm:hidden fixed inset-0 z-[60] bg-slate-900/30" aria-hidden onClick={() => setMoreOpen(false)} />
+          <div ref={moreSheetRef} id="edit-more-sheet" data-more-sheet role="dialog" aria-modal="true" aria-label="עוד כלים" dir="rtl"
+            className="sm:hidden fixed inset-x-0 bottom-0 z-[61] rounded-t-3xl bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_32px_rgba(0,0,0,0.15)]">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-sm font-bold text-slate-800">עוד כלים</p>
+              <button type="button" onClick={() => { setMoreOpen(false); moreBtnRef.current?.focus(); }} aria-label="סגירה"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X size={18} aria-hidden /></button>
+            </div>
+            <div className="flex flex-col gap-2">
+              {!activeTr && (
+                <>
+                  <button type="button" disabled={rewriteStatus === 'rewriting'}
+                    onClick={() => { setMoreOpen(false); void handleRewrite('hero'); }}
+                    className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-right text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
+                    <Sparkles size={16} aria-hidden />
+                    {rewriteStatus === 'rewriting' ? 'כותב...' : `כתיבה מחדש לכותרת (${CREDIT_COSTS.TEXT_SECTION} ✦)`}
+                  </button>
+                  <button type="button" disabled={rewriteStatus === 'rewriting'}
+                    onClick={() => { setMoreOpen(false); void handleRewrite('all'); }}
+                    className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-right text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
+                    <Sparkles size={16} aria-hidden />
+                    {rewriteStatus === 'rewriting' ? 'כותב...' : `כתיבה מחדש של כל הדף (${CREDIT_COSTS.TEXT_FULL_PAGE} ✦)`}
+                  </button>
+                </>
+              )}
+              <Link to="/dashboard"
+                className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                <LayoutDashboard size={16} aria-hidden />
+                לאזור אישי
+              </Link>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Global palette editor — owner only, in edit mode.
