@@ -4,7 +4,7 @@
 // visitors who ask for reduced motion. Rendered by LandingViewer when `designV3` is on.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ComponentType, ReactNode } from 'react';
-import { Camera, Phone, Plus, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, MapPin, Phone, Plus, X } from 'lucide-react';
 import { buildPalette } from './color';
 import { groupWords, keepTogether } from '../../lib/keepTogether';
 import { Bidi } from '../../components/Bidi';
@@ -12,6 +12,7 @@ import { TeamSection, beforeAfterHasContent, renderBeforeAfter, renderPracticalG
 import type { SectionKey, TeamMember } from '../../config/pageCategory';
 import { altFor, aspectOf, buildSrcSet, focalPosition, intrinsicSize, planGallery, planHero, type ImgMeta, type MetaMap } from '../../lib/landingImages';
 import type { PageStrings } from '../../i18n/pageStrings';
+import { LIST_SHOWN, isFolded, placeLine } from '../../lib/pageCalm';
 import './landingV3.css';
 
 // ── What LandingViewer hands over (kept structural so there is no import cycle) ──
@@ -195,7 +196,7 @@ function Typing({ text, motion, label }: { text: string; motion: boolean; label:
   );
 }
 
-function FaqItem({ q, a, open, edit, motion }: { q: ReactNode; a: ReactNode; open: boolean; edit: boolean; motion: boolean }) {
+function FaqItem({ q, a, open, edit, motion, hide = false }: { q: ReactNode; a: ReactNode; open: boolean; edit: boolean; motion: boolean; hide?: boolean }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const pRef = useRef<HTMLDivElement>(null);
   function toggle(e: React.MouseEvent) {
@@ -213,7 +214,7 @@ function FaqItem({ q, a, open, edit, motion }: { q: ReactNode; a: ReactNode; ope
     }
   }
   return (
-    <details ref={ref} open={open || edit} data-rv="" >
+    <details ref={ref} open={open || edit} data-rv="" hidden={hide || undefined}>
       <summary onClick={toggle}>{q}<i /></summary>
       <div ref={pRef} className="ans">{a}</div>
     </details>
@@ -250,6 +251,8 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
   const motion = !c.reduceMotion && !c.isEditing;
   const rootRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const [moreSvc, setMoreSvc] = useState(false);
+  const [moreFaq, setMoreFaq] = useState(false);
   const dial = DIALS[c.vibe] ?? DIALS.corporate;
   const pal = useMemo(() => buildPalette(c.primary, c.accent, c.bgTint), [c.primary, c.accent, c.bgTint]);
 
@@ -306,7 +309,9 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
   const testimonials = c.canEdit ? c.testimonials : c.testimonials.filter((t) => !placeholder(t.quote));
   const health = c.template === 'health';
   const facts = (health ? [] : c.badges).map(parseFact).filter((f): f is NonNullable<ReturnType<typeof parseFact>> => !!f).slice(0, 3);
-  const stickerLabel = health ? null : c.badges.find((b) => !parseFact(b) && b.length <= 18) ?? null;
+  // README part 163: the round rotating "sticker" (one word badge on the opening) and the moving strip of
+  // services under it are gone: they competed with the headline and the button, and the strip repeated the
+  // services list. The number facts (years, customers) stay: they are the opening's one row of proof.
   const infoOf = (src: string | null | undefined): ImgMeta | undefined => (src ? c.imageInfo[src] : undefined);
   const altOf = (src: string) => (infoOf(src)?.alt || c.lang === 'he' ? altFor(infoOf(src), c.businessName, c.decorativeImages) : (c.decorativeImages ? '' : c.t.altFallback(c.businessName)));
   // The opening photo. A logo-looking file is never the hero: it is shown contained in the gallery instead.
@@ -351,10 +356,38 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
   const subtitle = c.getEdit('hero.subtitle', c.hero.subtitle);
   const ctaText = c.getEdit('hero.primary_cta_text', c.hero.cta);
 
+  // README part 163: the opening says what + where + one way to reach the business.
+  const place = placeLine(c.address, c.areas, `${heroTitle} ${subtitle}`);
+  // The phone number next to the button only when it is a SECOND way in (the button opens WhatsApp / mail / a
+  // link); when the button itself dials, the number beside it was the same action twice.
+  const ctaDials = c.ctaHref.startsWith('tel:');
+  const Chevron = c.dir === 'rtl' ? ChevronLeft : ChevronRight;
+  const folded = (n: number, i: number, open: boolean) => isFolded(n, i, open, c.isEditing);
+  const moreToggle = (n: number, open: boolean, set: (v: boolean) => void) => (
+    !c.isEditing && folded(n, LIST_SHOWN, false) ? (
+      <button type="button" className="more-btn" aria-expanded={open} onClick={() => set(!open)}>
+        {open ? c.t.showLess : c.t.showMore(n - LIST_SHOWN)}
+      </button>
+    ) : null
+  );
+  const heroCtas = (
+    <div className="act">
+      {place && <p className="where"><MapPin aria-hidden="true" /><span dir="auto">{place}</span></p>}
+      <div className="cta-row">
+        <a className="btn" {...cta(c.ctaHref)}>{c.ctaIcon}{ctaText}</a>
+        {c.phone && !ctaDials && (health && c.isWhatsApp
+          ? <a className="btn ghost" href={`tel:${c.phone}`} onClick={() => c.onCta(`tel:${c.phone}`)}><Phone /> {c.t.call} <span dir="ltr">{c.phone}</span></a>
+          : <a className="tel" href={`tel:${c.phone}`} onClick={() => c.onCta(`tel:${c.phone}`)}><Phone aria-hidden="true" /> <span dir="ltr">{c.phone}</span></a>)}
+      </div>
+    </div>
+  );
+
   return (
     <div ref={rootRef} className={`lp3 ${motion ? 'm' : ''}${health ? ' q' : ''}`} dir={c.dir} lang={c.lang} style={rootStyle}>
       {/* header: one thin line */}
-      <header className={`top${c.langSwitch ? ' has-lsw' : ''}`}>
+      {/* README part 163: on a phone the floating button (LandingViewer: shown whenever ctaHref !== '#') is the one
+          always-there action, so the header keeps only the name; a wide screen keeps the header button. */}
+      <header className={`top${c.langSwitch ? ' has-lsw' : ''}${c.ctaHref !== '#' ? ' has-fab' : ''}`}>
         <div className="wrap">
           <div className="brand">
             {c.logoUrl && <img src={c.logoUrl} alt={c.businessName} />}
@@ -388,15 +421,9 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
                     {(subtitle || c.isEditing) && (c.isEditing
                       ? <ET as="p" className="lead" value={subtitle} onCommit={(v) => c.setEdit('hero.subtitle', v)} isEditing />
                       : <p className="lead">{keepTogether(subtitle)}</p>)}
-                    <div className="cta-row">
-                      <a className="btn" {...cta(c.ctaHref)}>{c.ctaIcon}{ctaText}</a>
-                      {c.phone && (health && c.isWhatsApp
-                  ? <a className="btn ghost" href={`tel:${c.phone}`} onClick={() => c.onCta(`tel:${c.phone}`)}><Phone /> {c.t.call} <span dir="ltr">{c.phone}</span></a>
-                  : <a className="tel" href={`tel:${c.phone}`} onClick={() => c.onCta(`tel:${c.phone}`)} dir="ltr">{c.phone}</a>)}
-                    </div>
+                    {heroCtas}
                   </div>
                 </div>
-                {stickerLabel && <div className="sticker"><small>{stickerLabel}</small></div>}
               </div>
               {c.isEditing && c.canEdit && (
                 <button type="button" className="hp-edit" onClick={() => c.openImageModal('hero')}><Camera size={14} /> שנה תמונה</button>
@@ -424,19 +451,13 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
                 {(subtitle || c.isEditing) && (c.isEditing
                   ? <ET as="p" className="lead" value={subtitle} onCommit={(v) => c.setEdit('hero.subtitle', v)} isEditing />
                   : <p className="lead">{keepTogether(subtitle)}</p>)}
-                <div className="cta-row">
-                  <a className="btn" {...cta(c.ctaHref)}>{c.ctaIcon}{ctaText}</a>
-                  {c.phone && (health && c.isWhatsApp
-                  ? <a className="btn ghost" href={`tel:${c.phone}`} onClick={() => c.onCta(`tel:${c.phone}`)}><Phone /> {c.t.call} <span dir="ltr">{c.phone}</span></a>
-                  : <a className="tel" href={`tel:${c.phone}`} onClick={() => c.onCta(`tel:${c.phone}`)} dir="ltr">{c.phone}</a>)}
-                </div>
+                {heroCtas}
               </div>
               {c.isEditing && c.canEdit && (
                 <button type="button" className="tile-add hero-add" onClick={() => c.openImageModal('hero')}>
                   <Camera size={18} /> הוסיפו תמונה ראשית
                 </button>
               )}
-              {stickerLabel && <div className="sticker"><small>{stickerLabel}</small></div>}
             </div>
             {facts.length > 0 && (
               <dl className="facts" data-io="">
@@ -446,23 +467,6 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
               </dl>
             )}
           </section>
-        )}
-
-        {/* tape of the business's own services */}
-        {c.services.length > 1 && !health && (
-          <div className="marqw" aria-hidden="true">
-            <div className="marq"><div className="track">
-              {/* README part 150: one real copy; the 3 copies that make the loop seamless are drawn by CSS
-                  (data-t + ::before), so text readers and Google see each service once instead of 4 times. */}
-              {[0, 1, 2, 3].map((k) => (
-                <Fragment key={k}>{c.services.map((s, i) => (
-                  k === 0
-                    ? <span key={`${k}-${i}`}>{s.title}<i>✦</i></span>
-                    : <span key={`${k}-${i}`} className="dup" data-t={s.title} />
-                ))}</Fragment>
-              ))}
-            </div></div>
-          </div>
         )}
 
         {ordered({
@@ -488,14 +492,16 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
         services: () => c.services.length > 0 && sec(['services_bento', 'services_grid'], 'שירותים', (
           <section className={`wrap ${dial.leaders ? 'leaders' : ''}`}><div className="sec">
             {folio(nextNo(), c.headings.services)}
+            <div>
             <ol className="rows">
               {c.services.map((s, i) => {
                 const title = c.getEdit(`services.${i}.title`, s.title);
                 const desc = c.getEdit(`services.${i}.description`, s.description);
                 const img = c.serviceImages[i];
+                // README part 163: no running number per row (the section already has one), and on a phone a quiet
+                // arrow instead of repeating "ask about it on WhatsApp" on every row; the whole row stays the link.
                 const inner = (
                   <>
-                    <span className="n">{String(i + 1).padStart(2, '0')}</span>
                     <div className="body">
                       {c.isEditing
                         ? <ET as="h3" value={title} onCommit={(v) => c.setEdit(`services.${i}.title`, v)} isEditing />
@@ -503,7 +509,6 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
                       {c.isEditing
                         ? <ET as="p" value={desc} onCommit={(v) => c.setEdit(`services.${i}.description`, v)} isEditing />
                         : <p>{desc}</p>}
-                      {!c.isEditing && <span className="go">{c.isWhatsApp ? c.t.askOnWhatsApp : c.hero.cta}</span>}
                       {(img || c.isEditing) && (
                         <div className={img ? 'thumb-box' : 'thumb-edit'}>
                           <EI collapseEmpty src={img} primaryColor={c.primary} secondaryColor={c.secondary} logoUrl={c.logoUrl}
@@ -511,11 +516,17 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
                         </div>
                       )}
                     </div>
+                    {!c.isEditing && (
+                      <span className="go">
+                        <span className="go-t">{c.isWhatsApp ? c.t.askOnWhatsApp : c.hero.cta}</span>
+                        <Chevron className="chev" aria-hidden="true" />
+                      </span>
+                    )}
                   </>
                 );
                 const href = c.serviceHref(title);
                 return (
-                  <li key={s.id ?? i} data-rv="" style={d(i * 0.09)}>
+                  <li key={s.id ?? i} data-rv="" style={d(Math.min(i, LIST_SHOWN) * 0.09)} hidden={folded(c.services.length, i, moreSvc) || undefined}>
                     {c.isEditing
                       ? <div className="row">{inner}</div>
                       : <a className="row" href={href} target="_blank" rel="noopener noreferrer" onClick={() => c.onCta(href)}>{inner}</a>}
@@ -523,13 +534,15 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
                 );
               })}
             </ol>
+            {moreToggle(c.services.length, moreSvc, setMoreSvc)}
+            </div>
           </div></section>
         )),
 
         // gallery: the owner's other photos. The layout follows how many there are and whether they are
         // portrait or landscape; it is made of whole rows, so it never ends with a gap (see planGallery)
         gallery: () => (filledGallery.length > 0 || c.canEdit && c.isEditing) && sec(['gallery'], 'גלריה', (
-          <section className="wrap"><div className="sec" style={{ '--padD': '72px', '--pad': '44px' } as CSSProperties}>
+          <section className="wrap"><div className="sec" style={{ '--padD': '72px', '--pad': '56px' } as CSSProperties}>
             {folio(nextNo(), c.isEditing
               ? <ET as="span" value={c.getEdit('gallery.heading', c.t.gallery)} onCommit={(v) => c.setEdit('gallery.heading', v)} isEditing />
               : c.getEdit('gallery.heading', c.t.gallery))}
@@ -588,7 +601,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
 
         // testimonials: one big quote, the rest as quiet rows (+ the hook for live reviews)
         testimonials: () => (testimonials.length > 0 || !!c.reviewsSlot) && sec(['testimonials_grid'], 'המלצות', (
-          <section className="wrap"><div className="sec" style={{ '--pad': '64px' } as CSSProperties}>
+          <section className="wrap"><div className="sec" style={{ '--pad': '56px' } as CSSProperties}>
             {folio(nextNo(), c.headings.testimonials)}
             {testimonials.length > 0 && <div className="qwrap">
               {testimonials.slice(0, 1).map((t, i) => (
@@ -642,7 +655,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
             {folio(nextNo(), c.headings.faq)}
             <div>
               {c.faq.map((f, i) => (
-                <FaqItem key={i} open={false} edit={c.isEditing} motion={motion}
+                <FaqItem key={i} open={false} edit={c.isEditing} motion={motion} hide={folded(c.faq.length, i, moreFaq)}
                   q={c.isEditing
                     ? <ET as="span" value={c.getEdit(`faq.${i}.question`, f.question)} onCommit={(v) => c.setEdit(`faq.${i}.question`, v)} isEditing />
                     : f.question}
@@ -650,6 +663,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
                     ? <ET as="p" value={c.getEdit(`faq.${i}.answer`, f.answer)} onCommit={(v) => c.setEdit(`faq.${i}.answer`, v)} isEditing />
                     : <p>{f.answer}</p>} />
               ))}
+              {moreToggle(c.faq.length, moreFaq, setMoreFaq)}
             </div>
           </div></section>
         )),

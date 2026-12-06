@@ -471,3 +471,51 @@
 /* the editor's button that opens the picker of the listing's photos */
 .lp3 .gpick-open{justify-self:start;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:14px;padding:10px 18px;border-radius:999px;border:1.5px dashed var(--rule);background:transparent;font-weight:700;font-size:15px;color:var(--ink);cursor:pointer}
 .lp3 .gpick-open:hover{border-color:var(--ink)}
+
+/* ---------- README part 163: calmer and clearer ----------
+   The opening says what + where + one way in; long lists fold; one rhythm. */
+.lp3 [hidden]{display:none!important}
+.lp3 .where{display:flex;align-items:center;gap:6px;margin-top:14px;font-size:16px;font-weight:700;color:var(--muted)}
+.lp3 .where svg{width:18px;height:18px;flex:none;color:var(--accent-ink)}
+.lp3 .hp .where{color:rgba(255,255,255,.92);text-shadow:0 1px 10px rgba(0,0,0,.35)}
+.lp3 .hp .where svg{color:var(--accent)}
+.lp3 .tel{display:inline-flex;align-items:center;gap:6px}
+.lp3 .tel svg{width:16px;height:16px;flex:none}
+/* the health template's "call" next to WhatsApp on a photo: a real second button (outline), not a twin of the first */
+.lp3 .hp .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.8)}
+.lp3.m .hero .where{opacity:0;transform:translateY(18px);transition:opacity .8s ease .85s,transform .8s ease .85s}
+.lp3.m .hero.go .where{opacity:1;transform:none}
+/* the buttons ring a few times to say "here", then rest (the floating button keeps its own pulse) */
+.lp3.m .hero .btn,.lp3.m .close .btn{animation-iteration-count:3}
+@media (max-width:859px){
+/* a headline that fits in two or three lines on a phone instead of four or five */
+.lp3:not(.q) .hero:not(.hp) h1{font-size:clamp(40px,11.4vw,64px);line-height:1.04}
+.lp3:not(.q) .hero:not(.hp) h1 span{display:inline-block}
+.lp3:not(.q) .hp h1{font-size:clamp(34px,10vw,56px);line-height:1.08}
+.lp3 .top.has-fab .top-cta{display:none}
+}
+@media (min-width:860px){
+.lp3 .hp.split .btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
+.lp3 .hp.split .where{color:var(--muted);text-shadow:none}
+.lp3 .hero:not(.hp) .act .where{margin:0 0 12px}
+}
+/* services: no running number per row; a quiet arrow on a phone (the whole row is the link), the words on hover on a wide screen */
+.lp3 .rows .row{grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.lp3 .rows .body{grid-column:1}
+.lp3 .rows .go{grid-column:2;margin:0;display:flex;align-items:center}
+.lp3 .rows .go-t{display:none}
+.lp3 .rows .chev{width:22px;height:22px;color:var(--muted)}
+.lp3 .rows li:not([hidden]):has(+ li[hidden]){border-bottom:1px solid var(--rule)}
+@media (min-width:860px){
+.lp3 .rows .row{grid-template-columns:1fr auto}
+.lp3 .rows .body{grid-column:1}
+.lp3 .rows .go{grid-column:2}
+.lp3 .rows .go-t{display:inline}
+.lp3 .rows .chev{display:none}
+}
+.lp3 .faq details:last-of-type{border-bottom:1px solid var(--rule)}
+.lp3 .faq details:not([hidden]):has(+ details[hidden]){border-bottom:1px solid var(--rule)}
+/* "show N more" under a folded list */
+.lp3 .more-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-top:20px;padding:10px 22px;border:1.5px solid var(--ink);border-radius:var(--pill);background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:800;cursor:pointer}
+.lp3 .more-btn:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.lp3 .more-btn:focus-visible{outline:3px solid var(--primary-ink);outline-offset:3px}
