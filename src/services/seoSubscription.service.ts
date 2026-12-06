@@ -4,6 +4,7 @@
 // subscriptionState.ts; the SUMIT field names are in sumitRecurring.ts.
 
 import { withHeartbeat } from './opsMetrics.service';
+import { sweepEndedGoogleAccess } from './gbpEntitlementEnd.service';
 import { logEvent } from './journey.service';
 import { supabase } from '../config/supabase';
 import { seoPlanName, seoSubscriptionEnabled, seoTestPrice } from '../config/seoPlan';
@@ -662,7 +663,14 @@ async function maybeRemindAnnual(row: SubRow, now: Date, send: (p: AnnualReminde
 
 const SWEEP_EVERY_MS = 6 * 60 * 60 * 1000;
 export function startSubscriptionSweep(): void {
-  const run = () => { withHeartbeat('subscriptions', sweepSubscriptions).catch(e => console.error('[SUBSCRIPTION] sweep crashed:', e)); };
+  const run = () => {
+    withHeartbeat('subscriptions', async () => {
+      const changed = await sweepSubscriptions();
+      // After the states moved: a Google-promotion product that ended for good gives back its Google access (README part 162).
+      try { await sweepEndedGoogleAccess(); } catch (e) { console.error('[GBP] ended-access sweep failed:', e instanceof Error ? e.message.slice(0, 160) : e); }
+      return changed;
+    }).catch(e => console.error('[SUBSCRIPTION] sweep crashed:', e));
+  };
   setTimeout(run, 60 * 1000);
   setInterval(run, SWEEP_EVERY_MS).unref?.();
 }

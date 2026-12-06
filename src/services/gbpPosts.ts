@@ -4,6 +4,7 @@
 import { MAX_POST_LEN, type PostCta } from './gbpGoogle';
 import { stripUnsupportedNumbers } from './seoContent';
 import { type TruthCard, factsText, hoursText } from './businessTruth';
+import { holidayQuietNow } from './israeliHolidays';
 
 export const EDIT_WINDOW_HOURS = 48;
 export const MIN_POST_LEN = 80;
@@ -33,9 +34,11 @@ export function israelTime(d: Date): { dow: number; hour: number } {
 /**
  * We never publish by ourselves on Shabbat (Friday 14:00 to Saturday 21:00, Israel time) or at
  * night (21:00 to 08:00): a post that appears on a business's profile at such a time embarrasses
- * the owner. A post the owner publishes by pressing the button is not held back.
+ * the owner. The same holds on yom tov and its eve from 16:00 (israeliHolidays.holidayQuietNow,
+ * README part 162). A post the owner publishes by pressing the button is not held back.
  */
 export function quietNow(d: Date): boolean {
+  if (holidayQuietNow(d)) return true;
   const { dow, hour } = israelTime(d);
   if (dow === 5 && hour >= 14) return true;
   if (dow === 6 && hour < 21) return true;

@@ -62,6 +62,25 @@ export async function revokeToken(token: string, f: Fetch = fetch): Promise<void
   } catch { /* ignore */ }
 }
 
+/**
+ * Like revokeToken, but says what happened: 'revoked' (200), 'already_invalid' (Google answers 400
+ * invalid_token: the grant is already gone) or 'failed' (network error or any other answer).
+ * Never throws and never logs the token.
+ */
+export async function revokeTokenChecked(token: string, f: Fetch = fetch): Promise<'revoked' | 'already_invalid' | 'failed'> {
+  try {
+    const r = await f('https://oauth2.googleapis.com/revoke', {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }).toString(),
+    });
+    if (r.ok) return 'revoked';
+    if (r.status === 400) {
+      const body = (await r.json().catch(() => ({}))) as { error?: unknown };
+      if (body?.error === 'invalid_token') return 'already_invalid';
+    }
+    return 'failed';
+  } catch { return 'failed'; }
+}
+
 async function getJson(url: string, access: string, f: Fetch, step = 'google'): Promise<Record<string, any>> {
   const r = await f(url, { headers: { authorization: `Bearer ${access}` } });
   const body = (await r.json().catch(() => ({}))) as Record<string, any>;

@@ -70,7 +70,7 @@ export async function start(req: Request, res: Response): Promise<void> {
   if (!cfg || !gbpAllowedFor(email)) { disabled(res); return; }
   const nonce = newBrowserNonce();
   res.cookie(GBP_NONCE_COOKIE, nonce, { ...nonceCookieOpts(), maxAge: NONCE_TTL_MS });
-  res.json({ url: authUrl(cfg, signState(email, cfg.key, Date.now(), NONCE_TTL_MS, nonce)) });
+  res.json({ url: authUrl(cfg, signState(email, cfg.stateKey, Date.now(), NONCE_TTL_MS, nonce)) });
 }
 
 /** GET /api/seo/gbp/oauth/callback — the browser comes back from Google. Public by nature; trusts only the signed state bound to this browser's cookie. */
@@ -83,7 +83,7 @@ export async function callback(req: Request, res: Response): Promise<void> {
   const cfg = gbpOAuthConfig();
   if (!cfg) { to('error'); return; }
   if (typeof req.query.error === 'string') { to('denied'); return; }
-  const st = verifyState(req.query.state, cfg.key);
+  const st = verifyState(req.query.state, cfg.stateKey);
   const code = typeof req.query.code === 'string' ? req.query.code : '';
   if (!st || !code || code.length > 2000 || !gbpAllowedFor(st.email)) { to('error'); return; }
   // Browser binding: a missing cookie, a wrong cookie, or a state minted without a binding all fail.

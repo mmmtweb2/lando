@@ -27,6 +27,8 @@ export function decryptToken(blob: string, key: Buffer): string | null {
 /** `b` = SHA-256 of the per-browser nonce that was also set as an httpOnly cookie at /oauth/start. */
 export interface StatePayload { email: string; exp: number; n: string; b?: string }
 
+// `key` here is the dedicated state-signing key (config/gbp.ts gbpStateKey), never the token-encryption
+// key. The extra HMAC step below just scopes it to this one use.
 const stateKey = (key: Buffer) => crypto.createHmac('sha256', key).update('gbp-oauth-state-v1').digest();
 
 /** A fresh random nonce for the browser that starts the flow (goes in a cookie, never in the URL). */
