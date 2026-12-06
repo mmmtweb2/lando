@@ -23,6 +23,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { supabase } from '../config/supabase';
 import { GbpError, type GbpReview, listLocations, listReviews, postReply } from './gbpGoogle';
 import { getConnection } from './gbpStore';
+import { reportFailure } from './alerts';
 import { accessFor, draftReply, firstName } from './reviewAlerts.service';
 import { isEntitled } from './entitlements.service';
 import { recordHeartbeat, withHeartbeat } from './opsMetrics.service';
@@ -228,6 +229,8 @@ export async function sweepReplies(now = new Date(), deps: ReplyDeps = realDeps)
           out.failed++;
           const msg = e instanceof Error ? e.message : String(e);
           void recordHeartbeat(REPLIES_GOOGLE, /http_429/.test(msg) ? 'google quota pending' : msg.slice(0, 120));
+          // A quota wait is not a failure the owner needs to hear about; the next sweep retries.
+          if (!/http_429/.test(msg)) void reportFailure({ kind: 'review_reply_failed', customer: email, detail: `תשובה אוטומטית: ${msg.slice(0, 120)}` });
         }
       }
     } catch (e) {

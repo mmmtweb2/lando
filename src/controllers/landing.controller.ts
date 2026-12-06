@@ -32,6 +32,7 @@ import { defaultHiddenSections, detectCategory, isCategoryId, isMissingCategoryC
 import { carryOverOwnerData } from '../services/healthCopy';
 import { googleBlockForPage, onPagePhotosAdded } from '../services/pageGoogle.service';
 import { cardForPage, refreshablePageIds } from '../services/pageRefresh.service';
+import { reportFailure } from '../services/alerts';
 
 export async function getAllLandingPages(_req: Request, res: Response): Promise<void> {
   const { data, error } = await supabase
@@ -1120,6 +1121,7 @@ export async function publishPageWithCredit(
   if (!page) {
     // Never keep a credit for a page that did not go live.
     await refundPageCredit(email);
+    void reportFailure({ kind: 'page_publish_failed', customer: email, detail: `דף ${id} לא עלה לאוויר; הקרדיט הוחזר` });
     return { ok: false, page: null, reason: 'publish_failed' };
   }
   return { ok: true, page };
@@ -1185,7 +1187,11 @@ export async function publishIncludedPage(email: string, id: string): Promise<Pu
     const sub = await getSubscription(email).catch(() => null);
     if (!(await claimAddonPage(email, id, sub?.id ?? null))) return null;
     const page = await publishPageById(id);
-    if (!page) { await releaseAddonClaim(email, id); return null; }
+    if (!page) {
+      await releaseAddonClaim(email, id);
+      void reportFailure({ kind: 'page_publish_failed', customer: email, detail: `דף ${id} (כלול במנוי) לא עלה לאוויר` });
+      return null;
+    }
     await reconcileAddonPage(email, access);           // expires_at = end of the paid period
     return page;
   } catch (e) {

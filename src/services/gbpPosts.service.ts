@@ -17,6 +17,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { supabase } from '../config/supabase';
 import { GbpError, createLocalPost, listLocations } from './gbpGoogle';
 import { getConnection, markNeedsReconnect } from './gbpStore';
+import { reportFailure } from './alerts';
 import { accessFor } from './reviewAlerts.service';
 import { isEntitled } from './entitlements.service';
 import { recordHeartbeat, withHeartbeat } from './opsMetrics.service';
@@ -139,6 +140,7 @@ export async function sweepPosts(now = new Date(), deps: SweepDeps = realDeps): 
           await deps.log(email, 'post_failed', 'לא הצלחנו לפרסם את הפוסט של השבוע בגוגל',
             e instanceof GbpError && e.code === 'revoked' ? 'החיבור לכרטיס העסק נותק. אחרי שתחברו אותו מחדש נמשיך לפרסם.' : 'אנחנו בודקים מה קרה. הפוסט הבא ייכתב כרגיל.', `failed:${p.id}`);
           console.error('[POSTS] ALERT a weekly post gave up', { email, id: p.id, error: msg.slice(0, 160) });
+          void reportFailure({ kind: 'post_failed', customer: email, detail: e instanceof GbpError && e.code === 'revoked' ? 'החיבור לגוגל נותק' : `אחרי ${attempts} ניסיונות: ${msg.slice(0, 120)}` });
         }
         continue;
       }

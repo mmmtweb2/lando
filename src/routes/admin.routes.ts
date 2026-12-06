@@ -16,6 +16,7 @@ import { requireAuth, requireAdmin } from '../middleware/auth.middleware';
 import { requireAdminPanelPassword } from '../middleware/adminPassword.middleware';
 import { adminList as ratingsAdminList, adminReview as ratingsAdminReview } from '../controllers/ratings.controller';
 import { rateLimit } from '../middleware/rateLimit';
+import { adminFailureAlerts, adminMarketingFunnel } from '../controllers/adminFunnel.controller';
 
 const router = Router();
 
@@ -49,6 +50,9 @@ router.get('/users', listUsers);
 router.get('/revenue', getRevenueStats);
 router.get('/site-traffic', getSiteTraffic);
 router.get('/funnel', getFunnelStats);
+// Marketing funnel (audit -> signup -> Google -> paid -> active 30 days) and failure alerts (README part 161).
+router.get('/marketing-funnel', adminMarketingFunnel);
+router.get('/alerts', adminFailureAlerts);
 // Leads from the public Audit page (task #1, migration 031).
 router.get('/audit-leads', adminAuditLeads);
 router.post('/audit-leads/:id/handled', adminAuditLeadHandled);

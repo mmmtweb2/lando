@@ -15,6 +15,7 @@ import { getSeoPlan, isSellable } from '../config/seoCatalog';
 import { seoSubscriptionEnabled, seoTestPrice } from '../config/seoPlan';
 import { couponPurposeFor } from '../services/seoSubscription.service';
 import { serverError } from '../utils/httpErrors';
+import { reportFailure } from '../services/alerts';
 
 // Where SUMIT sends the browser back (the backend return handler).
 const API_URL = (process.env.PUBLIC_API_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -562,6 +563,7 @@ export async function paymentReturn(req: Request, res: Response): Promise<void> 
 
   if (!verified) {
     console.error('[PAYMENT RETURN] verification failed', { ref, sumitPaymentId: sumitPaymentId ?? 'MISSING', reason: verifyDetail, queryKeys: Object.keys(req.query).slice(0, 30) });
+    void reportFailure({ kind: bindErr || /amount mismatch|already used/.test(verifyDetail) ? 'payment_mismatch' : 'payment_failed', customer: pay.user_email, detail: `תשלום על ${pay.purpose} (₪${pay.amount}) לא אומת ונשאר "לבדיקה": ${verifyDetail}` });
     // Never grant on an unconfirmed payment — flag for review instead. An
     // admin can inspect this (GET /api/admin/payments?status=needs_review)
     // and re-verify or force-activate it once the cause is understood —
@@ -603,6 +605,7 @@ export async function paymentReturn(req: Request, res: Response): Promise<void> 
   }
 
   const ok = await grantPaymentValue(pay);
+  if (!ok) void reportFailure({ kind: 'payment_failed', customer: pay.user_email, detail: `התשלום על ${pay.purpose} (₪${pay.amount}) אומת אבל הערך לא ניתן ללקוח; נשאר "לבדיקה"` });
 
   // 'processing' is deliberately NOT a terminal state: if the process dies
   // between the claim and here, the row stays visible to the admin recovery

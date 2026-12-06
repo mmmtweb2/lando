@@ -86,6 +86,7 @@ function PrefetchAppScreens() {
 import { authFetch } from './lib/api';
 import { getOrCreateVisitorId } from './lib/analytics';
 import { subdomainPageSlug } from './lib/pageUrl';
+import { captureFirstTouch, firstTouchSource } from './lib/firstTouch';
 
 // ─── Protected route (Supabase auth) ─────────────────────────────────────────
 
@@ -183,7 +184,8 @@ function SyncAuth() {
     authFetch('/api/users/auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ref: pendingRef }),
+      // source: first-touch marketing source (lib/firstTouch.ts); the server keeps it once, for new accounts only.
+      body: JSON.stringify({ ref: pendingRef, source: firstTouchSource() ?? undefined }),
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((profile: UserProfile | null) => {
@@ -223,6 +225,7 @@ function SiteTracker() {
   useEffect(() => {
     // A customer's own page on its subdomain is not a marketing-site visit.
     if (subdomainPageSlug()) return;
+    captureFirstTouch();
     const params = new URLSearchParams(location.search);
     const body = {
       path: location.pathname,

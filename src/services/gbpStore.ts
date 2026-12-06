@@ -51,6 +51,7 @@ export async function markNeedsReconnect(
     return false;
   }
   console.error('[GBP] ALERT a Google connection needs reconnecting', { email, why: why.slice(0, 60) });
+  void import('./alerts').then((a) => a.reportFailure({ kind: 'google_disconnected', customer: email, detail: /invalid_grant|revoked/i.test(why) ? 'גוגל ביטלה את ההרשאה (invalid_grant)' : why.slice(0, 80) })).catch(() => undefined);
   void notify(email).catch(() => undefined);
   return true;
 }

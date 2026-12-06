@@ -11,7 +11,7 @@ import { serveSitemap } from './controllers/sitemap.controller';
 import { serveReviewsWidget } from './controllers/reviewsWidget.controller';
 import { serveTrackScript } from './controllers/seoTrack.controller';
 import { ROOT_DOMAIN, subdomainFromHost, getPageBySubdomain } from './services/subdomain.service';
-import { describeRequest, notifyOwner } from './services/alerts';
+import { describeRequest, noteServerError, notifyOwner } from './services/alerts';
 import { recordHttp } from './services/opsMetrics.service';
 import { serveSpaWithMeta } from './services/spaMeta';
 import { serverTimingMiddleware } from './services/serverTiming';
@@ -79,7 +79,10 @@ app.use(cookieParser());
 app.use((req: Request, res: Response, next: NextFunction) => {
   res.on('finish', () => {
     recordHttp(res.statusCode);
-    if (res.statusCode === 500) void notifyOwner(`שגיאת שרת 500: ${describeRequest(req.method, req.originalUrl)}`);
+    if (res.statusCode === 500) {
+      void notifyOwner(`שגיאת שרת 500: ${describeRequest(req.method, req.originalUrl)}`);
+      noteServerError();   // a burst of 500s -> one failure alert (README part 161)
+    }
   });
   next();
 });
