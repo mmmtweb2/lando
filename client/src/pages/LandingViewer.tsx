@@ -1999,6 +1999,12 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
   const useExternalLink = ctaMethod !== 'whatsapp' || !waUrl;
   // Nothing usable at all = no floating button rather than a dead one.
   const showFab = primaryCtaHref !== '#';
+  // README part 163: the floating button shows what it does: a phone for a call, an envelope for mail, the
+  // "opens a link" arrow only for a real link (a phone page used to show the link arrow).
+  const fabIcon = (size: number) =>
+    primaryCtaHref.startsWith('tel:') ? <Phone size={size} />
+    : primaryCtaHref.startsWith('mailto:') ? <Mail size={size} />
+    : <ExternalLinkIcon size={size} />;
 
   // Minimal v1 CTA-click analytics (see migrations/019_page_analytics.sql).
   // Fire-and-forget alongside the CTA's own href navigation (`target="_blank"`,
@@ -4693,7 +4699,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           <span className="absolute inset-0 rounded-full animate-ping opacity-25 pointer-events-none"
             style={{ backgroundColor: useExternalLink ? primary : '#4ade80' }} />
           <span className="relative hidden sm:inline">{useExternalLink ? ctaText : T.waFab}</span>
-          <span className="relative">{useExternalLink ? <ExternalLinkIcon size={22} /> : <WhatsAppIcon size={26} />}</span>
+          <span className="relative">{useExternalLink ? fabIcon(22) : <WhatsAppIcon size={26} />}</span>
         </motion.a>
       ) : (
       <a href={primaryCtaHref} target="_blank" rel="noopener noreferrer" onClick={() => handleCtaClick()}
@@ -4702,7 +4708,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         style={{ backgroundColor: useExternalLink ? primary : '#25D366' }}>
         <span className="absolute inset-0 rounded-full animate-ping opacity-30"
           style={{ backgroundColor: useExternalLink ? primary : '#4ade80' }} />
-        {useExternalLink ? <ExternalLinkIcon size={24} /> : <WhatsAppIcon size={26} />}
+        {useExternalLink ? fabIcon(24) : <WhatsAppIcon size={26} />}
       </a>
       )}
 

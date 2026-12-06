@@ -27,6 +27,9 @@ export interface PageStrings {
   skipToContent: string;
   call: string;
   askOnWhatsApp: string;
+  /** README part 163: a long list (services, FAQ) shows its first items and a button for the rest. */
+  showMore: (n: number) => string;
+  showLess: string;
   aboutFallback: string;
   gallery: string;
   visit: string;
@@ -77,6 +80,8 @@ const HE: PageStrings = {
   skipToContent: 'דילוג לתוכן',
   call: 'התקשרו',
   askOnWhatsApp: 'שאלו על זה בוואטסאפ',
+  showMore: (n) => (n === 1 ? 'הצג עוד אחד' : `הצג עוד ${n}`),
+  showLess: 'הצג פחות',
   aboutFallback: 'הסיפור שלנו',
   gallery: 'גלריה',
   visit: 'בואו לבקר',
@@ -152,6 +157,8 @@ const FR: PageStrings = {
   skipToContent: 'Aller au contenu',
   call: 'Appeler',
   askOnWhatsApp: 'Demander sur WhatsApp',
+  showMore: (n) => `Voir plus (${n})`,
+  showLess: 'Voir moins',
   aboutFallback: 'Notre histoire',
   gallery: 'Galerie',
   visit: 'Nous rendre visite',
@@ -231,6 +238,8 @@ const EN: PageStrings = {
   skipToContent: 'Skip to content',
   call: 'Call',
   askOnWhatsApp: 'Ask about it on WhatsApp',
+  showMore: (n) => `Show ${n} more`,
+  showLess: 'Show less',
   aboutFallback: 'Our story',
   gallery: 'Gallery',
   visit: 'Visit us',
@@ -318,6 +327,8 @@ const RU: PageStrings = {
   skipToContent: 'Перейти к содержанию',
   call: 'Позвонить',
   askOnWhatsApp: 'Спросить в WhatsApp',
+  showMore: (n) => `Показать ещё ${n}`,
+  showLess: 'Свернуть',
   aboutFallback: 'Наша история',
   gallery: 'Галерея',
   visit: 'Приходите к нам',
