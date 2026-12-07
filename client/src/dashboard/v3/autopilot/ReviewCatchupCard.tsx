@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react';
+import { MessageSquareReply } from 'lucide-react';
+import { authFetch } from '../../../lib/api';
+import { CATCHUP } from '../autopilotCopy';
+
+// "עונים על ביקורות ישנות" (README part 164): shown only while the business has unanswered reviews
+// older than the regular window (up to 12 months). One press prepares a draft for each; nothing is
+// published here. The drafts appear in the list below, where the owner approves them.
+
+type Fetcher = typeof authFetch;
+interface Status { available: boolean; count: number; old: number }
+
+export default function ReviewCatchupCard({ fetcher = authFetch, onDrafted }: { fetcher?: Fetcher; onDrafted: () => void }) {
+  const [s, setS] = useState<Status | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [done, setDone] = useState('');
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    fetcher('/api/seo/review-catchup').then((r) => (r.ok ? r.json() : null))
+      .then((b: Status | null) => { if (live) setS(b); })
+      .catch(() => { if (live) setS(null); });
+    return () => { live = false; };
+  }, [fetcher, tick]);
+
+  async function run() {
+    setBusy(true); setErr(''); setDone('');
+    try {
+      const r = await fetcher('/api/seo/review-catchup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const b = await r.json().catch(() => ({})) as { drafted?: number; left?: number; error?: string };
+      if (!r.ok) { setErr(b.error ?? CATCHUP.failed); return; }
+      setDone(CATCHUP.done(b.drafted ?? 0));
+      onDrafted();
+      setTick((n) => n + 1);
+    } catch { setErr(CATCHUP.failed); } finally { setBusy(false); }
+  }
+
+  const show = !!s?.available && s.old > 0;
+  if (!show && !done) return null;
+  return (
+    <section className="dv4-card dv4-catchup" aria-labelledby="dv4-catchup">
+      <div className="dv4-card-head">
+        <h3 id="dv4-catchup"><span className="dv4-icon" aria-hidden><MessageSquareReply size={20} /></span>{CATCHUP.title}</h3>
+      </div>
+      {show && s && (
+        <>
+          <p className="dv4-catchup-count">{CATCHUP.count(s.count)}</p>
+          <p className="dv4-lead">{CATCHUP.how}</p>
+        </>
+      )}
+      {done && <p role="status" className="dv4-catchup-done">{done}</p>}
+      {err && <p role="alert" className="dv4-catchup-err">{err}</p>}
+      {show && (
+        <div>
+          <button type="button" className="dv3-btn" disabled={busy} onClick={() => void run()} aria-busy={busy}>
+            {busy ? CATCHUP.busy : CATCHUP.cta}
+          </button>
+          {busy && <p className="dv4-fine" role="status">{CATCHUP.busyHint}</p>}
+        </div>
+      )}
+    </section>
+  );
+}

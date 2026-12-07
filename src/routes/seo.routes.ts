@@ -1,5 +1,5 @@
 import { getJourney, postAccountEvent, postActivate, postSetupComplete, putBusiness, putPendingProfile, startJourney } from '../controllers/journey.controller';
-import { dismissDraft, listDrafts, publishDraft } from '../controllers/reviewDrafts.controller';
+import { approveDraft, approvePositive, dismissDraft, getCatchup, listDrafts, postCatchup, publishDraft } from '../controllers/reviewDrafts.controller';
 import { getBusinessServices, putBusinessServices } from '../controllers/businessServices.controller';
 import express, { Router } from 'express';
 import { requireAuth } from '../middleware/auth.middleware';
@@ -92,6 +92,12 @@ router.post('/journey/event', journeyLimiter, requireAuth, postAccountEvent);
 router.get('/review-drafts', rrLimiter, requireAuth, requireProduct('seo_autopilot'), listDrafts);
 router.post('/review-drafts/:id/publish', rrLimiter, requireAuth, requireProduct('seo_autopilot'), publishDraft);
 router.post('/review-drafts/:id/dismiss', rrLimiter, requireAuth, requireProduct('seo_autopilot'), dismissDraft);
+// Catching up on old reviews (README part 164, migration 060): drafts only; approved replies are queued.
+const catchupLimiter = rateLimit({ windowMs: 60 * 1000, max: 6, message: 'יותר מדי בקשות. נסו שוב בעוד דקה.' });
+router.get('/review-catchup', rrLimiter, requireAuth, requireProduct('seo_autopilot'), getCatchup);
+router.post('/review-catchup', catchupLimiter, requireAuth, requireProduct('seo_autopilot'), postCatchup);
+router.post('/review-drafts/approve-positive', rrLimiter, requireAuth, requireProduct('seo_autopilot'), approvePositive);
+router.post('/review-drafts/:id/approve', rrLimiter, requireAuth, requireProduct('seo_autopilot'), approveDraft);
 router.get('/businesses/:id/services', rrLimiter, requireAuth, requireProduct('seo_autopilot'), getBusinessServices);
 router.put('/businesses/:id/services', rrLimiter, requireAuth, requireProduct('seo_autopilot'), putBusinessServices);
 router.get('/businesses', placesLimiter, requireAuth, requireProduct('seo_autopilot'), getBusinesses);

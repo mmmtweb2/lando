@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
-import { DraftError, dismiss, listPending, liveTexts, publish } from '../services/reviewAlerts.service';
+import { DraftError, countQueued, dismiss, listPending, liveTexts, publish } from '../services/reviewAlerts.service';
+import { CatchupError, approve, catchupStatus, runCatchup } from '../services/reviewCatchup.service';
 import { readHeartbeats } from '../services/opsMetrics.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,15 +40,17 @@ export async function listDrafts(req: Request, res: Response): Promise<void> {
   if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
   try {
     const rows = await listPending(req.authEmail);
-    const live = await liveTexts(req.authEmail, rows);
-    const canPublish = await canPublishToGoogle();
+    const [live, canPublish, queued] = await Promise.all([liveTexts(req.authEmail, rows), canPublishToGoogle(), countQueued(req.authEmail)]);
     res.json({
       canPublish,
+      queued,
       drafts: rows
         .filter(r => !live.get(r.review_id)?.hasReply) // answered on Google meanwhile: nothing left to approve
         .map(r => ({
           id: r.id, rating: r.rating, reviewer: r.reviewer_first, createdAt: r.review_created_at, draft: r.draft,
           reviewText: live.get(r.review_id)?.text ?? null,
+          // catch-up drafts (README part 164): approving queues them; `bulk` = may be approved with others
+          ...(r.catchup ? { catchup: true, bulk: !!r.bulk_ok && r.rating >= 4 } : {}),
         })),
     });
   } catch (e) { fail(res, e); }
@@ -65,4 +68,58 @@ export async function dismissDraft(req: Request, res: Response): Promise<void> {
   if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
   if (!UUID.test(req.params.id)) { res.status(400).json({ error: 'בקשה לא תקינה.' }); return; }
   try { await dismiss(req.authEmail, req.params.id); res.json({ ok: true }); } catch (e) { fail(res, e); }
+}
+
+// ── Catching up on old reviews (README part 164) ─────────────────────────────
+
+function catchupFail(res: Response, e: unknown): void {
+  if (e instanceof CatchupError) {
+    const m: Record<CatchupError['code'], [number, string]> = {
+      not_connected: [409, 'צריך לחבר מחדש את כרטיס העסק שלכם בגוגל.'],
+      busy: [409, 'אנחנו כבר מכינים את התשובות. עוד רגע זה יופיע כאן.'],
+      not_migrated: [503, 'האפשרות הזאת עוד לא הופעלה.'],
+      bad_request: [400, 'בקשה לא תקינה.'],
+    };
+    res.status(m[e.code][0]).json({ error: m[e.code][1], code: e.code });
+    return;
+  }
+  if (e instanceof Error && /http_429/.test(e.message)) { res.status(503).json({ error: 'גוגל עוד לא מאפשרת לנו לקרוא את הביקורות. ננסה שוב בקרוב.', code: 'quota_pending' }); return; }
+  console.error('[REVIEW-CATCHUP] failed:', e instanceof Error ? e.message.slice(0, 160) : e);
+  res.status(500).json({ error: 'שגיאה פנימית.' });
+}
+
+/** GET /api/seo/review-catchup — how many unanswered reviews of the last year we could prepare replies for. */
+export async function getCatchup(req: Request, res: Response): Promise<void> {
+  if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
+  try {
+    const s = await catchupStatus(req.authEmail);
+    res.json(s ? { available: true, count: s.count, old: s.old } : { available: false, count: 0, old: 0 });
+  } catch (e) {
+    // The card is optional: any failure just hides it.
+    console.error('[REVIEW-CATCHUP] status failed:', e instanceof Error ? e.message.slice(0, 120) : 'unknown');
+    res.json({ available: false, count: 0, old: 0 });
+  }
+}
+
+/** POST /api/seo/review-catchup — prepares the drafts (nothing is published). */
+export async function postCatchup(req: Request, res: Response): Promise<void> {
+  if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
+  try { res.json(await runCatchup(req.authEmail)); } catch (e) { catchupFail(res, e); }
+}
+
+/** POST /api/seo/review-drafts/:id/approve {text} — one catch-up draft into the queue (any rating). */
+export async function approveDraft(req: Request, res: Response): Promise<void> {
+  if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
+  if (!UUID.test(req.params.id)) { res.status(400).json({ error: 'בקשה לא תקינה.' }); return; }
+  try {
+    const r = await approve(req.authEmail, [{ id: req.params.id, text: (req.body ?? {}).text }], false);
+    if (!r.queued) { res.status(409).json({ error: 'כבר טיפלתם בתשובה הזו.', code: 'not_pending' }); return; }
+    res.json({ ok: true });
+  } catch (e) { catchupFail(res, e); }
+}
+
+/** POST /api/seo/review-drafts/approve-positive {items:[{id,text}]} — only 4-5 star `bulk` drafts are queued. */
+export async function approvePositive(req: Request, res: Response): Promise<void> {
+  if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
+  try { res.json(await approve(req.authEmail, (req.body ?? {}).items, true)); } catch (e) { catchupFail(res, e); }
 }

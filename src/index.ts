@@ -11,6 +11,7 @@ import { startSetupReminderSweep } from './services/setupReminder.service';
 import { startReviewAlertSweep } from './services/reviewAlerts.service';
 import { startPostsSweep } from './services/gbpPosts.service';
 import { startReplySweep } from './services/autoReplies.service';
+import { startQueueSweep } from './services/reviewCatchup.service';
 import { startHealthAlertSweep } from './services/adminHealth.service';
 import { warnIfAuditSaltMissing } from './services/auditLeads.service';
 import { startAuditLeadPurge } from './services/auditLeads.service';
@@ -46,6 +47,7 @@ async function start() {
   // The automatic product: weekly Google posts and replies to reviews. No-op unless AUTOPILOT_ENABLED=true.
   startPostsSweep();
   startReplySweep();
+  startQueueSweep();
   startHealthAlertSweep();
   // Weekly re-read of each connected Google listing (docs/gbp-sync-spec.md). No-op unless AUTOPILOT_ENABLED=true.
   startProfileSweep();

@@ -37,6 +37,7 @@ import { sampleFlag, sampleItems, samplePendingReplies, sampleSummary } from './
 import ShortSetup from './autopilot/ShortSetup';
 import ReviewKit from './autopilot/ReviewKit';
 import ReviewsEmbed from './autopilot/ReviewsEmbed';
+import ReviewCatchupCard from './autopilot/ReviewCatchupCard';
 import { sampleReviewsFetcher } from './autopilot/sampleReviews';
 import { clearFinish, readFinish, writeFinish } from './autopilot/finishFlag';
 import { ACTIVITY_SCREEN, BACK_HOME, EXTRAS, HOME, KIT, REVIEWS_AREA } from './autopilotCopy';
@@ -108,6 +109,8 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
   const auto = useAutopilot(previewOngoing);
   // The reviews cards call the server themselves; in the preview they get the sample instead.
   const reviewsFetch = useMemo(() => (previewOngoing ? sampleReviewsFetcher() : authFetch), [previewOngoing]);
+  // the catch-up on old reviews prepared drafts: the list below loads again (README part 164)
+  const [draftsReload, setDraftsReload] = useState(0);
   const monthly = useMonthly(email, data.input, data.requestsSent, data.pendingReplies);
   const setup = buildSetupTasks(data.input, skips);
   const monthTasks = buildMonthTasks(monthly.view);
@@ -377,8 +380,9 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
               <>
                 {/* one order, nothing twice: what waits for you, asking for reviews, the widget */}
                 {auto.preview && <SampleBanner />}
+                <ReviewCatchupCard fetcher={reviewsFetch} onDrafted={() => setDraftsReload((n) => n + 1)} />
                 <div className="dv4-touch"><ReviewDraftsCard
-                  fetcher={reviewsFetch} title={REVIEWS_AREA.draftsTitle} emptyText={REVIEWS_AREA.draftsEmpty} hint={REVIEWS_AREA.draftsHint}
+                  fetcher={reviewsFetch} reload={draftsReload} title={REVIEWS_AREA.draftsTitle} emptyText={REVIEWS_AREA.draftsEmpty} hint={REVIEWS_AREA.draftsHint}
                   empty={(
                     <PageyEmpty
                       className="pg-empty-inline" mood="success" seo

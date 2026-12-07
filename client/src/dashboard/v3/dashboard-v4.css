@@ -343,3 +343,10 @@
 .dv4-mypages small { display: block; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .dv4-mypages-actions { display: inline-flex; gap: 16px; }
 .dv4-mypages-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--accent-strong); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+/* "עונים על ביקורות ישנות" (README part 164) */
+.dv4-catchup-count { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.5; color: var(--ink); }
+.dv4-catchup-done { margin: 0; font-size: 15px; font-weight: 600; color: #047857; }
+.dv4-catchup-err { margin: 0; font-size: 15px; color: #B91C1C; }
+.dv4-catchup .dv3-btn { min-height: 48px; padding: 0 22px; }
+.dv4-catchup .dv3-btn:disabled { opacity: .6; }
