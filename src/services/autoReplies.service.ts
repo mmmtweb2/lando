@@ -246,6 +246,31 @@ export async function sweepReplies(now = new Date(), deps: ReplyDeps = realDeps)
 
 // ── Real dependencies ────────────────────────────────────────────────────────
 
+/** The model that writes DRAFTS (the owner reads them before anything is published). null without a key. */
+export async function writeDraft(system: string, prompt: string): Promise<string | null> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return null;
+  const r = await new Anthropic({ apiKey }).messages.create({ model: 'claude-haiku-4-5', max_tokens: 300, system, messages: [{ role: 'user', content: prompt }] });
+  return r.content[0]?.type === 'text' ? r.content[0].text : null;
+}
+
+/**
+ * Replies that went up without the owner pressing a button in the last 24 hours: our automatic
+ * thank-yous (counted when claimed, as before) plus approved catch-up replies published from the
+ * queue (migration 060, README part 164). One daily cap (MAX_AUTO_PER_DAY) covers both.
+ */
+export async function publishedByUsToday(email: string, now: Date): Promise<number> {
+  const since = new Date(now.getTime() - DAY).toISOString();
+  const [a, q] = await Promise.all([
+    supabase.from('review_reply_drafts').select('id', { head: true, count: 'exact' }).eq('owner_email', email).eq('auto', true).gte('created_at', since),
+    supabase.from('review_reply_drafts').select('id', { head: true, count: 'exact' }).eq('owner_email', email).not('queued_at', 'is', null).gte('published_at', since),
+  ]);
+  if (a.error) throw new Error(a.error.message);
+  // Before migration 060 there is no queue: nothing to add.
+  if (q.error && !/queued_at|does not exist|schema cache|42703/i.test(`${q.error.message} ${q.error.code ?? ''}`)) throw new Error(q.error.message);
+  return (a.count ?? 0) + (q.error ? 0 : q.count ?? 0);
+}
+
 const realDeps: ReplyDeps = {
   async accounts(now) {
     const { data: prod, error } = await supabase.from('user_products').select('email, status, current_period_end').eq('product', 'seo_autopilot');
@@ -266,12 +291,7 @@ const realDeps: ReplyDeps = {
   },
   mode: async (email) => (await getAutomation(email)).repliesMode,
   consentAt: async (email) => (await getAutomation(email)).consentAt,
-  async autoToday(email, now) {
-    const { count, error } = await supabase.from('review_reply_drafts').select('id', { head: true, count: 'exact' })
-      .eq('owner_email', email).eq('auto', true).gte('created_at', new Date(now.getTime() - DAY).toISOString());
-    if (error) throw new Error(error.message);
-    return count ?? 0;
-  },
+  autoToday: (email, now) => publishedByUsToday(email, now),
   async reviews(email) {
     const access = await accessFor(email);
     const c = await getConnection(email);
@@ -288,12 +308,7 @@ const realDeps: ReplyDeps = {
     if (error) throw new Error(error.message);
     return new Set(((data ?? []) as { review_id: string }[]).map((r) => r.review_id));
   },
-  async write(system, prompt) {
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) return null;
-    const r = await new Anthropic({ apiKey }).messages.create({ model: 'claude-haiku-4-5', max_tokens: 300, system, messages: [{ role: 'user', content: prompt }] });
-    return r.content[0]?.type === 'text' ? r.content[0].text : null;
-  },
+  write: writeDraft,
   async claim(row) {
     const { error } = await supabase.from('review_reply_drafts').insert(row);
     if (error) { if (error.code === '23505') return false; throw new Error(error.message); }

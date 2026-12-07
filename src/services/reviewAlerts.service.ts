@@ -19,7 +19,7 @@ import { Resend } from 'resend';
 import { supabase } from '../config/supabase';
 import { gbpOAuthConfig } from '../config/gbp';
 import { decryptToken } from './gbpCrypto';
-import { GbpError, accessTokenFrom, listLocations, listReviews, postReply, type GbpReview } from './gbpGoogle';
+import { GbpError, accessTokenFrom, listLocations, listReviews, listReviewsPaged, postReply, type GbpReview } from './gbpGoogle';
 import { getConnection, markNeedsReconnect } from './gbpStore';
 import { reportFailure } from './alerts';
 import { listRecipients, unsubUrl } from './digest.service';
@@ -82,10 +82,12 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export interface DraftRow {
   id: string; owner_email: string; review_id: string; location_name: string; rating: number;
-  reviewer_first: string | null; review_created_at: string; draft: string; status: 'pending' | 'published' | 'dismissed';
+  reviewer_first: string | null; review_created_at: string; draft: string; status: 'pending' | 'queued' | 'published' | 'dismissed';
   notified_at: string | null;
+  /** migration 060 (README part 164): made by the catch-up on old reviews; may be approved with others */
+  catchup?: boolean; bulk_ok?: boolean;
 }
-export type NewDraft = Omit<DraftRow, 'id' | 'status' | 'notified_at'>;
+export type NewDraft = Omit<DraftRow, 'id' | 'status' | 'notified_at' | 'catchup' | 'bulk_ok'>;
 
 export function buildAlertEmail(business: string, count: number, unsub: string): { subject: string; html: string; text: string } {
   const biz = business.trim() || 'העסק שלכם';
@@ -240,11 +242,24 @@ export class DraftError extends Error {
 
 const missing = (m?: string) => /does not exist|schema cache|42P01|PGRST205/i.test(m ?? '');
 
+/** A column of migration 060 is missing: the list works as before it. */
+const noCatchupCols = (m?: string) => /catchup|bulk_ok|queued_at|42703/i.test(m ?? '');
+
+/** Pending drafts, newest review first. Up to 100: the catch-up on old reviews can prepare many at once. */
 export async function listPending(email: string): Promise<DraftRow[]> {
-  const { data, error } = await supabase.from('review_reply_drafts').select(COLS)
-    .eq('owner_email', email).eq('status', 'pending').order('review_created_at', { ascending: false }).limit(20);
+  const q = (cols: string) => supabase.from('review_reply_drafts').select(cols)
+    .eq('owner_email', email).eq('status', 'pending').order('review_created_at', { ascending: false }).limit(100);
+  let { data, error } = await q(`${COLS}, catchup, bulk_ok`);
+  if (error && noCatchupCols(error.message)) ({ data, error } = await q(COLS));
   if (error) { if (missing(error.message)) return []; throw new Error(error.message); }
-  return (data ?? []) as DraftRow[];
+  return (data ?? []) as unknown as DraftRow[];
+}
+
+/** Approved replies waiting in the queue to go up gradually (0 before migration 060). */
+export async function countQueued(email: string): Promise<number> {
+  const { count, error } = await supabase.from('review_reply_drafts').select('id', { head: true, count: 'exact' }).eq('owner_email', email).eq('status', 'queued');
+  if (error) return 0;
+  return count ?? 0;
 }
 
 async function getOwned(email: string, id: string): Promise<DraftRow> {
@@ -256,8 +271,9 @@ async function getOwned(email: string, id: string): Promise<DraftRow> {
 
 export async function dismiss(email: string, id: string): Promise<void> {
   const d = await getOwned(email, id);
-  if (d.status !== 'pending') return;
-  const { error } = await supabase.from('review_reply_drafts').update({ status: 'dismissed' }).eq('id', id).eq('owner_email', email);
+  // A queued reply (approved, not yet up) can still be taken back.
+  if (d.status !== 'pending' && d.status !== 'queued') return;
+  const { error } = await supabase.from('review_reply_drafts').update({ status: 'dismissed' }).eq('id', id).eq('owner_email', email).in('status', ['pending', 'queued']);
   if (error) throw new Error(error.message);
 }
 
@@ -270,7 +286,12 @@ export async function liveTexts(email: string, drafts: DraftRow[]): Promise<Map<
     if (!access) return out;
     const loc = (await listLocations(access)).find(l => l.name === drafts[0].location_name);
     if (!loc?.account) return out;
-    for (const r of await listReviews(access, loc.account, loc.name)) out.set(r.id, r);
+    // Catch-up drafts can be months old: read back far enough to find their reviews (one page usually).
+    const oldest = Math.min(...drafts.map(d => Date.parse(d.review_created_at)).filter(Number.isFinite));
+    const reviews = Number.isFinite(oldest) && Date.now() - oldest > MAX_AGE_DAYS * DAY
+      ? await listReviewsPaged(access, loc.account, loc.name, new Date(oldest))
+      : await listReviews(access, loc.account, loc.name);
+    for (const r of reviews) out.set(r.id, r);
   } catch { /* the card still works without the review text */ }
   return out;
 }
@@ -284,7 +305,7 @@ export async function publish(email: string, id: string, rawText: unknown, now =
   if (!text) throw new DraftError('bad_text');
   const d = await getOwned(email, id);
   if (d.status === 'published') return;
-  if (d.status !== 'pending') throw new DraftError('not_pending');
+  if (d.status !== 'pending' && d.status !== 'queued') throw new DraftError('not_pending');
   try {
     const access = await accessFor(email);
     if (!access) throw new DraftError('not_connected');

@@ -191,6 +191,24 @@ export async function listReviews(access: string, account: string, location: str
 }
 
 /**
+ * Reviews page after page (50 each, newest update first) until a page ends with a review last updated
+ * before `since`, or after `maxPages`. Used by the one-time catch-up on old reviews (README part 164).
+ */
+export async function listReviewsPaged(access: string, account: string, location: string, since: Date, maxPages = 10, f: Fetch = fetch): Promise<GbpReview[]> {
+  if (!ACCOUNT_RE.test(account) || !LOCATION_RE.test(location)) throw new GbpError('google', 'bad_location');
+  const out: GbpReview[] = [];
+  let token = '';
+  for (let i = 0; i < maxPages; i++) {
+    const body = await getJson(`https://mybusiness.googleapis.com/v4/${account}/${location}/reviews?pageSize=50&orderBy=updateTime%20desc${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, access, f, 'reviews');
+    out.push(...parseReviews(body));
+    const last = ((body?.reviews ?? []) as { updateTime?: unknown }[]).at(-1)?.updateTime;
+    token = typeof body?.nextPageToken === 'string' ? body.nextPageToken : '';
+    if (!token || (typeof last === 'string' && Date.parse(last) < since.getTime())) break;
+  }
+  return out;
+}
+
+/**
  * The overall rating and review count of the listing (`averageRating`, `totalReviewCount` on the v4
  * reviews.list answer), or null when Google sent no usable numbers.
  */
