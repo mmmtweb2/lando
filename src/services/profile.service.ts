@@ -3,6 +3,7 @@ import { supabase } from '../config/supabase';
 import { STARTING_CREDITS } from '../config/credits';
 import { sendNewSignupAlert } from './signup.mailer';
 import { logFunnelEvent } from './funnel.service';
+import { normalizeSource } from './marketingFunnel';
 
 export interface MinimalProfile {
   email: string;
@@ -67,4 +68,31 @@ export async function ensureUserProfile(email: string): Promise<MinimalProfile> 
   logFunnelEvent('signup_completed', { userEmail: normalized });
 
   return created as MinimalProfile;
+}
+
+/**
+ * First-touch marketing source of a new account (README part 161, migration 059). Written once: only while
+ * empty and only for an account created in the last 2 days (an old account logging in on a new device must
+ * not be re-attributed). Best-effort and silent before the migration. Returns whether a value was written.
+ */
+export const SIGNUP_SOURCE_MAX_AGE_MS = 2 * 86400000;
+export async function recordSignupSource(email: string, raw: unknown, now = new Date()): Promise<boolean> {
+  const source = normalizeSource(raw);
+  if (!source) return false;
+  try {
+    const { data, error } = await supabase.from('user_profiles')
+      .update({ signup_source: source })
+      .eq('email', email.trim().toLowerCase())
+      .is('signup_source', null)
+      .gte('created_at', new Date(now.getTime() - SIGNUP_SOURCE_MAX_AGE_MS).toISOString())
+      .select('email');
+    if (error) {
+      if (!/signup_source|42703|schema cache/i.test(error.message)) console.error('[SIGNUP SOURCE] not saved:', error.message.slice(0, 120));
+      return false;
+    }
+    return ((data ?? []) as unknown[]).length > 0;
+  } catch (e) {
+    console.error('[SIGNUP SOURCE] crashed:', e instanceof Error ? e.message : e);
+    return false;
+  }
 }

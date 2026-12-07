@@ -1,5 +1,6 @@
 import { logEvent } from '../services/journey.service';
 import { recordHeartbeat } from '../services/opsMetrics.service';
+import { reportFailure } from '../services/alerts';
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import { seoPlanName, seoSubscriptionEnabled, seoTestMode } from '../config/seoPlan';
@@ -179,7 +180,10 @@ async function applyByCustomer(bag: Record<string, unknown>): Promise<string> {
   const customerId = verified.customerId ?? pickField(bag, 'CustomerID', 'Customer.ID', 'OG-CustomerID');
   const row = customerId ? await findBySumitCustomer(customerId) : null;
   if (!row) {
-    if (verified.valid) console.error('[SUBSCRIPTION] ALERT a SUMIT charge arrived that matches no subscription — check it by hand', { payment: sumitPaymentId });
+    if (verified.valid) {
+      console.error('[SUBSCRIPTION] ALERT a SUMIT charge arrived that matches no subscription — check it by hand', { payment: sumitPaymentId });
+      void reportFailure({ kind: 'payment_mismatch', customer: null, detail: `חיוב ${sumitPaymentId} מ-SUMIT לא מתאים לאף מנוי` });
+    }
     return 'no_ref';
   }
   if (verified.externalIdentifiers.length && !evaluateBinding(verified.externalIdentifiers, row.id).ok) {

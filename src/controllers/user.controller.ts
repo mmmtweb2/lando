@@ -5,7 +5,7 @@ import { randomBytes } from 'crypto';
 import { Request, Response } from 'express';
 import { supabase } from '../config/supabase';
 import { processMockPayment } from '../services/payment.service';
-import { ensureUserProfile } from '../services/profile.service';
+import { ensureUserProfile, recordSignupSource } from '../services/profile.service';
 import { getAccountStatus } from '../services/billing.service';
 import { addCredits } from '../services/credits.service';
 import { BUNDLES, SINGLE_PAGE_PRICE } from '../config/billing';
@@ -50,7 +50,7 @@ export async function authUser(req: Request, res: Response): Promise<void> {
   // fetch (or silently create) any other user's profile — including their
   // affiliate_code, credits, earned_coupons and referral info — just by
   // guessing/knowing their email address.
-  const { ref } = req.body as { ref?: string };
+  const { ref, source } = (req.body ?? {}) as { ref?: string; source?: unknown };
   const email = req.authEmail;
 
   if (!email) {
@@ -69,6 +69,9 @@ export async function authUser(req: Request, res: Response): Promise<void> {
     .single();
 
   if (existing) {
+    // First-touch source (README part 161): the profile may have been created a moment ago by
+    // ensureUserProfile (the same race as the referral backfill below). Write-once, fire-and-forget.
+    if (source) void recordSignupSource(normalizedEmail, source);
     const existingRow = existing as { affiliate_code?: string; referred_by_code?: string | null };
 
     // Backfill a missing affiliate_code (legacy profiles) so referral links use a
@@ -184,6 +187,7 @@ export async function authUser(req: Request, res: Response): Promise<void> {
   // Fire-and-forget internal alert — never blocks/fails the signup itself.
   sendNewSignupAlert(normalizedEmail).catch((e) => console.error('[SIGNUP MAIL] failed:', e));
   logFunnelEvent('signup_completed', { userEmail: normalizedEmail });
+  if (source) void recordSignupSource(normalizedEmail, source);
 
   res.status(201).json(data);
 }

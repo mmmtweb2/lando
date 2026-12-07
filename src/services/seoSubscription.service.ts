@@ -5,6 +5,7 @@
 
 import { withHeartbeat } from './opsMetrics.service';
 import { sweepEndedGoogleAccess } from './gbpEntitlementEnd.service';
+import { reportFailure } from './alerts';
 import { logEvent } from './journey.service';
 import { supabase } from '../config/supabase';
 import { seoPlanName, seoSubscriptionEnabled, seoTestPrice } from '../config/seoPlan';
@@ -406,6 +407,7 @@ export async function applyVerifiedPayment(
   // A subscription belongs to ONE SUMIT customer: a payment by a different customer never moves it.
   if (row.sumit_customer_id && extra.sumitCustomerId && String(row.sumit_customer_id) !== String(extra.sumitCustomerId)) {
     console.error('[SUBSCRIPTION] ALERT payment from a different SUMIT customer than this subscription — refusing', { id: row.id, payment: payment.sumitPaymentId });
+    void reportFailure({ kind: 'payment_mismatch', customer: row.email, detail: `תשלום ${payment.sumitPaymentId} הגיע מלקוח SUMIT אחר ונדחה` });
     await supabase.from('seo_subscription_events').delete().eq('subscription_id', row.id).eq('sumit_payment_id', payment.sumitPaymentId);
     return 'conflict';
   }
@@ -446,11 +448,15 @@ export async function applyVerifiedPayment(
       if (so.recurringItemId) {
         standingOrderId = so.recurringItemId;
         const { error: soErr } = await supabase.from('seo_subscriptions').update({ sumit_recurring_item_id: so.recurringItemId }).eq('id', row.id);
-        if (soErr) console.error('[SUBSCRIPTION] ALERT standing order created in SUMIT but not saved here — cancel will need a human', { id: row.id, recurringItemId: so.recurringItemId });
+        if (soErr) {
+          console.error('[SUBSCRIPTION] ALERT standing order created in SUMIT but not saved here — cancel will need a human', { id: row.id, recurringItemId: so.recurringItemId });
+          void reportFailure({ kind: 'renewal_failed', customer: row.email, detail: 'הוראת קבע נוצרה ב-SUMIT אבל לא נשמרה אצלנו: ביטול יצטרך טיפול ידני' });
+        }
       }
     }
     if (planOf(row).cycle === 'month' && !standingOrderId) {
       console.error('[SUBSCRIPTION] ALERT monthly payment verified but SUMIT returned NO standing order id — check the SUMIT dashboard; this account will not renew by itself', { id: row.id, payment: payment.sumitPaymentId });
+      void reportFailure({ kind: 'renewal_failed', customer: row.email, detail: 'התשלום הראשון עבר, אבל אין הוראת קבע: החשבון לא יתחדש לבד' });
     }
     await syncAddonPage(row.email);   // a frozen included page comes back; a live one gets the new period end
     void logEvent({ event: 'payment_succeeded', email: row.email }); // first verified payment only (unique milestone)
@@ -462,6 +468,7 @@ export async function applyVerifiedPayment(
   }
   const failed = applyChargeFailed(current);
   if (!sameState(failed, current)) await saveState(row, failed);
+  void reportFailure({ kind: 'payment_failed', customer: row.email, detail: payment.valid ? `שולם ₪${payment.amount}, נדרש ₪${row.amount}` : 'SUMIT החזיר חיוב שנכשל (מנוי קידום בגוגל)' });
   return payment.valid ? 'underpaid' : 'failed';
 }
 
@@ -568,7 +575,10 @@ async function stopStandingOrder(row: SubRow): Promise<boolean> {
   const { error } = await supabase.from('seo_subscriptions')
     .update(ok ? { sumit_recurring_item_id: null, needs_manual_cancel: false } : { needs_manual_cancel: true }).eq('id', row.id);
   if (error) console.error('[SUBSCRIPTION] standing order stop not recorded:', row.id, error.message);
-  if (!ok) console.error('[SUBSCRIPTION] ALERT could not stop the standing order in SUMIT — stop it by hand', { id: row.id, email: row.email });
+  if (!ok) {
+    console.error('[SUBSCRIPTION] ALERT could not stop the standing order in SUMIT — stop it by hand', { id: row.id, email: row.email });
+    void reportFailure({ kind: 'renewal_failed', customer: row.email, detail: 'הלקוח ביטל, אבל עצירת הוראת הקבע ב-SUMIT נכשלה: עצרו אותה ידנית' });
+  }
   return ok;
 }
 

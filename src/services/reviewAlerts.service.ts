@@ -21,6 +21,7 @@ import { gbpOAuthConfig } from '../config/gbp';
 import { decryptToken } from './gbpCrypto';
 import { GbpError, accessTokenFrom, listLocations, listReviews, postReply, type GbpReview } from './gbpGoogle';
 import { getConnection, markNeedsReconnect } from './gbpStore';
+import { reportFailure } from './alerts';
 import { listRecipients, unsubUrl } from './digest.service';
 import { autopilotEnabled, getAutomation } from './automation.service';
 
@@ -295,6 +296,7 @@ export async function publish(email: string, id: string, rawText: unknown, now =
     if (e instanceof GbpError && e.code === 'revoked') { await markNeedsReconnect(email, 'revoked').catch(() => undefined); throw new DraftError('not_connected'); }
     if (e instanceof GbpError && /http_429/.test(e.message)) throw new DraftError('quota_pending');
     console.error('[REVIEW-ALERTS] publish failed:', e instanceof Error ? e.message.slice(0, 160) : 'unknown');
+    void reportFailure({ kind: 'review_reply_failed', customer: email, detail: `הלקוח לחץ "פרסם" ונכשל: ${e instanceof Error ? e.message.slice(0, 120) : 'unknown'}` });
     throw new DraftError('google');
   }
   const { error } = await supabase.from('review_reply_drafts')
