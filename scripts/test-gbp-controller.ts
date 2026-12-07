@@ -67,7 +67,7 @@ const cfg = gbpOAuthConfig()!;
   r = res(); await gbp.stats(req('a@x.co'), r); assert.equal(r.code, 503);
   r = res(); await gbp.status(req('owner@x.co'), r); assert.equal(r.body.enabled, true, 'listed (case-insensitive)');
   r = res(); await gbp.start(req('owner@x.co'), r); assert.equal(r.code, 200);
-  { const n = 'c'.repeat(48); r = res(); await gbp.callback(req(undefined, withCookie(n, { query: { code: 'C', state: signState('a@x.co', gbpOAuthConfig()!.key, Date.now(), 600000, n) } })), r); assert.match(r.redirected, /gbp=error$/, 'state of an unlisted account is refused'); }
+  { const n = 'c'.repeat(48); r = res(); await gbp.callback(req(undefined, withCookie(n, { query: { code: 'C', state: signState('a@x.co', gbpOAuthConfig()!.stateKey, Date.now(), 600000, n) } })), r); assert.match(r.redirected, /gbp=error$/, 'state of an unlisted account is refused'); }
   delete process.env.GBP_CONNECT_ALLOWED_EMAILS;
 
   // auth required
@@ -97,7 +97,7 @@ const cfg = gbpOAuthConfig()!;
   assert.match(r.redirected, /gbp=error$/, 'no cookie'); assert.deepEqual(r.cleared, ['gbp_oauth_nonce']);
   r = res(); await gbp.callback(req(undefined, withCookie('f'.repeat(48), { query: { code: 'C', state } })), r);
   assert.match(r.redirected, /gbp=error$/, 'another browser\'s nonce');
-  r = res(); await gbp.callback(req(undefined, withCookie(ck.v, { query: { code: 'C', state: signState('a@x.co', cfg.key) } })), r);
+  r = res(); await gbp.callback(req(undefined, withCookie(ck.v, { query: { code: 'C', state: signState('a@x.co', cfg.stateKey) } })), r);
   assert.match(r.redirected, /gbp=error$/, 'state minted without a browser binding');
   assert.equal(conns.length, 0, 'none of the refused callbacks wrote anything');
 
@@ -111,7 +111,7 @@ const cfg = gbpOAuthConfig()!;
   assert.ok(!JSON.stringify(conns).includes('RT-SECRET'), 'token is not stored in clear');
   // another account's state cannot write for someone else
   const otherNonce = 'b'.repeat(48);
-  const other = signState('b@x.co', cfg.key, Date.now(), 600000, otherNonce);
+  const other = signState('b@x.co', cfg.stateKey, Date.now(), 600000, otherNonce);
   r = res(); await gbp.callback(req(undefined, withCookie(otherNonce, { query: { code: 'C', state: other } })), r); assert.equal(conns.length, 2); assert.equal(conns[1].email, 'b@x.co');
   conns.splice(1, 1);
 

@@ -12,9 +12,16 @@
 //                                refresh tokens in the database. Losing or changing it makes
 //                                every stored connection unreadable (customers reconnect).
 //   GBP_OAUTH_REDIRECT_URI       optional override; default PUBLIC_API_URL + GBP_CALLBACK_PATH
+//   OAUTH_STATE_SECRET           recommended (README part 162): a separate random secret (at least 32
+//                                characters) that signs the OAuth `state`. Without it the signing key
+//                                is DERIVED (HKDF, own label) from GBP_TOKEN_ENCRYPTION_KEY, so the
+//                                encryption key itself is never used for signing. Changing it only
+//                                invalidates sign-ins that are in progress (10 minutes).
 //
 // The redirect URI must match, character for character, what is registered on the OAuth client
 // in Google Cloud. A mismatch shows the customer "Error 400: redirect_uri_mismatch".
+
+import crypto from 'crypto';
 
 export const GBP_OAUTH_SCOPE = 'https://www.googleapis.com/auth/business.manage';
 export const GBP_CALLBACK_PATH = '/api/seo/gbp/oauth/callback';
@@ -51,6 +58,32 @@ export function gbpEncryptionKey(env: Env = process.env): Buffer | null {
   const v = env.GBP_TOKEN_ENCRYPTION_KEY;
   if (!v || !/^[0-9a-fA-F]{64}$/.test(v)) return null;
   return Buffer.from(v, 'hex');
+}
+
+/** HKDF labels: each purpose gets its own key, so one key is never used for two jobs. */
+export const OAUTH_STATE_HKDF_INFO = 'pagey/gbp/oauth-state-signing/v1';
+export const OAUTH_STATE_FALLBACK_HKDF_INFO = 'pagey/gbp/oauth-state-signing/fallback-from-token-key/v1';
+export const OAUTH_STATE_SECRET_MIN_LEN = 32;
+
+const hkdf = (ikm: Buffer, info: string): Buffer =>
+  Buffer.from(crypto.hkdfSync('sha256', ikm, Buffer.alloc(0), Buffer.from(info, 'utf8'), 32));
+
+/** The usable OAUTH_STATE_SECRET, or null when it is missing or too short (then the fallback is used). */
+function stateSecret(env: Env): string | null {
+  const v = env.OAUTH_STATE_SECRET;
+  return v && !pasteProblem(v) && v.length >= OAUTH_STATE_SECRET_MIN_LEN ? v : null;
+}
+
+/**
+ * The key that signs the OAuth `state` (never the token-encryption key itself, never a Supabase key):
+ * HKDF of OAUTH_STATE_SECRET when it is set, otherwise HKDF of GBP_TOKEN_ENCRYPTION_KEY under a
+ * different label. Null only when neither exists.
+ */
+export function gbpStateKey(env: Env = process.env): Buffer | null {
+  const s = stateSecret(env);
+  if (s) return hkdf(Buffer.from(s, 'utf8'), OAUTH_STATE_HKDF_INFO);
+  const enc = gbpEncryptionKey(env);
+  return enc ? hkdf(enc, OAUTH_STATE_FALLBACK_HKDF_INFO) : null;
 }
 
 export function gbpConfigStatus(env: Env = process.env): GbpConfigStatus {
@@ -95,6 +128,18 @@ export function gbpConfigStatus(env: Env = process.env): GbpConfigStatus {
     checks.push({ key: 'GBP_TOKEN_ENCRYPTION_KEY', level: 'ok', message: 'הוגדר ותקין (64 תווים).' });
   }
 
+  // 3b. Separate state-signing secret. Never blocks the feature: without it a derived key is used.
+  const ss = env.OAUTH_STATE_SECRET;
+  if (!ss) {
+    checks.push({ key: 'OAUTH_STATE_SECRET', level: 'warn', message: 'לא הוגדר. נעשה שימוש במפתח נגזר מ-GBP_TOKEN_ENCRYPTION_KEY. מומלץ להגדיר ערך אקראי נפרד (לפחות 32 תווים).' });
+  } else if (pasteProblem(ss)) {
+    checks.push({ key: 'OAUTH_STATE_SECRET', level: 'warn', message: `${pasteProblem(ss)!} עד שיתוקן נעשה שימוש במפתח נגזר.` });
+  } else if (ss.length < OAUTH_STATE_SECRET_MIN_LEN) {
+    checks.push({ key: 'OAUTH_STATE_SECRET', level: 'warn', message: `קצר מדי (${ss.length} תווים, צריך לפחות ${OAUTH_STATE_SECRET_MIN_LEN}). עד שיתוקן נעשה שימוש במפתח נגזר.` });
+  } else {
+    checks.push({ key: 'OAUTH_STATE_SECRET', level: 'ok', message: 'הוגדר.' });
+  }
+
   // 4. Redirect URI (shown in full: it is not secret and must be compared by eye with Google Cloud).
   const redirect = gbpRedirectUri(env);
   if (!redirect) {
@@ -124,15 +169,17 @@ export function gbpConnectEnabled(env: Env = process.env): boolean {
   return env.GBP_CONNECT_ENABLED === 'true' && gbpConfigStatus(env).ready;
 }
 
-export interface GbpOAuthCfg { clientId: string; clientSecret: string; redirectUri: string; key: Buffer }
+/** `key` encrypts refresh tokens (unchanged, so stored tokens keep decrypting); `stateKey` only signs the OAuth state. */
+export interface GbpOAuthCfg { clientId: string; clientSecret: string; redirectUri: string; key: Buffer; stateKey: Buffer }
 
 /** Everything the OAuth flow needs, or null when the feature is off or misconfigured. */
 export function gbpOAuthConfig(env: Env = process.env): GbpOAuthCfg | null {
   if (!gbpConnectEnabled(env)) return null;
   const key = gbpEncryptionKey(env);
+  const stateKey = gbpStateKey(env);
   const redirectUri = gbpRedirectUri(env);
-  if (!key || !redirectUri || !env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET) return null;
-  return { clientId: env.GOOGLE_OAUTH_CLIENT_ID, clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET, redirectUri, key };
+  if (!key || !stateKey || !redirectUri || !env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET) return null;
+  return { clientId: env.GOOGLE_OAUTH_CLIENT_ID, clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET, redirectUri, key, stateKey };
 }
 
 /**
