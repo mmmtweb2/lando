@@ -70,7 +70,7 @@ const rv = (id: string, rating: number, hours: number, extra: Partial<GbpReview>
   const claimed = new Map<string, { draft: string; auto: boolean; published: boolean; rating: number }>();
   const sent: Array<{ id: string; text: string }> = [];
   const log: string[] = [];
-  let sendFail = false;
+  let sendFail: false | string = false;
   let model: string | null | Error = 'תודה רבה דנה! שמחים שנהניתם מהשירות, ונשמח לראות אתכם שוב.';
   let mode: 'auto_positive' | 'approve' | 'off' = 'auto_positive';
   let autoToday = 0;
@@ -84,7 +84,7 @@ const rv = (id: string, rating: number, hours: number, extra: Partial<GbpReview>
     handled: async (_e, ids) => new Set(ids.filter((id) => claimed.has(id))),
     write: async () => { if (model instanceof Error) throw model; return model; },
     claim: async (row) => { if (claimed.has(row.review_id)) return false; claimed.set(row.review_id, { draft: row.draft, auto: row.auto, published: false, rating: row.rating }); return true; },
-    send: async (_e, _a, _l, id, text) => { if (sendFail) throw new Error('reply:http_429'); sent.push({ id, text }); },
+    send: async (_e, _a, _l, id, text) => { if (sendFail) throw new Error(sendFail); sent.push({ id, text }); },
     markPublished: async (_e, id) => { claimed.get(id)!.published = true; },
     log: async (_e, kind) => { log.push(kind); },
   };
@@ -137,9 +137,12 @@ const rv = (id: string, rating: number, hours: number, extra: Partial<GbpReview>
   live[0] = rv('rev-five1', 5, 5);
 
   // Google refuses the reply: the row stays a pending draft for the owner, and is not retried by us.
-  claimed.clear(); sent.length = 0; model = null; sendFail = true;
+  claimed.clear(); sent.length = 0; model = null; sendFail = 'reply:http_429';
   res = await sweepReplies(NOW, deps);
-  assert.deepEqual([res.published, res.failed], [0, 1]);
+  assert.deepEqual([res.published, res.failed], [0, 0], 'a Google quota wait is not a failure (no health alarm); the next sweep retries');
+  claimed.clear(); sendFail = 'reply:http_500';
+  res = await sweepReplies(NOW, deps);
+  assert.deepEqual([res.published, res.failed], [0, 1], 'a real Google error is a failure');
   assert.deepEqual([claimed.get('rev-five1')!.auto, claimed.get('rev-five1')!.published], [true, false]);
   sendFail = false;
   res = await sweepReplies(NOW, deps);

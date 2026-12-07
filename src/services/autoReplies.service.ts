@@ -226,16 +226,17 @@ export async function sweepReplies(now = new Date(), deps: ReplyDeps = realDeps)
           await deps.log(email, 'reply_published', `ענינו לביקורת של ${r.rating} כוכבים${firstName(r.reviewer) ? ` מאת ${firstName(r.reviewer)}` : ''}`, text.slice(0, 200), `reply:${r.id}`);
         } catch (e) {
           // The claimed row stays a pending draft: the owner sees it and can publish it themselves.
-          out.failed++;
           const msg = e instanceof Error ? e.message : String(e);
+          // A Google quota wait is not a failure: the next sweep retries (and it must not raise the health alarm).
+          if (!/http_429/.test(msg)) out.failed++;
           void recordHeartbeat(REPLIES_GOOGLE, /http_429/.test(msg) ? 'google quota pending' : msg.slice(0, 120));
           // A quota wait is not a failure the owner needs to hear about; the next sweep retries.
           if (!/http_429/.test(msg)) void reportFailure({ kind: 'review_reply_failed', customer: email, detail: `תשובה אוטומטית: ${msg.slice(0, 120)}` });
         }
       }
     } catch (e) {
-      out.failed++;
       const msg = e instanceof Error ? e.message : String(e);
+      if (!/http_429/.test(msg)) out.failed++;
       void recordHeartbeat(REPLIES_GOOGLE, /http_429/.test(msg) ? 'google quota pending' : msg.slice(0, 120));
       console.error('[AUTO-REPLIES] one account failed:', /http_429/.test(msg) ? 'google quota pending' : msg.slice(0, 160));
     }
