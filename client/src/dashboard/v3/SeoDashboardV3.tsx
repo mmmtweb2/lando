@@ -32,7 +32,7 @@ import PageyEmpty from '../pagey/PageyEmpty';
 import { buildPageyNote } from '../pagey/note';
 import { isMemberView } from '../../lib/actingAccount';
 import { LoadError, SampleBanner } from './autopilot/bits';
-import { homeMode, setupStep } from './autopilot/mode';
+import { homeMode, isApproved, setupStep } from './autopilot/mode';
 import { sampleFlag, sampleItems, samplePendingReplies, sampleSummary } from './autopilot/sample';
 import ShortSetup from './autopilot/ShortSetup';
 import ReviewKit from './autopilot/ReviewKit';
@@ -189,6 +189,12 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
     if (a === 'home') reload();   // numbers may have changed in another view
     goArea(a);
   }, [reload, goArea]);
+  // First page of a promotion subscriber: written from the business details (README part 165). When the
+  // details are not approved or complete yet, the site screen says what is missing and links to it.
+  const createFromCard = useCallback(() => {
+    go('site');
+    if (isApproved(auto) && auto.truth.status === 'ok' && auto.truth.data?.readiness.ready && auto.landing.phase !== 'busy') auto.createLanding();
+  }, [go, auto]);
   const backToSetup = useCallback(() => { setMenu('setup'); go('home'); }, [setMenu, go]);
   const toFullMenu = useCallback(() => setMenu('full'), [setMenu]);
   const switchOn = showsMenuSwitch(setupKind, finishingNow);
@@ -409,7 +415,7 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
         )}
         {view === 'content' && (
           <ViewFrame view="content" fromMore={fromMore} go={goView} backLabel={backLabel}>
-            <MyPagesCard pages={bridge.pages ?? []} ownPageId={bridge.page?.id ?? null} seo />
+            <MyPagesCard pages={bridge.pages ?? []} ownPageId={bridge.page?.id ?? null} seo onCreate={isAuto ? createFromCard : undefined} />
             <ContentPlanCard ownPageId={bridge.page?.id ?? null} />
           </ViewFrame>
         )}
