@@ -36,6 +36,7 @@ const Dashboard      = lazy(() => import('./pages/Dashboard'));
 const SeoLanding     = lazy(() => import('./pages/SeoLanding'));
 const MarketingLanding = lazy(() => import('./pages/MarketingLanding'));
 const TeamAccept     = lazy(() => import('./pages/TeamAccept'));
+const ReviewSign     = lazy(() => import('./pages/ReviewSign'));
 
 /** Shown while a route chunk loads: a light branded screen (QA 24.11: a blank white page read as
     broken). It fades in after 150ms, so a cached chunk never flashes it, and says what is happening. */
@@ -296,6 +297,15 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <Dashboard />
+                </ProtectedRoute>
+              }
+            />
+            {/* The printable review sign (README part 167): its own route, so it prints without the dashboard around it. */}
+            <Route
+              path="/dashboard/review-sign"
+              element={
+                <ProtectedRoute>
+                  <ReviewSign />
                 </ProtectedRoute>
               }
             />

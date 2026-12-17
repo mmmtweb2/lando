@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MessageCircle, Trash2, Check } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { MessageCircle, Trash2, Check, QrCode } from 'lucide-react';
 import { authFetch } from '../lib/api';
 import { localPhone, requestText, reviewUrl, waLink } from '../lib/reviewRequestMsg';
+import { signPath } from '../lib/reviewSign';
 
 interface Saved { id: string; name: string; google_place_id: string | null }
 type Fetcher = typeof authFetch;
@@ -120,6 +122,17 @@ function Business({ b, onSent, fetcher, plain }: { b: Saved; onSent?: () => void
           </div>
         )}
       </div>
+      {/* README part 167: a printed sign with a QR to the same review link, for the counter or as cards to hand out.
+          Not in the dashboard preview (sample data): the sign reads the real business. */}
+      {fetcher === authFetch && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={signPath(b.id)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <QrCode size={16} /> שלט להדפסה עם קוד QR
+          </Link>
+          <span className="text-xs text-slate-500">ללקוחות שמגיעים אליכם: סורקים ומגיעים ישר לכתיבת ביקורת.</span>
+        </div>
+      )}
       {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
       {items && items.length > 0 && (
         <ul className="divide-y divide-slate-100">
