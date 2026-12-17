@@ -200,6 +200,25 @@ export async function fetchCategoryPeers(place: PlaceSnapshot): Promise<Category
   return json.places ?? [];
 }
 
+/**
+ * The top results for "<category> <city>" (Text Search), with only their types: the secondary
+ * categories suggestion (README part 169) counts which categories the leading competitors carry.
+ * Mask id + primaryType + types = Text Search Pro SKU (no rating/reviews fields, so not Enterprise).
+ * Called at most once a week per business (the result is cached as counts only, never as Places content).
+ */
+export async function fetchTopCompetitorTypes(textQuery: string, includedType?: string): Promise<Array<{ id?: string; primaryType?: string; types?: string[] }>> {
+  const q = textQuery.replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (q.length < 3) return [];
+  const body: Record<string, unknown> = { textQuery: q, languageCode: 'he', regionCode: 'IL', pageSize: 6 };
+  if (includedType && /^[a-z_]{3,60}$/.test(includedType)) body.includedType = includedType;
+  const json = (await call(`${BASE}/places:searchText`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey(), 'X-Goog-FieldMask': 'places.id,places.primaryType,places.types' },
+    body: JSON.stringify(body),
+  })) as { places?: Array<{ id?: string; primaryType?: string; types?: string[] }> };
+  return Array.isArray(json.places) ? json.places : [];
+}
+
 export interface FullAudit { audit: BusinessAudit; website: string | null; category: CategoryComparison | null }
 
 /**

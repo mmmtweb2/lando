@@ -286,6 +286,7 @@ export async function createLocalPost(access: string, account: string, location:
  * phases 1 and A; the yes/no attributes have their own call, patchAttributes). Identity
  * fields (title, storefrontAddress, categories, openInfo) are deliberately absent: changing them can
  * send a listing to re-verification or suspension. Anything else in a mask is refused here.
+ * (Additional categories only, after the owner approved each one, go through patchAdditionalCategories.)
  */
 export const WRITABLE_MASKS = ['profile.description', 'serviceItems', 'websiteUri', 'phoneNumbers', 'regularHours', 'specialHours', 'serviceArea'] as const;
 export type WritableMask = (typeof WRITABLE_MASKS)[number];
@@ -401,6 +402,56 @@ export async function patchAttributes(access: string, location: string, names: s
     body: JSON.stringify({ name: `${location}/attributes`, attributes: body.attributes }),
   }), opts);
   if (!r.ok) await googleError(r, 'attributes_patch');
+}
+
+// ── Categories (Business Information API v1): additional categories only (README part 169) ──
+// Sources: https://developers.google.com/my-business/reference/businessinformation/rest/v1/categories/batchGet
+//          https://developers.google.com/my-business/reference/businessinformation/rest/v1/locations#Categories
+// UNVERIFIED against live Google: covered by tests with fake responses.
+const GCID_RE = /^categories\/gcid:[a-z0-9_]{2,80}$/;
+
+/**
+ * Hebrew display names for category ids, and the check that Google knows them: an id Google does not
+ * return is not a valid category. Up to 50 ids per call (the screen needs ~20). Retries 429.
+ * If Google refuses the batch (HTTP 400: usually one unknown id), each id is asked alone and the
+ * unknown ones are dropped. No cost: the Business Profile APIs are free (quota only).
+ */
+export async function batchGetCategories(access: string, names: string[], f: Fetch = fetch, opts: RetryOpts & { region?: string; language?: string } = {}): Promise<{ name: string; displayName: string }[]> {
+  const ids = [...new Set(names.filter((n) => GCID_RE.test(n)))].slice(0, 50);
+  if (!ids.length) return [];
+  const one = async (batch: string[]): Promise<{ name: string; displayName: string }[]> => {
+    const q = new URLSearchParams({ languageCode: opts.language ?? 'he', regionCode: opts.region ?? 'IL', view: 'BASIC' });
+    for (const n of batch) q.append('names', n);
+    const r = await withQuotaRetry(() => f(`https://mybusinessbusinessinformation.googleapis.com/v1/categories:batchGet?${q.toString()}`, { headers: { authorization: `Bearer ${access}` } }), opts);
+    if (!r.ok) await googleError(r, 'categories');
+    const b = (await r.json().catch(() => ({}))) as Record<string, any>;
+    return ((Array.isArray(b.categories) ? b.categories : []) as { name?: unknown; displayName?: unknown }[])
+      .filter((c) => typeof c?.name === 'string' && GCID_RE.test(c.name) && typeof c.displayName === 'string' && c.displayName.trim())
+      .map((c) => ({ name: c.name as string, displayName: (c.displayName as string).trim().slice(0, 80) }));
+  };
+  try { return await one(ids); } catch (e) {
+    if (!(e instanceof GbpRejected) || ids.length === 1) throw e;
+    const out: { name: string; displayName: string }[] = [];
+    for (const id of ids) { try { out.push(...(await one([id]))); } catch (x) { if (!(x instanceof GbpRejected)) throw x; } }
+    return out;
+  }
+}
+
+/**
+ * Sets the listing's ADDITIONAL categories to exactly `names` (the caller merged them with what the
+ * listing has now). The mask is always `categories.additionalCategories` and the body carries no
+ * primary category, so the primary can never change through this call. At most 9 (Google's limit).
+ * With `validateOnly` Google checks and saves nothing. Retries 429 (withQuotaRetry), then GbpQuota.
+ */
+export async function patchAdditionalCategories(access: string, location: string, names: string[], f: Fetch = fetch, opts: { validateOnly?: boolean } & RetryOpts = {}): Promise<void> {
+  if (!LOCATION_RE.test(location)) throw new GbpError('google', 'bad_location');
+  if (names.length > 9 || names.some((n) => !GCID_RE.test(n)) || new Set(names).size !== names.length) throw new GbpError('google', 'bad_category');
+  const q = `updateMask=categories.additionalCategories${opts.validateOnly ? '&validateOnly=true' : ''}`;
+  const body = { categories: { additionalCategories: names.map((name) => ({ name })) } };
+  const r = await withQuotaRetry(() => f(`https://mybusinessbusinessinformation.googleapis.com/v1/${location}?${q}`, {
+    method: 'PATCH', headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  }), opts);
+  if (!r.ok) await googleError(r, 'categories_patch');
 }
 
 // ── Photos (My Business API v4 media: still the only photo API) ──

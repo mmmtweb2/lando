@@ -173,3 +173,27 @@
   .dv3-p-toggles { grid-template-columns: 1fr; }
 }
 .dv3-p-editpage{display:flex;justify-content:center;gap:8px;width:100%;min-height:48px;margin-block:4px 12px}
+
+/* "קטגוריות נוספות בגוגל" (SecondaryCategories.tsx, README part 169) */
+.dv3-c-count { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.dv3-c-primary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 12px;
+  background: #F4F6FA; border: 1px solid #E3E8F2; color: var(--ink); font-size: 15px;
+}
+.dv3-c-primary svg { color: var(--muted); }
+.dv3-c-primary small { color: var(--muted); }
+.dv3-c-block { display: flex; flex-direction: column; gap: 8px; }
+.dv3-c-block h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+.dv3-c-chip[data-confirm="yes"] { flex-wrap: wrap; }
+.dv3-c-ours { font-size: 12px; font-weight: 600; color: var(--accent-strong); }
+.dv3-c-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.dv3-c-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.dv3-c-item {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px;
+  padding: 12px 14px; border: 1px solid #E3E8F2; border-radius: 14px; background: #FAFBFD;
+}
+.dv3-c-item[data-on="yes"] { border-color: #C9D6F6; background: var(--tint); }
+.dv3-c-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.dv3-c-text strong { color: var(--ink); font-size: 16px; }
+.dv3-c-text span { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.dv3-c-check { flex: 0 0 auto; font-size: 14px; font-weight: 600; }
