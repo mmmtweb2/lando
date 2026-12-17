@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Copy, Check, MessageCircle, QrCode, Eye } from 'lucide-react';
 import { authFetch } from '../lib/api';
 import { RoleTag } from './RoleTag';
-import QrModal from './QrModal';
+import { Link } from 'react-router-dom';
+import { signPath } from '../lib/reviewSign';
 import { reviewsWidget } from '../lib/reviewRequestMsg';
 
 // Stage 6.2 — get more Google reviews and show them.
@@ -36,7 +37,6 @@ function CopyBtn({ text, label }: { text: string; label: string }) {
 }
 
 function BusinessReviews({ b }: { b: Saved }) {
-  const [qr, setQr] = useState(false);
   const [preview, setPreview] = useState(false);
   const placeId = b.google_place_id!;
   const link = reviewUrl(placeId);
@@ -68,13 +68,12 @@ function BusinessReviews({ b }: { b: Saved }) {
           >
             <MessageCircle size={14} /> שליחה בוואטסאפ
           </a>
-          <button
-            type="button"
-            onClick={() => setQr(true)}
+          <Link
+            to={signPath(b.id)}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            <QrCode size={14} /> קוד QR להדפסה
-          </button>
+            <QrCode size={14} /> שלט להדפסה עם קוד QR
+          </Link>
         </div>
         <p className="text-xs text-slate-500">
           כדאי לבקש ביקורת מכל לקוח, לא רק ממי שהיה מרוצה: גוגל אוסרת לסנן את מי שמבקשים ממנו.
@@ -117,7 +116,6 @@ function BusinessReviews({ b }: { b: Saved }) {
         )}
       </div>
 
-      {qr && <QrModal url={link} title={`QR לביקורת: ${b.name}`} onClose={() => setQr(false)} />}
     </div>
   );
 }
