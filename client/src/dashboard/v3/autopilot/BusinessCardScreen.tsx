@@ -8,6 +8,7 @@ import { GoogleProfileBody } from './GoogleProfile';
 import { PROFILE } from './profileCopy';
 import { useGbpProfile } from './useGbpProfile';
 import { LoadError, SampleBanner } from './bits';
+import { ListingsEntryCard } from './ListingsScreen';
 import type { Autopilot } from './useAutopilot';
 
 // "פרטי העסק": the business card everything automatic is written from, in three steps (CardSteps):
@@ -15,13 +16,15 @@ import type { Autopilot } from './useAutopilot';
 
 interface Props {
   auto: Autopilot; onSettings: () => void; onProfile: () => void;
+  /** "העסק שלכם גם ב-Waze, Apple ועוד" (README part 170) */
+  onListings?: () => void;
   /** inside the short setup: the three steps only, without the page heading and the links that lead away */
   bare?: boolean;
   /** the business's own landing page, for "מדף הנחיתה" in the photos */
   pageSlug?: string | null;
 }
 
-export default function BusinessCardScreen({ auto, onSettings, onProfile, bare = false, pageSlug = null }: Props) {
+export default function BusinessCardScreen({ auto, onSettings, onProfile, onListings, bare = false, pageSlug = null }: Props) {
   const { truth, gbp } = auto;
   const [notice, setNotice] = useState<CardNotice>(null);
   // An account that already approved comes here to update details; a new one starts from what we found.
@@ -94,6 +97,7 @@ export default function BusinessCardScreen({ auto, onSettings, onProfile, bare =
       <ViewShell title={PROFILE.title} hint={PROFILE.hint}>
         {auto.preview && <SampleBanner />}
         <GoogleProfileBody state={profile} pageSlug={pageSlug} onMore={() => setStep(2)} />
+        {onListings && <ListingsEntryCard onOpen={onListings} />}
       </ViewShell>
     );
   }

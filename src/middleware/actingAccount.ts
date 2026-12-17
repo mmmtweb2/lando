@@ -62,6 +62,10 @@ export const EDITOR_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/landing/:id/google-photos',
   'POST /api/landing/:id/refresh-from-card',
   'POST /api/landing/:id/refresh-from-card/apply',
+  // ── other directories (README part 170) ──
+  'GET /api/seo/listings',
+  'PUT /api/seo/listings/:directory',
+  'POST /api/seo/listings/notice/dismiss',
   // ── the business dashboard (Google promotion) ──
   'GET /api/seo/places/:placeId/audit',
   'POST /api/seo/feedback',

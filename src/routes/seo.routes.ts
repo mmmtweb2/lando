@@ -22,6 +22,7 @@ import { postPolish } from '../controllers/businessPolish.controller';
 import * as pageGoogle from '../controllers/pageGoogle.controller';
 import { handlePhotoUpload } from '../middleware/upload.middleware';
 import { sendFeedback } from '../controllers/feedback.controller';
+import * as listings from '../controllers/listings.controller';
 import { unsubscribeApply, unsubscribePage } from '../controllers/digest.controller';
 import { addRequest, deleteRequest, listRequests, reviewedRequest, sentRequest } from '../controllers/reviewRequests.controller';
 
@@ -175,5 +176,11 @@ router.delete('/gbp/photos/:id', ...profileGated, profile.deletePhoto);
 // What the business's landing page and the listing share (README part 143).
 router.get('/gbp/page-link', ...profileGated, pageGoogle.getPageLink);
 router.post('/gbp/page-link/photos', ...profileGated, photoLimiter, pageGoogle.postPagePhotos);
+
+// "רישום העסק במקומות נוספים" (README part 170, migration 062): the details ready to copy, and which
+// directories the business is listed in. Nothing here touches a third-party site.
+router.get('/listings', ...autoGated, listings.getMine);
+router.put('/listings/:directory', ...autoGated, listings.putMine);
+router.post('/listings/notice/dismiss', ...autoGated, listings.dismissMine);
 
 export default router;

@@ -33,6 +33,10 @@ async function putRow(row: Partial<Row> & { owner_email: string }, now: Date): P
   if (error) { if (missingTable(error.message, error.code)) throw new TruthError('not_migrated'); throw new Error(error.message); }
 }
 
+/** The reminder to update the other directories too (README part 170). Fire-and-forget, never throws. */
+const cardChanged = (email: string, prev: TruthCard, next: TruthCard): Promise<void> =>
+  import('./listings.service').then((m) => m.onCardChanged(email, prev, next)).then(() => undefined, () => undefined);
+
 export async function getTruth(email: string): Promise<TruthView | null> {
   const r = await getRow(email);
   return r ? view(r) : null;
@@ -83,6 +87,7 @@ export async function syncFromGoogle(email: string, now = new Date(), deps: Sync
   const card = mergeFromGoogle(same ? { ...emptyCard(), ...prev!.card } : null, parseLocation(raw));
   const row: Row = { owner_email: email, location_name: location, card, fetched_at: now.toISOString(), approved_at: same ? prev!.approved_at : null };
   await putRow(row, now);
+  if (prev && same) void cardChanged(email, { ...emptyCard(), ...prev.card }, card);
   if (!prev || !same) await logActivity(email, 'card_synced', 'קראנו את פרטי העסק מכרטיס העסק שלכם בגוגל', null, `sync:${location}`);
   return view(row);
 }
@@ -91,8 +96,10 @@ export async function syncFromGoogle(email: string, now = new Date(), deps: Sync
 export async function saveEdit(email: string, input: unknown, now = new Date()): Promise<TruthView> {
   const prev = await getRow(email);
   if (!prev) throw new TruthError('not_found');
-  const row: Row = { ...prev, card: applyEdit({ ...emptyCard(), ...prev.card }, input) };
+  const before = { ...emptyCard(), ...prev.card };
+  const row: Row = { ...prev, card: applyEdit(before, input) };
   await putRow(row, now);
+  void cardChanged(email, before, row.card);
   return view(row);
 }
 

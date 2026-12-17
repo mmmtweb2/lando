@@ -35,6 +35,8 @@ import { LoadError, SampleBanner } from './autopilot/bits';
 import { homeMode, isApproved, setupStep } from './autopilot/mode';
 import { sampleFlag, sampleItems, samplePendingReplies, sampleSummary } from './autopilot/sample';
 import ShortSetup from './autopilot/ShortSetup';
+import ListingsScreen, { ListingsHomeNotice } from './autopilot/ListingsScreen';
+import './autopilot/listings.css';
 import ReviewKit from './autopilot/ReviewKit';
 import ReviewsEmbed from './autopilot/ReviewsEmbed';
 import ReviewCatchupCard from './autopilot/ReviewCatchupCard';
@@ -82,7 +84,7 @@ const VIEW_AREA: Record<View, AreaId> = {
   overview: 'home', reviews: 'reviews', progress: 'progress', more: 'more', profile: 'profile', content: 'content', leads: 'inquiries', setup: 'setup', plan: 'settings',
 };
 /** The screens that exist only in the automatic product. */
-const AUTO_ONLY: PromoArea[] = ['site', 'business', 'automation', 'activity', 'extras'];
+const AUTO_ONLY: PromoArea[] = ['site', 'business', 'automation', 'activity', 'extras', 'listings'];
 const EXTRA_VIEWS: View[] = ['content', 'leads', 'progress', 'profile', 'setup'];
 
 function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
@@ -317,7 +319,8 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
       )}
       {/* A new key = a new screen. No exit animation: the previous screen is gone the moment the area changes. */}
       <motion.div key={area + (openTask ?? '')} {...motionProps}>
-        {area === 'business' && <BusinessCardScreen auto={auto} onSettings={() => go('automation')} onProfile={() => go('profile')} pageSlug={bridge.page?.slug ?? null} />}
+        {area === 'business' && <BusinessCardScreen auto={auto} onSettings={() => go('automation')} onProfile={() => go('profile')} onListings={() => go('listings')} pageSlug={bridge.page?.slug ?? null} />}
+        {area === 'listings' && <ListingsScreen preview={auto.preview} onBusiness={() => go('business')} />}
         {area === 'automation' && <AutomationScreen auto={auto} onCard={() => go('business')} />}
         {area === 'site' && <SiteScreen auto={auto} page={bridge.page} onBusiness={() => go('business')} onPlan={() => go('settings')} morePagesLink={bridge.morePagesLink} />}
         {area === 'activity' && (
@@ -346,6 +349,7 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
                 <>
                   {auto.preview && <SampleBanner />}
                   {noteEl}
+                  <ListingsHomeNotice onOpen={() => go('listings')} />
                   <AutoHome
                     noteAsk={noteShown ? note?.ask?.id ?? 'none' : null}
                     auto={auto} summary={summary} items={items} pendingReplies={pendingReplies}

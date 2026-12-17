@@ -10,14 +10,14 @@ export type AccountKind = 'promo' | 'pages' | 'both';
 export type PromoArea =
   | 'home' | 'reviews' | 'site' | 'business' | 'automation'
   /* reached from inside a screen, not from the sidebar */
-  | 'activity' | 'extras'
+  | 'activity' | 'extras' | 'listings'
   /* the screens of an account where the automatic product is not open yet */
   | 'progress' | 'more' | 'profile' | 'content' | 'inquiries' | 'setup';
 export type PagesArea = 'pages' | 'leads' | 'credits';
 /** `promote`: what the promotion product is, inside the dashboard, for an account that does not hold it */
 export type AreaId = PromoArea | PagesArea | 'settings' | 'promote';
 
-const PROMO: readonly PromoArea[] = ['home', 'reviews', 'site', 'business', 'automation', 'activity', 'extras', 'progress', 'more', 'profile', 'content', 'inquiries', 'setup'];
+const PROMO: readonly PromoArea[] = ['home', 'reviews', 'site', 'business', 'automation', 'activity', 'extras', 'listings', 'progress', 'more', 'profile', 'content', 'inquiries', 'setup'];
 const PAGES: readonly PagesArea[] = ['pages', 'leads', 'credits'];
 const ALL: readonly string[] = [...PROMO, ...PAGES, 'settings', 'promote'];
 
@@ -56,7 +56,7 @@ export function accountKind(i: KindInput): AccountKind {
 
 export const AREA_LABEL: Record<AreaId, string> = {
   home: 'בית', reviews: 'ביקורות', site: 'הדף והחיפושים שלכם', business: 'פרטי העסק', automation: 'מה מתפרסם לבד',
-  activity: 'מה עשינו בשבילכם', extras: 'רוצים לעשות עוד בעצמכם?',
+  activity: 'מה עשינו בשבילכם', extras: 'רוצים לעשות עוד בעצמכם?', listings: 'העסק שלכם במקומות נוספים',
   progress: 'התקדמות', more: 'עוד', profile: 'הכרטיס שלכם בגוגל', content: 'תוכן', inquiries: 'פניות', setup: 'רשימת ההקמה',
   pages: 'הדפים שלי', leads: 'לידים', credits: 'קרדיטים',
   settings: 'הגדרות וחיוב',
@@ -113,12 +113,12 @@ export function navParent(area: AreaId, mode: PromoMode): AreaId {
   if (mode === 'classic' || mode === 'setup') return 'home';
   if (mode === 'auto') {
     if (area === 'activity' || area === 'extras' || area === 'more' || area === 'progress' || area === 'content' || area === 'inquiries' || area === 'setup') return 'home';
-    if (area === 'profile') return 'business';
+    if (area === 'profile' || area === 'listings') return 'business';
     return area;
   }
   // legacy
   if (area === 'profile' || area === 'content' || area === 'inquiries' || area === 'setup') return 'more';
-  if (area === 'site' || area === 'automation' || area === 'activity' || area === 'extras') return 'home';
+  if (area === 'site' || area === 'automation' || area === 'activity' || area === 'extras' || area === 'listings') return 'home';
   if (area === 'business') return 'more';
   return area;
 }

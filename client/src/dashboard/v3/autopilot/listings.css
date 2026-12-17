@@ -1,0 +1,66 @@
+/* "רישום העסק במקומות נוספים" (README part 170). Uses the dashboard's own tokens (dashboard-v3/v4.css). */
+
+.dv5-rows { display: flex; flex-direction: column; margin: 0; }
+.dv5-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.dv5-row:first-child { border-top: 0; }
+.dv5-row dt { padding-top: 10px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.dv5-row dd { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; margin: 0; }
+.dv5-val { min-width: 0; padding-top: 9px; font-size: 15px; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
+.dv5-val[dir="ltr"] { text-align: left; unicode-bidi: isolate; }
+.dv5-multi { white-space: pre-line; }
+.dv5-missing { padding-top: 9px; font-size: 14px; color: #9A5B00; }
+.dv5-copy { flex: none; min-height: 44px; }
+@media (max-width: 639px) {
+  .dv5-row { grid-template-columns: 1fr; }
+  .dv5-row dt { padding-top: 0; }
+  .dv5-val { padding-top: 0; }
+  .dv5-row dd { flex-direction: column; align-items: stretch; }
+  .dv5-copy { align-self: flex-start; }
+}
+
+.dv5-media { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.dv5-media ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dv5-media a, .dv5-notice-links a {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line);
+  border-radius: 999px; background: #fff; color: var(--accent-strong); font-size: 14px; font-weight: 700; text-decoration: none;
+}
+.dv5-media a:hover, .dv5-notice-links a:hover { background: var(--tint); }
+.dv5-media small { font-size: 13px; color: var(--muted); }
+
+.dv5-list .dv4-card-head { align-items: baseline; }
+.dv5-count { font-size: 14px; font-weight: 700; color: var(--muted); }
+.dv5-dirs { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.dv5-dir { display: flex; flex-direction: column; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.dv5-dir-active { border-color: var(--v3-mint-line); background: #F6FDF9; }
+.dv5-dir-sent { border-color: #C9D3EA; }
+.dv5-dir-head { display: flex; align-items: center; gap: 10px; }
+.dv5-dirs .dv5-dir-head h4 { flex: 1; margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
+.dv5-num { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px; background: var(--v4-panel); color: var(--ink); font-size: 14px; font-weight: 700; }
+.dv5-pill { flex: none; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #F1F4FA; color: var(--muted); }
+.dv5-pill-sent { background: #FFF4D6; color: #7A5200; }
+.dv5-pill-active { background: var(--v3-mint); color: var(--v3-mint-ink); }
+.dv5-why { margin: 0; font-size: 15px; line-height: 1.6; color: var(--ink); }
+.dv5-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 14px; line-height: 1.55; }
+.dv5-meta > div { display: contents; }
+.dv5-meta dt { font-weight: 700; color: var(--muted); }
+.dv5-meta dd { margin: 0; color: var(--ink); }
+.dv5-dir-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.dv5-open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: none; }
+.dv5-seg { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: #F6F8FD; }
+.dv5-seg button { min-height: 40px; min-width: 72px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.dv5-seg button.is-on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(14, 33, 72, .15); }
+.dv5-seg button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
+.dv5-seg button:disabled { opacity: .6; }
+.dv5-url { display: flex; flex-direction: column; gap: 6px; }
+.dv5-url label { font-size: 14px; font-weight: 700; color: var(--ink); }
+.dv5-url > div { display: flex; gap: 8px; }
+.dv5-url input { flex: 1; min-width: 0; min-height: 44px; font-size: 15px; }
+@media (max-width: 479px) {
+  .dv5-open, .dv5-seg { width: 100%; justify-content: center; }
+  .dv5-seg button { flex: 1; min-width: 0; }
+  .dv5-url > div { flex-direction: column; }
+}
+
+.dv5-notice { border: 1px solid #F3DFA6; background: #FFFBEF; }
+.dv5-notice h3 svg, .dv5-entry h3 svg { flex: none; color: var(--accent-strong); }
+.dv5-notice-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
