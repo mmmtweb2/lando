@@ -7,7 +7,7 @@
 // visitor. In edit mode an empty field shows a grey hint the owner can type over.
 import { useEffect, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Pencil, Plus, X } from 'lucide-react';
 import type { V3Ctx } from './LandingV3';
 import { FIELD_HINTS, MAX_TEAM, languagesLine, parseLanguages } from '../../config/pageCategory';
 import './landingV3.category.css';
@@ -107,6 +107,15 @@ export function TeamSection({ kit, no }: { kit: Kit; no: string }) {
   );
 }
 
+/** Editor only: the way into the "פרטי קשר" panel from where the details are shown (README part 166). */
+export function ContactEditButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="gpick-open contact-edit" onClick={onClick} dir="rtl" lang="he">
+      <Pencil size={16} aria-hidden /> עריכת פרטי קשר
+    </button>
+  );
+}
+
 // ── practical guide ───────────────────────────────────────────────────────────
 
 export function renderPracticalGuide(kit: Kit): ReactNode {
@@ -152,6 +161,7 @@ export function renderPracticalGuide(kit: Kit): ReactNode {
             ))}
           </dl>
         )}
+        {c.editContact && <ContactEditButton onClick={c.editContact} />}
         {c.address && (
           <div className="links">
             <a data-rv="" href={`https://waze.com/ul?q=${encodeURIComponent(c.address)}&navigate=yes`} target="_blank" rel="noopener noreferrer">{c.t.waze}</a>

@@ -14,12 +14,18 @@ export const EDIT_CONTENT_MAX_BYTES = 200 * 1024;
 
 const CONTACT_FIELDS: Record<string, PageInputField> = {
   phone: 'phone_number',
+  // README part 166: a WhatsApp number of its own (empty = the same as the phone), with the phone's rules.
+  whatsapp: 'phone_number',
   email: 'email',
   address: 'address',
   business_hours: 'business_hours',
 };
 
 export type EditErrors = Record<string, string>;
+
+/** contact.cta_type values the page understands (client/src/lib/pageContact.ts CTA_METHODS). */
+export const CTA_TYPES: readonly string[] = ['whatsapp', 'phone', 'email', 'link'];
+export const CTA_TYPE_ERROR = 'בחרו מה הכפתור הראשי עושה: וואטסאפ, שיחה, אימייל או קישור.';
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -55,11 +61,17 @@ export function validateContentEdit(prev: unknown, next: unknown): EditErrors {
   const changed: Array<[string, string]> = [];
   changedStrings(prev, next, '', changed);
   for (const [path, value] of changed) {
-    const m = path.match(/^contact\.(phone|email|address|business_hours)$/);
+    const m = path.match(/^contact\.(phone|whatsapp|email|address|business_hours)$/);
     if (m) {
-      // An emptied contact field is allowed: the page then falls back to the page's own column.
+      // An emptied contact field is allowed: the page then falls back to the page's own column
+      // (an empty WhatsApp number = WhatsApp opens the phone).
       const e = fieldError(CONTACT_FIELDS[m[1]], value);
       if (e) errors[path] = e;
+      continue;
+    }
+    if (path === 'contact.cta_type') {
+      // What the main button does. Empty = the page's default (WhatsApp, or the link on a donation / sale page).
+      if (value && !CTA_TYPES.includes(value)) errors[path] = CTA_TYPE_ERROR;
       continue;
     }
     if (value.length > EDIT_TEXT_MAX) errors[path] = `אפשר עד ${EDIT_TEXT_MAX} תווים בשדה אחד.`;
