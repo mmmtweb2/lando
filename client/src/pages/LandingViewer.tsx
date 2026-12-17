@@ -38,6 +38,7 @@ import { PageRefreshButton } from '../components/PageRefreshDialog';
 import { REFRESH, type RefreshApplied } from '../lib/pageRefresh';
 import { includedPageCopy, type BillingAccess } from '../lib/billingState';
 import ContactEditPanel from '../components/ContactEditPanel';
+import type { SaveOutcome } from '../components/ContactEditPanel';
 import { buildWhatsAppUrl, contactErrorsFromServer, contactLinks, isContactEditPath, isCtaMethod, type ContactDraft, type ContactErrors } from '../lib/pageContact';
 
 // Design V3 ("Pinkas") lives in its own chunk, loaded only for pages that use it.
@@ -1640,19 +1641,26 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     setTimeout(() => setSaveStatus('idle'), 2500);
   }
 
-  async function save() {
-    if (!page) return;
+  /**
+   * Saves every pending edit. `extra`: edits applied together with the pending ones (the contact panel's
+   * changes, README part 168), kept pending if the save fails. `keepEditing`: stay in edit mode afterwards.
+   * Resolves with the outcome, so a caller can show its own saving/saved/error state.
+   */
+  async function save(extra?: Record<string, string>, opts: { keepEditing?: boolean } = {}): Promise<SaveOutcome> {
+    if (!page) return { ok: false };
+    const pending = extra ? { ...edits, ...extra } : edits;
+    const keepPending = () => { if (extra && Object.keys(extra).length) setEdits((prev) => ({ ...prev, ...extra })); };
     // Images, sections, languages and colours already applied are saved on the spot: with nothing
     // pending, the button just confirms (fix 01.12: it used to stay disabled and confuse owners).
-    if (Object.keys(edits).length === 0 && !colorOverrides.primary && !colorOverrides.accent) {
+    if (Object.keys(pending).length === 0 && !colorOverrides.primary && !colorOverrides.accent) {
       setSaveStatus('saved');
       setTimeout(() => setSaveStatus('idle'), 2500);
-      return;
+      return { ok: true };
     }
     setSaveStatus('saving');
     // Contact details are never translated (README part 166): in a language's view they still go to the page itself.
-    const contactEdits = Object.fromEntries(Object.entries(edits).filter(([k]) => isContactEditPath(k)));
-    const textEdits = Object.fromEntries(Object.entries(edits).filter(([k]) => !isContactEditPath(k)));
+    const contactEdits = Object.fromEntries(Object.entries(pending).filter(([k]) => isContactEditPath(k)));
+    const textEdits = Object.fromEntries(Object.entries(pending).filter(([k]) => !isContactEditPath(k)));
     // In a language's view the typed texts belong to that language (they become the owner's own wording).
     if (activeTr && Object.keys(textEdits).length) {
       const changes: Record<string, string> = {};
@@ -1667,17 +1675,18 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         setEdits(contactEdits);
         if (!colorOverrides.primary && !colorOverrides.accent && !Object.keys(contactEdits).length) {
           setSaveStatus('saved');
-          setIsEditingMode(false);
+          if (!opts.keepEditing) setIsEditingMode(false);
           setTimeout(() => setSaveStatus('idle'), 2500);
-          return;
+          return { ok: true };
         }
       } catch {
+        keepPending();
         setSaveStatus('error');
         setTimeout(() => setSaveStatus('idle'), 3000);
-        return;
+        return { ok: false };
       }
     }
-    const updated = applyEdits(page.ai_content, activeTr ? contactEdits : edits);
+    const updated = applyEdits(page.ai_content, activeTr ? contactEdits : pending);
     // Merge global palette edits (primary drives both primary+secondary for coherence).
     if (colorOverrides.primary) {
       updated.design_system = { ...updated.design_system, primary_color: colorOverrides.primary, secondary_color: colorOverrides.primary };
@@ -1690,6 +1699,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         surface_bg: updated.color_palette?.surface_bg ?? '#ffffff',
       };
     }
+    let fieldErrors: ContactErrors | undefined;
     try {
       const r = await authFetch(`/api/landing/${page.id}`, {
         method: 'PATCH',
@@ -1701,6 +1711,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         const b = await r.json().catch(() => ({})) as { field_errors?: Record<string, string> };
         const ce = contactErrorsFromServer(b.field_errors);
         if (Object.keys(ce).length) {
+          fieldErrors = ce;
           setContactErrors(ce);
           setContactOpen(true);
         }
@@ -1716,11 +1727,14 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       setSaveStatus('saved');
       // Auto-exit edit mode on a successful save — previously it stayed open
       // indefinitely with no automatic way back to the normal page view.
-      setIsEditingMode(false);
+      if (!opts.keepEditing) setIsEditingMode(false);
       setTimeout(() => setSaveStatus('idle'), 2500);
+      return { ok: true };
     } catch {
+      keepPending();
       setSaveStatus('error');
       setTimeout(() => setSaveStatus('idle'), 3000);
+      return { ok: false, fieldErrors };
     }
   }
 
@@ -5176,7 +5190,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
                 {saveStatus === 'saved' ? 'נשמר' : saveStatus === 'error' ? 'שגיאה בשמירה' : ''}
               </span>
               <button
-                onClick={save}
+                onClick={() => void save()}
                 disabled={saveStatus === 'saving'}
                 className="flex flex-1 sm:flex-none min-w-0 min-h-[44px] items-center justify-center gap-2 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
@@ -5248,11 +5262,9 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           serverErrors={contactErrors}
           otherLanguage={!!activeTr}
           onClose={() => setContactOpen(false)}
-          onApply={(changes) => {
-            if (Object.keys(changes).length) setEdits((prev) => ({ ...prev, ...changes }));
-            setContactErrors({});
-            setContactOpen(false);
-          }}
+          onSave={(changes) => save(changes, { keepEditing: true })}
+          onSaved={() => { setContactErrors({}); setContactOpen(false); }}
+          otherPending={Object.keys(edits).some((k) => !isContactEditPath(k)) || !!colorOverrides.primary || !!colorOverrides.accent}
         />
       )}
 

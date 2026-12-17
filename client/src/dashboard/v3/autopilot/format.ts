@@ -85,11 +85,11 @@ export function hoursProblems(hours: readonly TruthHours[]): Partial<Record<Day,
   return out;
 }
 
-export interface CardForm { phone: string; website: string; description: string; notes: string; areas: string[]; services: { name: string; description: string }[]; hours: TruthHours[] }
+export interface CardForm { phone: string; website: string; description: string; notes: string; postOffer: string; areas: string[]; services: { name: string; description: string }[]; hours: TruthHours[] }
 
 export function formOf(c: TruthCard): CardForm {
   return {
-    phone: c.phone, website: c.website, description: c.description, notes: c.notes, areas: [...c.areas],
+    phone: c.phone, website: c.website, description: c.description, notes: c.notes, postOffer: c.postOffer ?? '', areas: [...c.areas],
     services: c.services.map((s) => ({ name: s.name, description: s.description })),
     hours: sortedHours(c.hours ?? []),
   };
@@ -104,6 +104,7 @@ export function patchOf(saved: TruthCard, form: CardForm): TruthPatch {
   if (form.website.trim() !== base.website) out.website = form.website.trim();
   if (form.description.trim() !== base.description.trim()) out.description = form.description;
   if (form.notes.trim() !== base.notes.trim()) out.notes = form.notes;
+  if (form.postOffer.trim() !== base.postOffer.trim()) out.postOffer = form.postOffer.trim();
   if (JSON.stringify(form.areas) !== JSON.stringify(base.areas)) out.areas = form.areas;
   if (JSON.stringify(services) !== JSON.stringify(base.services)) out.services = services;
   const hours = sortedHours(form.hours);
