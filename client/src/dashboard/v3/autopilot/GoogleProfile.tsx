@@ -6,6 +6,7 @@ import HoursField from './HoursField';
 import { LoadError, Notice, SampleBanner } from './bits';
 import { PolishButton, PolishHints } from './PolishDialog';
 import { PageLinkSection } from './PageLinkSection';
+import { SecondaryCategories } from './SecondaryCategories';
 import { hoursLines, hoursProblems, relTime } from './format';
 import { addHolidayRows, pendingHolidays, usuallyClosed } from './holidays';
 import { pageImages } from './profileApi';
@@ -642,6 +643,7 @@ export function GoogleProfileBody({ state, pageSlug, onMore }: { state: GbpProfi
         const ctx: Ctx = { items: p.attributeItems, holidays: p.holidays, hours: (p.fields.hours?.ours ?? []) as TruthHours[], pageSlug };
         return <FieldCard key={k} k={k} f={f as ProfileField<typeof k>} state={state} ctx={ctx} />;
       })}
+      <SecondaryCategories preview={state.preview} />
       <PhotosSection state={state} syncEnabled={p.syncEnabled} pageSlug={pageSlug} />
       <button type="button" className="dv4-card dv3-p-more" onClick={onMore}>
         <strong>{PROFILE.moreDetails}</strong>

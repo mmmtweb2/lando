@@ -18,6 +18,7 @@ import { getSetup, putSetup } from '../controllers/seoSetup.controller';
 import * as gbp from '../controllers/gbp.controller';
 import * as auto from '../controllers/autopilot.controller';
 import * as profile from '../controllers/gbpProfile.controller';
+import * as categories from '../controllers/gbpCategories.controller';
 import { postPolish } from '../controllers/businessPolish.controller';
 import * as pageGoogle from '../controllers/pageGoogle.controller';
 import { handlePhotoUpload } from '../middleware/upload.middleware';
@@ -173,6 +174,12 @@ router.post('/gbp/profile/:field/polish', ...profileGated, polishLimiter, postPo
 router.get('/gbp/photos', ...profileGated, profile.getPhotos);
 router.post('/gbp/photos', ...profileGated, photoLimiter, handlePhotoUpload, profile.postPhoto);
 router.delete('/gbp/photos/:id', ...profileGated, profile.deletePhoto);
+// Additional Google categories (README part 169): suggestions (one Places call a week per business, cached)
+// and the owner's approved additions/removals. Never the primary category.
+const categoryLimiter = rateLimit({ windowMs: 60 * 1000, max: 6, message: 'יותר מדי בקשות. נסו שוב בעוד דקה.', key: (req) => `categories:${req.authEmail ?? req.ip}` });
+router.get('/gbp/categories', ...profileGated, categories.getView);
+router.post('/gbp/categories', ...profileGated, categoryLimiter, categories.postAdd);
+router.delete('/gbp/categories/:id', ...profileGated, categoryLimiter, categories.deleteOne);
 // What the business's landing page and the listing share (README part 143).
 router.get('/gbp/page-link', ...profileGated, pageGoogle.getPageLink);
 router.post('/gbp/page-link/photos', ...profileGated, photoLimiter, pageGoogle.postPagePhotos);
