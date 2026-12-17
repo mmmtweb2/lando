@@ -16,6 +16,7 @@ import { requireAuth, requireAdmin } from '../middleware/auth.middleware';
 import { requireAdminPanelPassword } from '../middleware/adminPassword.middleware';
 import { adminList as ratingsAdminList, adminReview as ratingsAdminReview } from '../controllers/ratings.controller';
 import { rateLimit } from '../middleware/rateLimit';
+import { adminGet as adminListingsGet, adminPut as adminListingsPut } from '../controllers/listings.controller';
 import { adminFailureAlerts, adminMarketingFunnel } from '../controllers/adminFunnel.controller';
 
 const router = Router();
@@ -84,6 +85,9 @@ router.post('/seo/gbp-diagnose', adminGbpDiagnose);
 router.get('/seo/refunds', adminListRefunds);
 router.post('/seo/refunds/:id/handled', adminMarkRefund);
 router.put('/seo/manual-premium', adminSetManualPremium);
+// Listing subscribers in other directories, as a service (README part 170).
+router.get('/seo/listings', adminListingsGet);
+router.put('/seo/listings', adminListingsPut);
 
 // Stuck-payment recovery (see payment.controller.ts's grantPaymentValue for
 // context — these give an admin a way to inspect and resolve a payment stuck

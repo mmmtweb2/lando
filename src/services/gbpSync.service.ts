@@ -58,6 +58,11 @@ export interface SyncDeps {
   /** Public address of the business's own page when it is published, else null. */
   pageUrl(email: string): Promise<{ pageId: string; url: string } | null>;
   websiteMode(email: string): Promise<WebsiteMode>;
+  /**
+   * After our card changed: the reminder to update the other directories too (README part 170,
+   * listings.service). Optional, fire-and-forget, never throws; absent in tests.
+   */
+  cardChanged?(email: string, prev: TruthCard, next: TruthCard): Promise<void>;
 }
 
 const COLS = 'owner_email, location_name, card, approved_at, google_state';
@@ -102,6 +107,7 @@ export const realDeps: SyncDeps = {
     return p && p.status === 'published' ? { pageId: p.id, url: shareUrl(p.slug, p.subdomain) } : null;
   },
   websiteMode: async (email) => (await getAutomation(email)).websiteMode,
+  cardChanged: (email, prev, next) => import('./listings.service').then((m) => m.onCardChanged(email, prev, next)).then(() => undefined, () => undefined),
 };
 
 const card = (r: TruthRow): TruthCard => ({ ...emptyCard(), ...(r.card ?? {}) });
@@ -256,6 +262,7 @@ export async function saveField(email: string, field: SyncField, value: unknown,
   if (!deps.writeEnabled()) {
     delete st.errors[field];
     await deps.save(email, { card: next, google_state: st }, now);
+    void deps.cardChanged?.(email, card(row), next);
     return { field: fieldStatus(field, next, st, false), syncEnabled: false, code: 'sync_off' };
   }
 
@@ -278,6 +285,7 @@ export async function saveField(email: string, field: SyncField, value: unknown,
       // Nothing to send (an empty value never clears Google; services Google already lists).
       delete fresh.state.errors[field];
       await deps.save(email, { card: next, google_state: fresh.state }, now);
+      void deps.cardChanged?.(email, card(row), next);
       return { field: fieldStatus(field, next, fresh.state, true), syncEnabled: true };
     }
     await deps.patch(t.access, t.location, p.body, p.mask, true);
@@ -285,6 +293,7 @@ export async function saveField(email: string, field: SyncField, value: unknown,
     const after = await readGoogle(t.access, t.location, deps, fresh.state, now);
     delete after.state.errors[field];
     await deps.save(email, { card: next, google_state: after.state }, now);
+    void deps.cardChanged?.(email, card(row), next);
     await deps.log(email, 'card_field_synced', title ?? `עדכנו בכרטיס שלכם בגוגל: ${FIELD_HE[field]}`, 'גוגל לפעמים בודקת שינוי עד כמה ימים לפני שהוא מופיע.', null);
     return { field: fieldStatus(field, next, after.state, true), syncEnabled: true };
   } catch (e) {
@@ -369,6 +378,7 @@ export async function resolveField(email: string, field: ProfileField, keep: 'go
   const next = takeGoogle(field, ours, st.google);
   delete st.errors[field];
   await deps.save(email, { card: next, google_state: st }, now);
+  void deps.cardChanged?.(email, ours, next);
   return { field: fieldStatus(field, next, st, deps.writeEnabled()), syncEnabled: deps.writeEnabled() };
 }
 
@@ -401,6 +411,7 @@ export async function onPagePublished(email: string, pageId: string, now = new D
     if (!deps.writeEnabled()) {
       if (mode !== 'auto' || ours.website) return ours.website === page.url ? 'already' : 'suggested';
       await deps.save(email, { card: { ...ours, website: page.url } }, now);
+      void deps.cardChanged?.(email, ours, { ...ours, website: page.url });
       return 'local';
     }
     const t = await target(email, row, deps);
@@ -440,6 +451,7 @@ export async function sweepProfiles(now = new Date(), deps: ProfileSweepDeps = r
       const seeded = seedNewFields(card(row), fresh.state.google);
       const { card: next, adopted } = adoptChanges(seeded.card, st.google, fresh.state.google!);
       await deps.save(email, adopted.length || seeded.changed ? { card: next, google_state: fresh.state } : { google_state: fresh.state }, now);
+      if (adopted.length) void deps.cardChanged?.(email, card(row), next);
       out.refreshed++;
       if (adopted.length) {
         out.adopted++;
