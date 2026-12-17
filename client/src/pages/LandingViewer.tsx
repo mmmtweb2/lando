@@ -37,6 +37,8 @@ import { GooglePhotosPicker, serverGooglePhotos } from './landingV3/GooglePhotos
 import { PageRefreshButton } from '../components/PageRefreshDialog';
 import { REFRESH, type RefreshApplied } from '../lib/pageRefresh';
 import { includedPageCopy, type BillingAccess } from '../lib/billingState';
+import ContactEditPanel from '../components/ContactEditPanel';
+import { buildWhatsAppUrl, contactErrorsFromServer, contactLinks, isContactEditPath, isCtaMethod, type ContactDraft, type ContactErrors } from '../lib/pageContact';
 
 // Design V3 ("Pinkas") lives in its own chunk, loaded only for pages that use it.
 const LandingV3 = React.lazy(() => import('./landingV3/LandingV3'));
@@ -82,6 +84,7 @@ interface AiContent {
     cta_text?: string;         // v1 compat
     whatsapp_message?: string;
     cta_type?: string;         // user-chosen CTA target: whatsapp|email|phone|link
+    whatsapp?: string;         // README part 166: the WhatsApp number when it is not the phone ('' = same as phone)
   };
   // v2
   design_system?: {
@@ -212,13 +215,6 @@ interface AccountStatus {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function buildWhatsAppUrl(phone: string, message: string): string | null {
-  const digits = phone.replace(/\D/g, '');
-  if (!digits) return null;
-  const intl = digits.startsWith('972') ? digits : `972${digits.replace(/^0/, '')}`;
-  return `https://wa.me/${intl}?text=${encodeURIComponent(message)}`;
-}
 
 function sanitizeHex(color?: string): string {
   return color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#4f46e5';
@@ -1195,6 +1191,10 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     return () => window.removeEventListener('keydown', onKey);
   }, [moreOpen]);
   useEffect(() => { if (!isEditingMode) setMoreOpen(false); }, [isEditingMode]);
+  // README part 166: the "פרטי קשר" panel, and the errors the server answered a contact change with.
+  const [contactOpen, setContactOpen] = useState(false);
+  const [contactErrors, setContactErrors] = useState<ContactErrors>({});
+  useEffect(() => { if (!isEditingMode) { setContactOpen(false); setContactErrors({}); } }, [isEditingMode]);
   const [catChoosing, setCatChoosing] = useState(false);
   const [catBusy, setCatBusy] = useState(false);
   const [catError, setCatError] = useState<string | null>(null);
@@ -1362,7 +1362,12 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
   const { phone_number, logo_url, user_images, enable_form, design_style, whiteLabel } = page;
   // In another language the name is shown the way the translation renders it (Hebrew names transliterated, decision 23.11).
   const business_name = (activeTr?.content.business_name ?? '').trim() || page.business_name;
-  const ai_content: AiContent = activeTr ? applyTranslation(page.ai_content, activeTr.content) : page.ai_content;
+  // Contact details are never translated (README part 166): pending changes from the "פרטי קשר" panel show at
+  // once, in every language view, before they are saved.
+  const contactPending = Object.fromEntries(Object.entries(edits).filter(([k]) => isContactEditPath(k)));
+  const translatedContent: AiContent = activeTr ? applyTranslation(page.ai_content, activeTr.content) : page.ai_content;
+  const ai_content: AiContent = Object.keys(contactPending).length ? applyEdits(translatedContent, contactPending) : translatedContent;
+  const sourceContact = (Object.keys(contactPending).length ? applyEdits(page.ai_content, contactPending) : page.ai_content).contact ?? {};
   // Owner-typed links become an <a href> on a public page: only absolute http(s) URLs may render
   // (a stored `javascript:` href would run script in the visitor's browser).
   const facebook_url = safeHttpUrl(page.facebook_url);
@@ -1379,6 +1384,22 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     accessibility: ai_content.practical_info?.accessibility ?? '',
   }, pageGoogle?.facts, viewLang, T);
   const externalLink = safeHttpUrl(page.external_link);
+  // README part 166: what the "פרטי קשר" panel starts from, and what the Google card holds (read-only there).
+  const contactDraft: ContactDraft = {
+    phone: sourceContact.phone || phone_number || '',
+    whatsapp: sourceContact.whatsapp ?? '',
+    email: sourceContact.email ?? '',
+    address: sourceContact.address ?? '',
+    business_hours: sourceContact.business_hours ?? '',
+    cta_type: isCtaMethod(sourceContact.cta_type) ? sourceContact.cta_type
+      : externalLink && (page.page_goal === 'donation' || page.page_goal === 'direct_sale') ? 'link' : 'whatsapp',
+  };
+  const cardHe = pageGoogle?.facts ? practicalDetails({ phone: '', address: '', hours: '', areas: '', parking: '', accessibility: '' }, pageGoogle.facts, SOURCE_LANG, pageStrings(SOURCE_LANG)) : null;
+  const contactCard = {
+    phone: cardHe?.fromCard.includes('phone') ? cardHe.phone : null,
+    address: cardHe?.fromCard.includes('address') ? cardHe.address : null,
+    business_hours: cardHe?.fromCard.includes('hours') ? cardHe.hours : null,
+  };
 
   async function handleLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -1629,10 +1650,13 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       return;
     }
     setSaveStatus('saving');
+    // Contact details are never translated (README part 166): in a language's view they still go to the page itself.
+    const contactEdits = Object.fromEntries(Object.entries(edits).filter(([k]) => isContactEditPath(k)));
+    const textEdits = Object.fromEntries(Object.entries(edits).filter(([k]) => !isContactEditPath(k)));
     // In a language's view the typed texts belong to that language (they become the owner's own wording).
-    if (activeTr && Object.keys(edits).length) {
+    if (activeTr && Object.keys(textEdits).length) {
       const changes: Record<string, string> = {};
-      for (const [path, value] of Object.entries(edits)) Object.assign(changes, editPathToKeys(path, value, page.ai_content));
+      for (const [path, value] of Object.entries(textEdits)) Object.assign(changes, editPathToKeys(path, value, page.ai_content));
       try {
         const r = await authFetch(`/api/landing/${page.id}/translations/${activeTr.lang}`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }),
@@ -1640,8 +1664,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         if (!r.ok) throw new Error('save failed');
         const d = await r.json() as { translations: PageTranslation[] };
         setPage((prev) => prev ? { ...prev, translations: d.translations } : prev);
-        setEdits({});
-        if (!colorOverrides.primary && !colorOverrides.accent) {
+        setEdits(contactEdits);
+        if (!colorOverrides.primary && !colorOverrides.accent && !Object.keys(contactEdits).length) {
           setSaveStatus('saved');
           setIsEditingMode(false);
           setTimeout(() => setSaveStatus('idle'), 2500);
@@ -1653,7 +1677,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         return;
       }
     }
-    const updated = applyEdits(page.ai_content, activeTr ? {} : edits);
+    const updated = applyEdits(page.ai_content, activeTr ? contactEdits : edits);
     // Merge global palette edits (primary drives both primary+secondary for coherence).
     if (colorOverrides.primary) {
       updated.design_system = { ...updated.design_system, primary_color: colorOverrides.primary, secondary_color: colorOverrides.primary };
@@ -1672,10 +1696,21 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ai_content: updated }),
       });
+      if (r.status === 400) {
+        // README part 166: a contact detail the server refused reopens the panel with the reason under the field.
+        const b = await r.json().catch(() => ({})) as { field_errors?: Record<string, string> };
+        const ce = contactErrorsFromServer(b.field_errors);
+        if (Object.keys(ce).length) {
+          setContactErrors(ce);
+          setContactOpen(true);
+        }
+        throw new Error('save refused');
+      }
       if (!r.ok) throw new Error('save failed');
       const data = await r.json() as Pick<LandingPage, 'ai_content'>;
       setPage((prev) => prev ? { ...prev, ai_content: data.ai_content } : prev);
       setEdits({});
+      setContactErrors({});
       setColorOverrides({});
       setPaletteOpen(false);
       setSaveStatus('saved');
@@ -1967,6 +2002,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
 
   const phone = ai_content.contact?.phone || phone_number;
   const ctaEmail = ai_content.contact?.email || '';
+  // README part 166: the WhatsApp number may differ from the number to call (empty = the same).
+  const waNumber = ai_content.contact?.whatsapp || phone;
   // The owner's chosen WhatsApp text is never overridden. Only a CHILD (SEO) page gets
   // a suffix naming the page, so the owner can see which page produced the inquiry.
   // In another page language the opening message is that language's (translated, or the default in it).
@@ -1974,31 +2011,15 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
   const waMessage = page.parent_id
     ? `${waBaseMessage}${T.waChildSuffix(ai_content.hero?.title || business_name)}`
     : waBaseMessage;
-  const waUrl = buildWhatsAppUrl(phone, waMessage);
 
-  // Primary CTA target chosen by the user (whatsapp/email/phone/link). Falls back to
-  // legacy behavior (external link for donation/direct_sale, else WhatsApp).
-  const ctaMethod: 'whatsapp' | 'email' | 'phone' | 'link' =
-    (ai_content.contact?.cta_type as 'whatsapp' | 'email' | 'phone' | 'link' | undefined)
-    ?? (externalLink && (page.page_goal === 'donation' || page.page_goal === 'direct_sale') ? 'link' : 'whatsapp');
-
-  // Cascades to whatever contact method the business actually provided,
-  // instead of ever producing a dead wa.me/tel: link when the chosen
-  // method's field is empty (e.g. cta_type is 'whatsapp'/'phone' but no
-  // phone was ever set) — '#' is the last resort only when NOTHING usable
-  // was provided at all.
-  const primaryCtaHref =
-    (ctaMethod === 'email' && ctaEmail ? `mailto:${ctaEmail}`
-    : ctaMethod === 'phone' && phone ? `tel:${phone}`
-    : ctaMethod === 'link' && externalLink ? externalLink
-    : waUrl)
-    ?? (ctaEmail ? `mailto:${ctaEmail}` : phone ? `tel:${phone}` : externalLink ?? '#');
-
-  // Non-WhatsApp methods use the brand-color styling; WhatsApp keeps its green.
-  // No WhatsApp number on the page = never a WhatsApp button (the CTA falls back to what exists).
-  const useExternalLink = ctaMethod !== 'whatsapp' || !waUrl;
-  // Nothing usable at all = no floating button rather than a dead one.
-  const showFab = primaryCtaHref !== '#';
+  // Primary CTA target chosen by the user (whatsapp/email/phone/link), cascading to whatever contact method
+  // the business actually provided instead of ever producing a dead wa.me/tel: link (lib/pageContact.ts).
+  // WhatsApp opens contact.whatsapp (else the phone); a call dials the phone (the Google card's on a linked page).
+  // useExternalLink: the main button is not WhatsApp (brand colour). showFab: false only when nothing usable exists.
+  const { waUrl, primaryCtaHref, useExternalLink, showFab } = contactLinks({
+    phone, callPhone: cardPractical.phone || phone, whatsapp: ai_content.contact?.whatsapp, email: ctaEmail,
+    externalLink, ctaType: ai_content.contact?.cta_type, pageGoal: page.page_goal, waMessage,
+  });
   // README part 163: the floating button shows what it does: a phone for a call, an envelope for mail, the
   // "opens a link" arrow only for a real link (a phone page used to show the link arrow).
   const fabIcon = (size: number) =>
@@ -2066,10 +2087,11 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     );
   }
 
+  // The icon says what the button really does (after the cascade, README part 166), not only what was chosen.
   const ctaIcon =
-    ctaMethod === 'whatsapp' ? <WhatsAppIcon size={20} />
-    : ctaMethod === 'email' ? <Mail size={20} />
-    : ctaMethod === 'phone' ? <Phone size={20} />
+    primaryCtaHref.startsWith('https://wa.me/') ? <WhatsAppIcon size={20} />
+    : primaryCtaHref.startsWith('mailto:') ? <Mail size={20} />
+    : primaryCtaHref.startsWith('tel:') ? <Phone size={20} />
     : <ExternalLinkIcon size={20} />;
 
   function ghostCta(extra?: React.CSSProperties) {
@@ -4431,10 +4453,11 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       reduceMotion: !!reduceMotion, topPad: isDraft ? 112 : 64,
       ctaHref: primaryCtaHref, ctaIcon, isWhatsApp: !useExternalLink,
       serviceHref: (title: string) => {
-        const u = buildWhatsAppUrl(phone, T.waService(title));
+        const u = buildWhatsAppUrl(waNumber, T.waService(title));
         return !useExternalLink && u ? u : primaryCtaHref;
       },
       onCta: (href: string) => handleCtaClick(href),
+      editContact: isEditingMode && canEdit ? () => setContactOpen(true) : null,
       getEdit, setEdit,
       openImageModal,
       removeGalleryImage: (i: number) => { void removeGalleryImage(i); },
@@ -5127,6 +5150,12 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
                   {rewriteStatus === 'rewriting' ? 'כותב...' : `כתיבה מחדש הכל (${CREDIT_COSTS.TEXT_FULL_PAGE} ✦)`}
                 </button>
               </div>
+              {/* README part 166: phone, WhatsApp, email, address, hours and the main button. Phones: in "עוד". */}
+              <button type="button" onClick={() => setContactOpen(true)} data-contact-open
+                className="hidden sm:flex flex-shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                <Phone size={12} aria-hidden />
+                פרטי קשר
+              </button>
               {/* README part 146: new texts from the business card, after a section-by-section review. Hebrew view only. */}
               {page.card_refresh && canEdit && !activeTr && (
                 <PageRefreshButton
@@ -5178,6 +5207,12 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
                 className="flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X size={18} aria-hidden /></button>
             </div>
             <div className="flex flex-col gap-2">
+              <button type="button" data-contact-open
+                onClick={() => { setMoreOpen(false); setContactOpen(true); }}
+                className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-right text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                <Phone size={16} aria-hidden />
+                פרטי קשר
+              </button>
               {!activeTr && (
                 <>
                   <button type="button" disabled={rewriteStatus === 'rewriting'}
@@ -5202,6 +5237,23 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
             </div>
           </div>
         </>
+      )}
+
+      {/* README part 166: the "פרטי קשר" panel. Values are the source page's (never a translation). */}
+      {toolbarVisible && isEditingMode && contactOpen && (
+        <ContactEditPanel
+          initial={contactDraft}
+          card={contactCard}
+          hasLink={!!externalLink}
+          serverErrors={contactErrors}
+          otherLanguage={!!activeTr}
+          onClose={() => setContactOpen(false)}
+          onApply={(changes) => {
+            if (Object.keys(changes).length) setEdits((prev) => ({ ...prev, ...changes }));
+            setContactErrors({});
+            setContactOpen(false);
+          }}
+        />
       )}
 
       {/* Global palette editor — owner only, in edit mode.

@@ -8,7 +8,7 @@ import { Camera, ChevronLeft, ChevronRight, MapPin, Phone, Plus, X } from 'lucid
 import { buildPalette } from './color';
 import { groupWords, keepTogether } from '../../lib/keepTogether';
 import { Bidi } from '../../components/Bidi';
-import { TeamSection, beforeAfterHasContent, renderBeforeAfter, renderPracticalGuide, teamHasContent, type Kit } from './HealthSections';
+import { ContactEditButton, TeamSection, beforeAfterHasContent, renderBeforeAfter, renderPracticalGuide, teamHasContent, type Kit } from './HealthSections';
 import type { SectionKey, TeamMember } from '../../config/pageCategory';
 import { altFor, aspectOf, buildSrcSet, focalPosition, intrinsicSize, planGallery, planHero, type ImgMeta, type MetaMap } from '../../lib/landingImages';
 import type { PageStrings } from '../../i18n/pageStrings';
@@ -101,6 +101,8 @@ export interface V3Ctx {
   dir: 'rtl' | 'ltr';
   t: PageStrings;
   langSwitch: ReactNode;
+  /** Editor only (README part 166): opens the "פרטי קשר" panel; null for visitors and outside edit mode. */
+  editContact?: (() => void) | null;
 }
 
 const d = (n: number): CSSProperties => ({ ['--d' as string]: `${n.toFixed(2)}s` } as CSSProperties);
@@ -680,6 +682,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
                 {c.areas && <p className="hours" data-rv=""><b>{c.t.guide.areas}:</b> <span dir="auto">{c.areas}</span></p>}
                 {c.cardFacts.includes('accessibility') && <p className="hours" data-rv=""><b>{c.t.guide.accessibility}:</b> {c.practical.accessibility}</p>}
                 {c.cardFacts.includes('parking') && <p className="hours" data-rv=""><b>{c.t.guide.parking}:</b> {c.practical.parking}</p>}
+                {c.editContact && <ContactEditButton onClick={c.editContact} />}
               </div>
               {c.address && (
                 <div className="links">
@@ -717,6 +720,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
           {c.facebookUrl && <a href={c.facebookUrl} target="_blank" rel="noopener noreferrer">Facebook</a>}
           {c.instagramUrl && <a href={c.instagramUrl} target="_blank" rel="noopener noreferrer">Instagram</a>}
         </span>
+        {c.editContact && <ContactEditButton onClick={c.editContact} />}
       </div></footer>
       {c.legal}
       {c.credit}
