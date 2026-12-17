@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { AlertTriangle, ArrowLeft, Check, Minus, RefreshCw } from 'lucide-react';
 import { CARD, STEPS } from '../autopilotCopy';
-import { AreasField, Field, MAX_DESCRIPTION, MAX_NOTES, ServicesField, TextArea } from './CardFields';
+import { AreasField, Field, MAX_DESCRIPTION, MAX_NOTES, MAX_POST_OFFER, ServicesField, TextArea } from './CardFields';
 import { Notice } from './bits';
 import HoursField from './HoursField';
 import { formOf, hoursProblems, patchOf, shortDate, type CardForm, type HoursProblem } from './format';
@@ -29,8 +29,8 @@ interface Props {
   onSettings: () => void;
 }
 
-type FieldKey = 'phone' | 'website' | 'services' | 'areas' | 'hours' | 'description' | 'notes';
-const FIELDS: FieldKey[] = ['phone', 'website', 'services', 'areas', 'hours', 'description', 'notes'];
+type FieldKey = 'phone' | 'website' | 'services' | 'areas' | 'hours' | 'description' | 'notes' | 'postOffer';
+const FIELDS: FieldKey[] = ['phone', 'website', 'services', 'areas', 'hours', 'description', 'notes', 'postOffer'];
 const isField = (k: string): k is FieldKey => (FIELDS as string[]).includes(k);
 const MARK: Record<CheckState, typeof Check> = { ok: Check, weak: Minus, missing: AlertTriangle };
 
@@ -91,9 +91,16 @@ export default function CardSteps({ truth, auto, step, onStep, notice, onNotice,
   const shownProblems: Partial<Record<Day, HoursProblem>> = hoursTried
     ? allProblems
     : Object.fromEntries(Object.entries(allProblems).filter(([, v]) => v !== 'missing'));
+  // Same rule as the server (businessTruth.postOfferText): short, no link, no e-mail, no phone number.
+  const offerBad = /https?:|www\.|@|\.(co\.il|com|org|net|io)\b/i.test(form.postOffer) || form.postOffer.replace(/\D/g, '').length >= 7;
   const up = <K extends keyof CardForm>(k: K, v: CardForm[K]) => { setForm((f) => ({ ...f, [k]: v })); if (notice) onNotice(null); };
 
   const run = async (kind: 'save' | 'approve' | 'sync', then?: Step) => {
+    if (kind !== 'sync' && offerBad) {
+      onNotice({ kind: 'error', text: CARD.postOfferBad });
+      if (step !== 2) onStep(2);
+      return;
+    }
     if (kind !== 'sync' && hoursBad) {
       setHoursTried(true);
       onNotice({ kind: 'error', text: CARD.hoursErrSave });
@@ -129,10 +136,21 @@ export default function CardSteps({ truth, auto, step, onStep, notice, onNotice,
       case 'areas': return <AreasField key={k} value={form.areas} onChange={(v) => up('areas', v)} />;
       case 'hours': return <HoursField key={k} value={form.hours} problems={shownProblems} onChange={(v) => up('hours', v)} />;
       case 'description': return <TextArea key={k} label={CARD.description} hint={CARD.descriptionHint} value={form.description} max={MAX_DESCRIPTION} rows={5} onChange={(v) => up('description', v)} />;
+      case 'postOffer': return (
+        <Field key={k} label={CARD.postOffer} hint={CARD.postOfferHint} counter={`${form.postOffer.length} / ${MAX_POST_OFFER}`}>
+          {({ id, describedBy }) => (
+            <>
+              <input id={id} aria-describedby={offerBad ? `${describedBy ?? ''} ${id}-e`.trim() : describedBy} aria-invalid={offerBad || undefined} className="dv3-a-input" type="text" maxLength={MAX_POST_OFFER} placeholder="בדיקה ראשונה ללא עלות" value={form.postOffer} onChange={(e) => up('postOffer', e.target.value)} />
+              {offerBad && <p id={`${id}-e`} className="dv4-hours-err" role="alert">{CARD.postOfferBad}</p>}
+            </>
+          )}
+        </Field>
+      );
       default: return <TextArea key={k} label={CARD.notes} hint={CARD.notesHint} value={form.notes} max={MAX_NOTES} rows={4} onChange={(v) => up('notes', v)} />;
     }
   };
-  const first = FIELDS.filter((k) => open.some((c) => c.key === k));
+  // The standing offer is optional and not a readiness item: shown up front once the card is approved.
+  const first = FIELDS.filter((k) => open.some((c) => c.key === k) || (k === 'postOffer' && approved));
   const rest = FIELDS.filter((k) => !first.includes(k));
   const inGoogle = open.filter((c) => !isField(c.key));
 

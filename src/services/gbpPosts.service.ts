@@ -24,8 +24,11 @@ import { recordHeartbeat, withHeartbeat } from './opsMetrics.service';
 import { type PostsMode, autopilotEnabled, getAutomation, logActivity, missingTable } from './automation.service';
 import { type TruthCard, emptyCard } from './businessTruth';
 import {
-  EDIT_WINDOW_HOURS, MAX_ATTEMPTS, POST_SYSTEM, RETRY_HOURS, STALE_DAYS, cleanPost, ctaFor, fallbackPost, nextOpenTime, pickTopic, postPrompt, publishAfter, quietNow, weekKey,
+  EDIT_WINDOW_HOURS, MAX_ATTEMPTS, POST_SYSTEM, RETRY_HOURS, STALE_DAYS, type Topic, cleanPost, ctaFor, ctaUrl, fallbackPost, isOfferTopic, isOfferWeek, nextOpenTime, offerTopic, pickTopic,
+  postPrompt, publishAfter, quietNow, weekKey,
 } from './gbpPosts';
+import { businessPageId } from './seoPageAddon.service';
+import { shareUrl } from './subdomain.service';
 
 const HOUR = 3_600_000;
 const SWEEP_EVERY_MS = 3 * HOUR;
@@ -38,7 +41,8 @@ export interface PostRow {
 }
 const COLS = 'id, owner_email, location_name, week_key, topic, body, cta, status, edited, approved, publish_after, published_at, attempts, last_error, created_at';
 
-export interface PostContext { card: TruthCard; location: string; mode: PostsMode; recent: PostRow[] }
+/** `landingUrl`: the business's published Pagey page, for the LEARN_MORE button when the card has no website ('' when none). */
+export interface PostContext { card: TruthCard; location: string; mode: PostsMode; recent: PostRow[]; landingUrl?: string }
 export interface SweepDeps {
   accounts(now: Date): Promise<string[]>;
   context(email: string): Promise<PostContext | null>;
@@ -55,15 +59,30 @@ export interface SweepDeps {
 }
 export interface SweepResult { accounts: number; planned: number; published: number; waiting: number; failed: number }
 
-/** Writes this week's text: the model's when it passes every check, otherwise the plain true one. */
-export async function writePost(card: TruthCard, recent: PostRow[], write: SweepDeps['write']): Promise<{ topic: string; body: string } | null> {
-  const topic = pickTopic(card, recent.map((r) => r.topic));
-  if (!topic) return null;
+async function writeTopic(card: TruthCard, topic: Topic, recent: PostRow[], write: SweepDeps['write']): Promise<string | null> {
+  const opts = { offer: topic.kind === 'offer' };
   let body: string | null = null;
-  try { body = cleanPost(await write(card, POST_SYSTEM, postPrompt(card, topic, recent.map((r) => r.body))), card); } catch (e) {
+  try { body = cleanPost(await write(card, POST_SYSTEM, postPrompt(card, topic, recent.map((r) => r.body))), card, opts); } catch (e) {
     console.error('[POSTS] writer failed, using the plain text:', e instanceof Error ? e.message.slice(0, 120) : 'unknown');
   }
-  body = body ?? cleanPost(fallbackPost(card, topic), card);
+  return body ?? cleanPost(fallbackPost(card, topic), card, opts);
+}
+
+/**
+ * Writes this week's text: the model's when it passes every check, otherwise the plain true one.
+ * In an offer week (`offer`, see isOfferWeek) the post is about a service and a reason to call now;
+ * when that cannot be written truthfully (no services, or no text passes) it is a regular post.
+ */
+export async function writePost(card: TruthCard, recent: PostRow[], write: SweepDeps['write'], offer = false): Promise<{ topic: string; body: string } | null> {
+  const keys = recent.map((r) => r.topic);
+  const special = offer ? offerTopic(card, keys) : null;
+  if (special) {
+    const body = await writeTopic(card, special, recent, write);
+    if (body) return { topic: special.key, body };
+  }
+  const topic = pickTopic(card, keys);
+  if (!topic) return null;
+  const body = await writeTopic(card, topic, recent, write);
   return body ? { topic: topic.key, body } : null;
 }
 
@@ -102,9 +121,9 @@ export async function sweepPosts(now = new Date(), deps: SweepDeps = realDeps): 
         now.getTime() - Date.parse(r.created_at) < EDIT_WINDOW_HOURS * HOUR
         || (ctx.mode === 'auto' && r.attempts === 0 && !r.last_error)));
       if (!inWindow && !ctx.recent.some((r) => r.week_key === wk)) {
-        const w = await writePost(ctx.card, ctx.recent, deps.write);
+        const w = await writePost(ctx.card, ctx.recent, deps.write, isOfferWeek(email, now));
         if (w) {
-          const row = await deps.create({ owner_email: email, location_name: ctx.location, week_key: wk, topic: w.topic, body: w.body, cta: ctaFor(ctx.card), publish_after: publishAfter(now).toISOString() });
+          const row = await deps.create({ owner_email: email, location_name: ctx.location, week_key: wk, topic: w.topic, body: w.body, cta: ctaFor(ctx.card, ctx.landingUrl), publish_after: publishAfter(now).toISOString() });
           if (row) {
             fresh = row.id;
             out.planned++;
@@ -124,7 +143,7 @@ export async function sweepPosts(now = new Date(), deps: SweepDeps = realDeps): 
       const p = await deps.claim(next.id);
       if (!p) continue;
       let name: string | null;
-      try { name = await deps.send(email, p, ctx.card.website); } catch (e) {
+      try { name = await deps.send(email, p, ctaUrl(ctx.card, ctx.landingUrl)); } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         const quota = /http_429/.test(msg);
         const attempts = p.attempts + (quota ? 0 : 1);
@@ -167,6 +186,17 @@ async function recentPosts(email: string): Promise<PostRow[]> {
   return (data ?? []) as PostRow[];
 }
 
+/** The business's own published Pagey page, or ''. Best effort: no page means no LEARN_MORE fallback. */
+async function landingUrlOf(email: string): Promise<string> {
+  try {
+    const id = await businessPageId(email);
+    if (!id) return '';
+    const { data } = await supabase.from('landing_pages').select('slug, subdomain, status').eq('id', id).maybeSingle();
+    const p = data as { slug: string; subdomain: string | null; status: string } | null;
+    return p && p.status === 'published' ? shareUrl(p.slug, p.subdomain) : '';
+  } catch { return ''; }
+}
+
 /** Publishes one row to Google. Shared by the sweep and by the owner's "publish now". */
 async function sendToGoogle(email: string, row: PostRow, website: string): Promise<string | null> {
   const access = await accessFor(email);
@@ -207,7 +237,8 @@ const realDeps: SweepDeps = {
     // The card must be approved, the customer must have agreed to automation, and the card must
     // describe the location that is connected NOW (a re-connect to another business resets it).
     if (!t?.approved_at || !auto.consentAt || !conn?.location_name || conn.location_name !== t.location_name) return null;
-    return { card: { ...emptyCard(), ...t.card }, location: conn.location_name, mode: auto.postsMode, recent: await recentPosts(email) };
+    const card = { ...emptyCard(), ...t.card };
+    return { card, location: conn.location_name, mode: auto.postsMode, recent: await recentPosts(email), landingUrl: card.phone || card.website ? '' : await landingUrlOf(email) };
   },
   write: modelWrite,
   async create(row) {
@@ -284,14 +315,31 @@ export class PostError extends Error {
   constructor(public readonly code: 'not_found' | 'bad_text' | 'not_scheduled' | 'not_connected' | 'quota_pending' | 'google' | 'not_migrated', message = code) { super(message); }
 }
 
-export interface PostView { id: string; topic: string; body: string; status: PostStatus; edited: boolean; publishAfter: string; /** When it will really go out by itself (never on Shabbat or at night). Null once it is not waiting. */ expectedAt: string | null; publishedAt: string | null; createdAt: string; problem: string | null }
-const toView = (r: PostRow): PostView => ({
-  id: r.id, topic: r.topic.replace(/^(service|area):/, ''), body: r.body, status: r.status === 'publishing' ? 'scheduled' : r.status, edited: r.edited,
+export interface PostView {
+  id: string; topic: string; body: string; status: PostStatus; edited: boolean; publishAfter: string; /** When it will really go out by itself (never on Shabbat or at night). Null once it is not waiting. */ expectedAt: string | null; publishedAt: string | null; createdAt: string; problem: string | null;
+  /** 'offer': a reason to get in touch now (README part 168). */
+  kind: 'offer' | 'regular';
+  /** The button Google shows under the post, and where LEARN_MORE leads (null for CALL or when unknown). */
+  cta: 'CALL' | 'LEARN_MORE' | null; ctaUrl: string | null;
+}
+const toView = (r: PostRow, url = ''): PostView => ({
+  kind: isOfferTopic(r.topic) ? 'offer' : 'regular', cta: r.cta, ctaUrl: r.cta === 'LEARN_MORE' && url ? url : null,
+  id: r.id, topic: r.topic.replace(/^(service|area|offer):/, ''), body: r.body, status: r.status === 'publishing' ? 'scheduled' : r.status, edited: r.edited,
   publishAfter: r.publish_after, expectedAt: r.status === 'scheduled' || r.status === 'publishing' ? nextOpenTime(new Date(Math.max(Date.parse(r.publish_after), Date.now()))).toISOString() : null, publishedAt: r.published_at, createdAt: r.created_at,
   problem: r.last_error === 'google quota pending' ? 'quota_pending' : r.status === 'failed' ? 'failed' : null,
 });
 
-export async function listPosts(email: string): Promise<PostView[]> { return (await recentPosts(email)).map(toView); }
+export async function listPosts(email: string): Promise<PostView[]> {
+  const rows = await recentPosts(email);
+  const url = rows.some((r) => r.cta === 'LEARN_MORE') ? await sendUrlOf(email) : '';
+  return rows.map((r) => toView(r, url));
+}
+
+/** Where a LEARN_MORE button leads right now: the card's website, else the business's Pagey page. */
+async function sendUrlOf(email: string): Promise<string> {
+  const card = await cardOf(email);
+  return ctaUrl(card, card.website ? '' : await landingUrlOf(email));
+}
 
 async function getOwned(email: string, id: string): Promise<PostRow> {
   const { data, error } = await supabase.from('gbp_posts').select(COLS).eq('id', id).eq('owner_email', email).maybeSingle();
@@ -350,7 +398,7 @@ export async function publishNow(email: string, id: string, now = new Date()): P
   const p = await realDeps.claim(id);   // the row as it is now, including an edit saved a moment ago
   if (!p || p.owner_email !== email) throw new PostError('not_scheduled');
   let name: string | null;
-  try { name = await realDeps.send(email, p, (await cardOf(email)).website); } catch (e) {
+  try { name = await realDeps.send(email, p, await sendUrlOf(email)); } catch (e) {
     const quota = e instanceof GbpError && /http_429/.test(e.message);
     // Back to scheduled, marked approved and due now: the next sweep publishes it as soon as Google lets us.
     await realDeps.finish(id, { status: 'scheduled', approved: true, publish_after: now.toISOString(), last_error: quota ? 'google quota pending' : (e instanceof Error ? e.message.slice(0, 200) : 'unknown') }).catch(() => undefined);

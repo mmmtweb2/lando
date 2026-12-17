@@ -24,7 +24,7 @@ const needAuth = (res: Response) => { res.status(401).json({ error: 'נדרשת 
 const FIELD_HE: Record<string, string> = {
   phone: 'מספר הטלפון לא תקין.', website: 'כתובת האתר צריכה להתחיל ב-https://.', description: 'התיאור ארוך מדי.', notes: 'הטקסט ארוך מדי.',
   services: 'רשימת השירותים לא תקינה: עד 20 שירותים, שם קצר לכל אחד, בלי קישורים.', areas: 'רשימת האזורים לא תקינה: עד 10 אזורים, בלי קישורים.',
-  hours: 'שעות הפעילות לא תקינות.', body: 'בקשה לא תקינה.',
+  hours: 'שעות הפעילות לא תקינות.', postOffer: 'ההצעה לפוסטים צריכה להיות משפט קצר (עד 80 תווים), בלי קישורים ובלי מספרי טלפון.', body: 'בקשה לא תקינה.',
 };
 
 function fail(res: Response, e: unknown): void {

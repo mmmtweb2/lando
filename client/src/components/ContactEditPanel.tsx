@@ -1,14 +1,15 @@
 // The page editor's "פרטי קשר" panel (README part 166): the call number, a separate WhatsApp number, email,
 // address, opening hours and what the main button does. A sheet from the bottom on a phone, a side panel on a
-// wide screen. "עדכון בדף" puts the changes into the editor's pending edits (the page shows them at once);
-// "שמור שינויים" in the edit bar saves them with everything else (PATCH /api/landing/:id, checked again there).
+// wide screen. "שמירה" (README part 168) saves at once: the changes go with every other pending edit of the page
+// in one save (PATCH /api/landing/:id, checked again there), with saving / saved / error shown on the button.
+// A field the server refuses keeps the panel open with the reason under the field; the changes stay pending.
 //
 // A page linked to the Google business card (README part 143) shows the card's phone, address and hours: here
 // they are read-only, with a way to the dashboard where the card is edited.
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Lock, Mail, Phone, ExternalLink, X } from 'lucide-react';
+import { Check, Loader2, Lock, Mail, Phone, ExternalLink, X } from 'lucide-react';
 import {
   contactChanges, contactDraftErrors, type ContactDraft, type ContactErrors, type ContactKey, type CtaMethod, type DraftRules,
 } from '../lib/pageContact';
@@ -16,6 +17,11 @@ import { PAGE_INPUT_LIMITS } from '../lib/pageInput';
 
 export const CARD_NOTE = 'מגיע מהכרטיס בגוגל, משנים אותו בדשבורד';
 export const CARD_DASHBOARD_HREF = '/dashboard?area=business';
+/** How long "נשמר" stays on the button before the panel closes. */
+export const SAVED_CLOSE_MS = 1200;
+
+/** What the editor's save answered: ok, or not, with the contact fields the server refused. */
+export type SaveOutcome = { ok: true } | { ok: false; fieldErrors?: ContactErrors };
 
 interface Props {
   /** The source page's values (never a translation), with pending edits already applied. */
@@ -27,8 +33,13 @@ interface Props {
   serverErrors?: ContactErrors;
   /** The page is shown in another language: contact details are the same in every language. */
   otherLanguage?: boolean;
-  onApply: (changes: Record<string, string>) => void;
+  /** Saves these changes together with every other pending edit of the page. */
+  onSave: (changes: Record<string, string>) => Promise<SaveOutcome>;
+  /** Called a moment after a successful save (the panel shows "נשמר" first). */
+  onSaved: () => void;
   onClose: () => void;
+  /** Other edits are waiting in the editor: the save takes them too (a short note says so). */
+  otherPending?: boolean;
 }
 
 function WhatsAppGlyph() {
@@ -39,11 +50,15 @@ function WhatsAppGlyph() {
   );
 }
 
-export default function ContactEditPanel({ initial, card, hasLink, serverErrors, otherLanguage, onApply, onClose }: Props) {
+export default function ContactEditPanel({ initial, card, hasLink, serverErrors, otherLanguage, onSave, onSaved, onClose, otherPending }: Props) {
   const [draft, setDraft] = useState<ContactDraft>(initial);
   const [errors, setErrors] = useState<ContactErrors>(serverErrors ?? {});
   const [tried, setTried] = useState(!!serverErrors && Object.keys(serverErrors).length > 0);
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const closeTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (closeTimer.current) window.clearTimeout(closeTimer.current); }, []);
   const firstRef = useRef<HTMLElement | null>(null);
+  const busyRef = useRef(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const rules: DraftRules = {
     locked: { phone: !!card.phone, address: !!card.address, business_hours: !!card.business_hours },
@@ -53,7 +68,7 @@ export default function ContactEditPanel({ initial, card, hasLink, serverErrors,
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     firstRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busyRef.current) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); prev?.focus?.(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -66,16 +81,27 @@ export default function ContactEditPanel({ initial, card, hasLink, serverErrors,
     if (tried) setErrors(contactDraftErrors(next, rules));
   };
 
-  function apply() {
+  const focusField = (k: string) => panelRef.current?.querySelector<HTMLElement>(`[data-field="${k}"]`)?.focus();
+
+  async function apply() {
+    if (busyRef.current || status === 'saved') return;
     const e = contactDraftErrors(draft, rules);
     setTried(true);
     setErrors(e);
-    if (Object.keys(e).length) {
-      const first = Object.keys(e)[0];
-      panelRef.current?.querySelector<HTMLElement>(`[data-field="${first}"]`)?.focus();
+    if (Object.keys(e).length) { setStatus('idle'); focusField(Object.keys(e)[0]); return; }
+    busyRef.current = true;
+    setStatus('saving');
+    let out: SaveOutcome;
+    try { out = await onSave(contactChanges(initial, draft, rules)); } catch { out = { ok: false }; }
+    busyRef.current = false;
+    if (out.ok) {
+      setStatus('saved');
+      closeTimer.current = window.setTimeout(onSaved, SAVED_CLOSE_MS);
       return;
     }
-    onApply(contactChanges(initial, draft, rules));
+    setStatus('error');
+    const fe = out.fieldErrors ?? {};
+    if (Object.keys(fe).length) { setErrors(fe); focusField(Object.keys(fe)[0]); }
   }
 
   const err = (k: ContactKey) => errors[k] ? <p id={`ce-${k}-err`} className="mt-1 text-xs font-semibold text-red-600">{errors[k]}</p> : null;
@@ -138,7 +164,7 @@ export default function ContactEditPanel({ initial, card, hasLink, serverErrors,
             className="flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X size={18} aria-hidden /></button>
         </div>
 
-        <form className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); apply(); }}>
+        <form className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); void apply(); }}>
           {otherLanguage && (
             <p className="rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-900">פרטי הקשר זהים בכל השפות של הדף. מה שתשנו כאן ישתנה בכולן.</p>
           )}
@@ -178,15 +204,26 @@ export default function ContactEditPanel({ initial, card, hasLink, serverErrors,
         </form>
 
         <div className="border-t border-slate-100 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <p className="mb-2 text-xs text-slate-500">השינויים נשמרים כשלוחצים על "שמור שינויים" בסרגל העריכה.</p>
+          <div role="status" aria-live="polite" className="mb-2 min-h-[1rem] text-xs">
+            {status === 'error' && (
+              <p className="font-semibold text-red-600">
+                {Object.keys(errors).length ? 'לא נשמר: תקנו את השדות המסומנים ונסו שוב.' : 'לא הצלחנו לשמור. בדקו את החיבור ונסו שוב.'}
+              </p>
+            )}
+            {status === 'saved' && <p className="font-semibold text-emerald-700">פרטי הקשר נשמרו בדף.</p>}
+            {(status === 'idle' || status === 'saving') && otherPending && <p className="text-slate-500">השמירה תשמור גם את השינויים האחרים שעשיתם בדף.</p>}
+          </div>
           <div className="flex gap-2">
-            <button type="button" onClick={apply}
-              className="flex-1 min-h-[48px] rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800 active:scale-95 transition">
-              עדכון בדף
+            <button type="button" onClick={() => void apply()} disabled={status === 'saving' || status === 'saved'} aria-busy={status === 'saving'} data-contact-save={status}
+              className={`flex flex-1 min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-white transition active:scale-95 disabled:active:scale-100 ${status === 'saved' ? 'bg-emerald-600' : 'bg-slate-900 hover:bg-slate-800 disabled:opacity-80'}`}>
+              {status === 'saving' && <><Loader2 size={16} className="animate-spin" aria-hidden />שומרים...</>}
+              {status === 'saved' && <><Check size={16} aria-hidden />נשמר</>}
+              {status === 'error' && 'נסו לשמור שוב'}
+              {status === 'idle' && 'שמירה'}
             </button>
-            <button type="button" onClick={onClose}
-              className="min-h-[48px] rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-200">
-              ביטול
+            <button type="button" onClick={onClose} disabled={status === 'saving'}
+              className="min-h-[48px] rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60">
+              {status === 'saved' ? 'סגירה' : 'ביטול'}
             </button>
           </div>
         </div>

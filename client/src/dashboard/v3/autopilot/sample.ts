@@ -112,7 +112,8 @@ export function buildSample(variant: SampleVariant): SampleState {
   };
   const posts: Post[] = approved ? [
     { id: 'sample-3', topic: 'החלפת דוד שמש', status: 'scheduled', edited: false, publishAfter: ahead(31), expectedAt: openTime(ahead(31)), publishedAt: null, createdAt: ago(17), problem: null,
-      body: 'הדוד מטפטף או שהמים כבר לא מתחממים כמו פעם? אנחנו מחליפים דודי שמש ברחובות, בנס ציונה וביבנה, כולל פינוי הדוד הישן.\n\nלפני שמתחילים תקבלו הצעת מחיר מסודרת. אפשר להתקשר ולתאם ביקור.' },
+      kind: 'offer', cta: sampleFlag('cta') === 'learn' ? 'LEARN_MORE' : 'CALL', ctaUrl: sampleFlag('cta') === 'learn' ? 'https://dani-plumbing.pagey.co.il' : null,
+      body: 'הדוד מטפטף או שהמים כבר לא מתחממים כמו פעם? אנחנו מחליפים דודי שמש ברחובות, בנס ציונה וביבנה, כולל פינוי הדוד הישן.\n\nלפני שמתחילים תקבלו הצעת מחיר מסודרת. התקשרו עכשיו לייעוץ ולקביעת תור.' },
     { id: 'sample-2', topic: 'פתיחת סתימות', status: 'published', edited: true, publishAfter: ago(140), publishedAt: ago(139), createdAt: ago(190), problem: null,
       body: 'כיור שמתרוקן לאט הוא סימן שכדאי לטפל בו לפני שהוא נסתם לגמרי. אנחנו פותחים סתימות בכיורים, באמבטיות ובקווי ביוב ברחובות והסביבה.' },
     { id: 'sample-1', topic: 'תיקון נזילות', status: 'published', edited: false, publishAfter: ago(310), publishedAt: ago(308), createdAt: ago(360), problem: null,

@@ -9,6 +9,7 @@ export const MAX_SERVICES = 20;
 export const MAX_AREAS = 10;
 export const MAX_DESCRIPTION = 750;
 export const MAX_NOTES = 1000;
+export const MAX_POST_OFFER = 80;
 
 export function Field({ label, hint, counter, children }: { label: string; hint?: string; counter?: string; children: (ids: { id: string; describedBy?: string }) => ReactNode }) {
   const id = useId();

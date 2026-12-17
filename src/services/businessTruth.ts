@@ -46,6 +46,12 @@ export interface TruthCard {
   reviewUrl: string; mapsUrl: string;
   /** Free text from the customer: what is special about the business. Facts for the writer, never published as is. */
   notes: string;
+  /**
+   * "הצעה קבועה לפוסטים" (README part 168): a short standing offer the owner wrote ("בדיקה ראשונה ללא
+   * עלות"). Only the offer posts (about one week in three) may state it; nothing else ever invents one.
+   * Absent on a card saved before part 168.
+   */
+  postOffer?: string;
 }
 
 export const MAX_SERVICES = 20;
@@ -55,10 +61,11 @@ export const MAX_NOTES = 1000;
 export const MAX_SPECIAL_HOURS = 40;
 export const MAX_SERVICE_AREA_PLACES = 20; // Google's limit for the regions of one listing
 export const MAX_EXTRA_PHONES = 2;
+export const MAX_POST_OFFER = 80;
 
 export const emptyCard = (): TruthCard => ({
   name: '', phone: '', website: '', address: '', city: '', category: '', categories: [], description: '',
-  services: [], areas: [], hours: [], specialHours: [], extraPhones: [], open: true, reviewUrl: '', mapsUrl: '', notes: '',
+  services: [], areas: [], hours: [], specialHours: [], extraPhones: [], open: true, reviewUrl: '', mapsUrl: '', notes: '', postOffer: '',
 });
 
 /** One line of plain text: no control or bidi-override characters, collapsed spaces, capped. */
@@ -198,6 +205,7 @@ export function mergeFromGoogle(prev: TruthCard | null, fresh: TruthCard): Truth
     // attributes are read with their own call (gbpSync.service), never from the location resource
     ...(prev.attributes ? { attributes: prev.attributes } : {}),
     notes: prev.notes,
+    postOffer: prev.postOffer ?? '',
   };
 }
 
@@ -206,6 +214,21 @@ export class CardInputError extends Error {
 }
 
 const NO_LINKS = /https?:|www\.|@/i;
+const OFFER_DOMAIN = /\b[a-z0-9-]{2,}\.(?:co\.il|org\.il|net\.il|com|net|org|io|il|me|info|biz|app|shop|store|site|online|xyz|link|ly|co)\b/i;
+
+/**
+ * The owner's standing offer for posts: one short line, no links, no e-mail and no phone number
+ * (the post's call button carries the phone). '' clears it. Null when it is not acceptable.
+ */
+export function postOfferText(v: unknown): string | null {
+  if (typeof v !== 'string' || v.length > MAX_POST_OFFER * 2) return null;
+  const s = line(v, MAX_POST_OFFER * 2);
+  if (!s) return '';
+  if (s.length > MAX_POST_OFFER || s.length < 4) return null;
+  if (NO_LINKS.test(s) || OFFER_DOMAIN.test(s)) return null;
+  if (/\d[\d\s()-]{6,}\d/.test(s) || (s.replace(/\D/g, '').length >= 7)) return null;
+  return s;
+}
 
 /**
  * The customer's edit, applied over the stored card. Name, address and category stay as Google
@@ -240,6 +263,11 @@ export function applyEdit(base: TruthCard, input: any): TruthCard {
   if ('notes' in input) {
     if (typeof input.notes !== 'string' || input.notes.length > MAX_NOTES * 2) throw new CardInputError('notes');
     out.notes = para(input.notes, MAX_NOTES);
+  }
+  if ('postOffer' in input) {
+    const o = postOfferText(input.postOffer);
+    if (o === null) throw new CardInputError('postOffer');
+    out.postOffer = o;
   }
   if ('services' in input) {
     if (!Array.isArray(input.services) || input.services.length > MAX_SERVICES) throw new CardInputError('services');
@@ -332,7 +360,7 @@ export function hoursText(hours: TruthHours[]): string {
  * Everything a writer may rely on, as one block of text. It is also the whitelist for numbers:
  * a sentence with a number that does not appear here is dropped from generated text.
  */
-export function factsText(c: TruthCard): string {
+export function factsText(c: TruthCard, opts: { offer?: boolean } = {}): string {
   return [
     c.name && `שם העסק: ${c.name}`,
     c.category && `תחום: ${[c.category, ...c.categories].join(', ')}`,
@@ -343,6 +371,7 @@ export function factsText(c: TruthCard): string {
     c.phone && `טלפון: ${c.phone}`,
     c.description && `תיאור העסק: ${c.description}`,
     c.notes && `מה מיוחד בעסק (מפי בעל העסק): ${c.notes}`,
+    opts.offer && c.postOffer && `הצעה קבועה של בעל העסק (מותר לציין אותה כלשונה): ${c.postOffer}`,
   ].filter(Boolean).join('\n');
 }
 

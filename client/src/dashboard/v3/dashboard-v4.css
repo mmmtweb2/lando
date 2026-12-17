@@ -126,6 +126,16 @@
 }
 .dv4-post-text[data-clamped="true"] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .dv4-post .dv3-linkbtn { margin-top: -16px; }
+.dv4-post-offer { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0; padding: 4px 10px; border-radius: 999px; background: var(--v4-panel); font-size: 13px; font-weight: 700; color: var(--ink); }
+.dv4-post-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: -8px; font-size: 14px; color: var(--muted); }
+.dv4-post-cta-label { font-weight: 700; color: var(--ink); }
+.dv4-post-cta-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px; border: 1px solid #C6D2EE; border-radius: 999px;
+  background: #fff; font-weight: 700; color: #1a56db;
+}
+.dv4-post-cta-sub { flex-basis: 100%; overflow-wrap: anywhere; }
+@media (min-width: 640px) { .dv4-post-cta-sub { flex-basis: auto; } }
+.dv4-post-cta-none { margin: -8px 0 0; font-size: 14px; color: var(--muted); }
 .dv4-post-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 479px) {
   .dv4-post-actions .dv3-btn { flex: 1 1 0; padding: 0 8px; white-space: nowrap; }

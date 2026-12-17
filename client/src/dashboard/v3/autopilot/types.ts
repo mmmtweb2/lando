@@ -12,6 +12,8 @@ export interface TruthCard {
   hours: TruthHours[];
   open: boolean;
   notes: string;
+  /** "הצעה קבועה לפוסטים" (README part 168): only the offer posts may state it; absent on an older server */
+  postOffer?: string;
   /** Google's own link for writing a review of the listing; empty until the listing was read */
   reviewUrl?: string;
 }
@@ -21,7 +23,7 @@ export interface Readiness { checks: ReadinessCheck[]; ready: boolean; done: num
 export interface Truth { card: TruthCard; readiness: Readiness; fetchedAt: string | null; approvedAt: string | null }
 
 /** The fields the customer may change here. A save sends only the ones that changed. */
-export type TruthPatch = Partial<Pick<TruthCard, 'phone' | 'website' | 'description' | 'notes' | 'areas'>> & { services?: { name: string; description: string }[]; hours?: TruthHours[] };
+export type TruthPatch = Partial<Pick<TruthCard, 'phone' | 'website' | 'description' | 'notes' | 'areas' | 'postOffer'>> & { services?: { name: string; description: string }[]; hours?: TruthHours[] };
 
 export type PostsMode = 'auto' | 'approve' | 'off';
 export type RepliesMode = 'auto_positive' | 'approve' | 'off';
@@ -37,6 +39,10 @@ export interface Post {
   /** when it will really go out by itself (never on Shabbat or at night); absent on an older server, null once it is not waiting */
   expectedAt?: string | null;
   problem: null | 'quota_pending' | 'failed';
+  /** README part 168 (absent on an older server): an offer post, and the button Google shows under the post */
+  kind?: 'offer' | 'regular';
+  cta?: 'CALL' | 'LEARN_MORE' | null;
+  ctaUrl?: string | null;
 }
 
 export type ActivityKind = 'card_synced' | 'card_approved' | 'post_planned' | 'post_published' | 'post_skipped' | 'post_failed' | 'reply_published' | 'reply_drafted' | 'page_created'

@@ -1,5 +1,5 @@
 import { useCallback, useId, useState } from 'react';
-import { Wrench } from 'lucide-react';
+import { ExternalLink, Phone, Sparkles, Wrench } from 'lucide-react';
 import { Skeleton } from '../../ui';
 import { NeedChip } from '../parts';
 import { POST } from '../autopilotCopy';
@@ -69,6 +69,25 @@ function Actions({ post, auto, waits }: { post: Post; auto: Autopilot; waits: bo
   );
 }
 
+/**
+ * The button Google shows under the post (README part 168): how it will look, and what it does.
+ * Drawn only when the server says which one it is (an older server sends nothing).
+ */
+export function PostButton({ post }: { post: Post }) {
+  if (post.cta === undefined) return null;
+  if (post.cta === null) return <p className="dv4-post-cta-none">{POST.ctaNone}</p>;
+  const call = post.cta === 'CALL';
+  const Icon = call ? Phone : ExternalLink;
+  return (
+    <div className="dv4-post-cta">
+      <span className="dv4-post-cta-label">{POST.ctaLabel}</span>
+      <span className="dv4-post-cta-btn" aria-hidden><Icon size={15} strokeWidth={2.4} />{call ? POST.ctaCall : POST.ctaLearn}</span>
+      <span className="sr-only">{call ? POST.ctaCall : POST.ctaLearn}.</span>
+      <span className="dv4-post-cta-sub" dir="auto">{call ? POST.ctaCallSub : post.ctaUrl ? POST.ctaLearnSub(post.ctaUrl) : POST.ctaLearnNoUrl}</span>
+    </div>
+  );
+}
+
 function PostText({ post }: { post: Post }) {
   const id = useId();
   const [all, setAll] = useState(false);
@@ -113,7 +132,9 @@ export default function NextPostCard({ auto, approved, title = POST.title }: { a
       {posts.status === 'ok' && next && (
         <>
           <p className="dv4-post-when"><strong>{whenLine(next, a, reconnect)}</strong> <span>{POST.topic(next.topic)}{next.edited ? `. ${POST.edited}.` : ''}</span></p>
+          {next.kind === 'offer' && <p className="dv4-post-offer"><Sparkles size={14} strokeWidth={2.6} aria-hidden />{POST.offerTag}</p>}
           <PostText key={next.id + next.body} post={next} />
+          <PostButton post={next} />
           <Actions key={`a${next.id}${next.body}`} post={next} auto={auto} waits={waits} />
         </>
       )}
