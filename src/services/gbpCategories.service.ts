@@ -55,7 +55,7 @@ export interface CategoryDeps {
   competitors(query: string, includedType?: string): Promise<CompetitorPlace[]>;
   cacheGet(email: string): Promise<CacheRow | null>;
   cacheSave(email: string, row: CacheRow, now: Date): Promise<void>;
-  patch(access: string, location: string, names: string[], validateOnly: boolean): Promise<void>;
+  patch(access: string, location: string, primary: string, names: string[], validateOnly: boolean): Promise<void>;
   log: typeof logActivity;
 }
 
@@ -98,7 +98,7 @@ export const realCategoryDeps: CategoryDeps = {
     const { error } = await supabase.from(TABLE).upsert({ owner_email: email, ...row, updated_at: now.toISOString() }, { onConflict: 'owner_email' });
     if (error) { if (missingTable(error.message, error.code)) throw new CategoryError('not_migrated'); throw new Error(error.message); }
   },
-  patch: (a, l, names, validateOnly) => patchAdditionalCategories(a, l, names, fetch, { validateOnly }),
+  patch: (a, l, primary, names, validateOnly) => patchAdditionalCategories(a, l, primary, names, fetch, { validateOnly }),
   log: logActivity,
 };
 
@@ -221,8 +221,8 @@ export async function addCategories(email: string, body: unknown, now = new Date
   try {
     const approved = approvedFrom(body, shown);
     const next = mergeAdditional(current, c.primary, approved);
-    await deps.patch(c.access, c.location, next, true);
-    await deps.patch(c.access, c.location, next, false);
+    await deps.patch(c.access, c.location, c.primary, next, true);
+    await deps.patch(c.access, c.location, c.primary, next, false);
     const at = now.toISOString();
     const cache: CacheRow = {
       ...c.cache,
@@ -248,8 +248,8 @@ export async function removeCategory(email: string, name: string, now = new Date
     let next = current;
     if (current.includes(name)) {
       next = mergeAdditional(current, c.primary, [], [name]);
-      await deps.patch(c.access, c.location, next, true);
-      await deps.patch(c.access, c.location, next, false);
+      await deps.patch(c.access, c.location, c.primary, next, true);
+      await deps.patch(c.access, c.location, c.primary, next, false);
       await deps.log(email, 'card_field_synced', `הסרנו מהכרטיס שלכם בגוגל את הקטגוריה: ${c.cache.names[name] || name}`.slice(0, 200), 'לבקשתכם. הקטגוריה הראשית לא השתנתה.', null);
     }
     const cache: CacheRow = { ...c.cache, added: c.cache.added.filter((a) => a.name !== name), removed: [...c.cache.removed.filter((n) => n !== name), name] };
