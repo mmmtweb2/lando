@@ -319,7 +319,18 @@ async function googleError(r: Response, step: string): Promise<never> {
   const b = (await r.json().catch(() => ({}))) as Record<string, any>;
   if (r.status === 401) throw new GbpError('revoked');
   if (r.status === 429) throw new GbpQuota();
-  const msg = typeof b?.error?.message === 'string' ? b.error.message.replace(/\s+/g, ' ').slice(0, 300) : '';
+  const base = typeof b?.error?.message === 'string' ? b.error.message.replace(/\s+/g, ' ') : '';
+  // Google puts the real reason in details (fieldViolations / ErrorInfo); "invalid argument" alone helps nobody.
+  const why: string[] = [];
+  for (const d of (Array.isArray(b?.error?.details) ? b.error.details : []) as any[]) {
+    for (const v of (Array.isArray(d?.fieldViolations) ? d.fieldViolations : [])) {
+      const t = [v?.field, v?.description].filter((x) => typeof x === 'string' && x).join(': ');
+      if (t) why.push(t);
+    }
+    if (typeof d?.reason === 'string' && d.reason) why.push(d.reason);
+  }
+  const msg = [base, ...why].filter(Boolean).join(' | ').slice(0, 300);
+  if (r.status === 400) console.warn(`[gbp] ${step} rejected: ${msg}`);
   // 400 = Google refused the value (bad phone, link in description…): the customer can fix it.
   if (r.status === 400) throw new GbpRejected(msg || 'Google refused the change');
   throw new GbpError('google', `${step}:http_${r.status}${b?.error?.status ? ':' + b.error.status : ''}`);
@@ -443,11 +454,14 @@ export async function batchGetCategories(access: string, names: string[], f: Fet
  * primary category, so the primary can never change through this call. At most 9 (Google's limit).
  * With `validateOnly` Google checks and saves nothing. Retries 429 (withQuotaRetry), then GbpQuota.
  */
-export async function patchAdditionalCategories(access: string, location: string, names: string[], f: Fetch = fetch, opts: { validateOnly?: boolean } & RetryOpts = {}): Promise<void> {
+export async function patchAdditionalCategories(access: string, location: string, primary: string, names: string[], f: Fetch = fetch, opts: { validateOnly?: boolean } & RetryOpts = {}): Promise<void> {
   if (!LOCATION_RE.test(location)) throw new GbpError('google', 'bad_location');
-  if (names.length > 9 || names.some((n) => !GCID_RE.test(n)) || new Set(names).size !== names.length) throw new GbpError('google', 'bad_category');
-  const q = `updateMask=categories.additionalCategories${opts.validateOnly ? '&validateOnly=true' : ''}`;
-  const body = { categories: { additionalCategories: names.map((name) => ({ name })) } };
+  if (!GCID_RE.test(primary)) throw new GbpError('google', 'bad_category');
+  if (names.length > 9 || names.some((n) => !GCID_RE.test(n) || n === primary) || new Set(names).size !== names.length) throw new GbpError('google', 'bad_category');
+  // Google refuses the sub-mask categories.additionalCategories ("Request contains an invalid argument"):
+  // the mask is `categories`, and the primary is sent back exactly as it was just read, so it never changes.
+  const q = `updateMask=categories${opts.validateOnly ? '&validateOnly=true' : ''}`;
+  const body = { categories: { primaryCategory: { name: primary }, additionalCategories: names.map((name) => ({ name })) } };
   const r = await withQuotaRetry(() => f(`https://mybusinessbusinessinformation.googleapis.com/v1/${location}?${q}`, {
     method: 'PATCH', headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
   }), opts);

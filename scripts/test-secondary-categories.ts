@@ -155,31 +155,32 @@ await test('at most 5 suggestions, and never past 9 in total', () => {
 
 // ── Google calls ─────────────────────────────────────────────────────────────
 
-await test('patchAdditionalCategories: mask, body without primary, validateOnly, refuses bad input', async () => {
+await test('patchAdditionalCategories: mask `categories`, primary sent back unchanged, validateOnly, refuses bad input', async () => {
   const { f, calls } = fakeFetch(resp(200), resp(200));
-  await patchAdditionalCategories('tok', 'locations/1', [g('dental_clinic'), g('orthodontist')], f, { validateOnly: true });
-  await patchAdditionalCategories('tok', 'locations/1', [], f);
-  assert.match(calls[0].url, /\/v1\/locations\/1\?updateMask=categories\.additionalCategories&validateOnly=true$/);
-  assert.match(calls[1].url, /updateMask=categories\.additionalCategories$/);
+  await patchAdditionalCategories('tok', 'locations/1', g('dentist'), [g('dental_clinic'), g('orthodontist')], f, { validateOnly: true });
+  await patchAdditionalCategories('tok', 'locations/1', g('dentist'), [], f);
+  assert.match(calls[0].url, /\/v1\/locations\/1\?updateMask=categories&validateOnly=true$/);
+  assert.match(calls[1].url, /updateMask=categories$/);
   assert.strictEqual(calls[0].init.method, 'PATCH');
   const body = JSON.parse(calls[0].init.body);
-  assert.deepStrictEqual(body, { categories: { additionalCategories: [{ name: g('dental_clinic') }, { name: g('orthodontist') }] } });
-  for (const bad of [Array.from({ length: 10 }, (_, i) => g(`c${i}x`)), ['categories/gcid:Bad Id'], [g('a_b'), g('a_b')]]) {
-    await assert.rejects(patchAdditionalCategories('tok', 'locations/1', bad, fakeFetch().f), /bad_category/);
+  assert.deepStrictEqual(body, { categories: { primaryCategory: { name: g('dentist') }, additionalCategories: [{ name: g('dental_clinic') }, { name: g('orthodontist') }] } });
+  for (const bad of [Array.from({ length: 10 }, (_, i) => g(`c${i}x`)), ['categories/gcid:Bad Id'], [g('a_b'), g('a_b')], [g('dentist')]]) {
+    await assert.rejects(patchAdditionalCategories('tok', 'locations/1', g('dentist'), bad, fakeFetch().f), /bad_category/);
   }
-  await assert.rejects(patchAdditionalCategories('tok', 'bad', [], fakeFetch().f), /bad_location/);
+  await assert.rejects(patchAdditionalCategories('tok', 'locations/1', 'nope', [], fakeFetch().f), /bad_category/);
+  await assert.rejects(patchAdditionalCategories('tok', 'bad', g('dentist'), [], fakeFetch().f), /bad_location/);
   // the general patch can still not write categories at all
   await assert.rejects(patchLocation('tok', 'locations/1', {}, ['categories.additionalCategories'], fakeFetch().f), /bad_mask/);
 });
 
 await test('429: retried, then GbpQuota; 400 = GbpRejected with Google\'s words', async () => {
   const { f, calls } = fakeFetch(resp(429), resp(429), resp(429));
-  await assert.rejects(patchAdditionalCategories('tok', 'locations/1', [g('dental_clinic')], f, noSleep), (e: unknown) => e instanceof GbpQuota);
+  await assert.rejects(patchAdditionalCategories('tok', 'locations/1', g('dentist'), [g('dental_clinic')], f, noSleep), (e: unknown) => e instanceof GbpQuota);
   assert.strictEqual(calls.length, 3);
   const ok = fakeFetch(resp(429), resp(200));
-  await patchAdditionalCategories('tok', 'locations/1', [g('dental_clinic')], ok.f, noSleep);
+  await patchAdditionalCategories('tok', 'locations/1', g('dentist'), [g('dental_clinic')], ok.f, noSleep);
   assert.strictEqual(ok.calls.length, 2);
-  await assert.rejects(patchAdditionalCategories('tok', 'locations/1', [g('dental_clinic')], fakeFetch(resp(400, { error: { message: 'Invalid category' } })).f, noSleep), (e: unknown) => e instanceof GbpRejected && e.googleMessage === 'Invalid category');
+  await assert.rejects(patchAdditionalCategories('tok', 'locations/1', g('dentist'), [g('dental_clinic')], fakeFetch(resp(400, { error: { message: 'Invalid category' } })).f, noSleep), (e: unknown) => e instanceof GbpRejected && e.googleMessage === 'Invalid category');
 });
 
 await test('categories:batchGet: Hebrew, IL, BASIC; unknown ids dropped one by one after a 400', async () => {
@@ -222,7 +223,7 @@ function world(o: { additional?: string[]; write?: boolean; card?: Partial<Truth
     competitors: async (q) => { w.placesCalls.push(q); return o.places ?? [{ id: 'self', types: ['dentist'] }, { id: 'a', types: ['dentist'] }, { id: 'b', types: ['dentist'] }, { id: 'c', types: ['car_wash'] }]; },
     cacheGet: async () => (w.cache.row ? JSON.parse(JSON.stringify(w.cache.row)) : null),
     cacheSave: async (_e, row) => { w.cache.row = JSON.parse(JSON.stringify(row)); },
-    patch: async (_a, _l, names, validateOnly) => {
+    patch: async (_a, _l, _primary, names, validateOnly) => {
       const f = w.patchFails.shift();
       if (f) throw f;
       w.patches.push({ names: [...names], validateOnly });
@@ -389,6 +390,13 @@ await test('screen copy: plain Hebrew, the primary does not change, the checkbox
   for (const s of Object.values(copy.CATS)) if (typeof s === 'string') assert.ok(!/—/.test(s), `no em dash: ${s}`);
 });
 
+await test('a 400 shows Google\'s field violations, not just "invalid argument"', async () => {
+  const body = { error: { message: 'Request contains an invalid argument.', details: [{ '@type': 'type.googleapis.com/google.rpc.BadRequest', fieldViolations: [{ field: 'categories.additional_categories', description: 'Invalid' }] }] } };
+  await assert.rejects(patchAdditionalCategories('tok', 'locations/1', g('dentist'), [g('dental_clinic')], fakeFetch(resp(400, body)).f, noSleep),
+    (e: unknown) => e instanceof GbpRejected && /invalid argument\. \| categories\.additional_categories: Invalid$/.test(e.googleMessage));
+});
+
 console.log(`test-secondary-categories: ${passed} passed`);
 }
 main().catch((e) => { console.error(e); process.exit(1); });
+
