@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
-import { shareUrl, subdomainPageSlug } from '../lib/pageUrl';
+import { CREDIT_URL, shareUrl, subdomainPageSlug } from '../lib/pageUrl';
 import { isDesignV3 } from '../lib/designChoice';
 import { PRICING, perPage } from '../config/pricing';
 import { Helmet } from 'react-helmet-async';
@@ -4503,7 +4503,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       ),
       credit: whiteLabel ? null : (
         <div className={`lp3-credit${toolbarVisible ? ' pad' : ''}`}>
-          <a href="/" lang={viewLang}><LandoMark size={16} /> {T.credit}</a>
+          <a href={CREDIT_URL} lang={viewLang}><LandoMark size={16} /> {T.credit}</a>
         </div>
       ),
       waIcon: <WhatsAppIcon size={20} />,
@@ -4714,7 +4714,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       {/* Viral credit line — hidden for owners who paid for white-label (the 10-page bundle) */}
       {!whiteLabel && (
         <div className={`bg-white py-4 text-center ${toolbarVisible ? 'pb-20' : ''}`}>
-          <a href="/" className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-700 transition-colors">
+          <a href={CREDIT_URL} className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-700 transition-colors">
             <LandoMark size={16} />
             נוצר באמצעות Pagey
           </a>

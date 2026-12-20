@@ -22,3 +22,7 @@ export function subdomainPageSlug(): string | null {
   const s = (window as unknown as { __PAGEY_SLUG__?: unknown }).__PAGEY_SLUG__;
   return typeof s === 'string' && s ? s : null;
 }
+
+/** The "נוצר באמצעות Pagey" credit under a page. Absolute: a page served on its own subdomain or at "/"
+ *  would otherwise link to itself. Tagged so the admin funnel shows visitors who came from a page. */
+export const CREDIT_URL = `https://${ROOT_DOMAIN}/?utm_source=page_credit`;
