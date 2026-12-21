@@ -84,7 +84,7 @@ export type PolishField = 'description' | 'services';
 /** error: Google would refuse it (or it is not grounded) · warn: a quality hint */
 export interface PolishIssue { code: string; level: 'error' | 'warn'; text: string; index?: number }
 /** A row of the suggested list: the owner's rows it stands for (2+ = merged), and whether its name is kept as on Google. */
-export interface PolishedService extends ServiceItem { from: number[]; locked: boolean }
+export interface PolishedService extends ServiceItem { from: number[]; locked: boolean; /** split out of a vague umbrella row (README part 173) */ split?: boolean }
 export type PolishResult =
   | { ok: true; field: 'description'; before: string; suggestion: string; issues: PolishIssue[]; unchanged: boolean; remaining: number }
   | { ok: true; field: 'services'; before: ServiceItem[]; suggestion: PolishedService[]; forgotten: string[]; issues: PolishIssue[]; unchanged: boolean; remaining: number }

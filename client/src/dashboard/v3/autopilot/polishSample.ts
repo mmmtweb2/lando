@@ -32,7 +32,19 @@ const FORGOTTEN = ['תיקון ניאגרה', 'החלפת צנרת', 'התקנת
 
 const tidy = (n: string) => n.replace(/^(?:[-–—•*·]+|\d{1,2}[.)-])\s*/, '').replace(/[\s.,;:!-]+$/, '').replace(/\s+/g, ' ').trim();
 
+/** `&biz=brows`: the eyebrow studio of README part 173: the vague "עיצוב גבות" split into what the owner wrote. */
+const BROWS_SPLIT = ['מיקרובליידינג', 'צביעת גבות בחינה', 'עיצוב גבות בשעווה', 'עיצוב גבות בחוט'];
+const BROWS_FORGOTTEN = ['גבות פודר', 'טיפול לגבות דלילות', 'עיצוב גבות לגברים'];
+
 function servicesSuggestion(list: ServiceItem[], variant: number): { rows: PolishedService[]; forgotten: string[] } {
+  if (sampleFlag('biz') === 'brows') {
+    const rows: PolishedService[] = [];
+    list.forEach((s, i) => {
+      rows.push({ name: s.name, description: s.description, from: [i], locked: true });
+      if (s.name.trim() === 'עיצוב גבות') for (const n of BROWS_SPLIT) if (!list.some((x) => x.name === n)) rows.push({ name: n, description: '', from: [i], locked: false, split: true });
+    });
+    return { rows, forgotten: BROWS_FORGOTTEN.filter((f) => !list.some((x) => x.name === f)) };
+  }
   const rows: PolishedService[] = [];
   list.forEach((s, i) => {
     const locked = ON_GOOGLE.has(s.name.trim());

@@ -66,6 +66,7 @@
 .dv3-pol-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .dv3-pol-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: #F1F3F7; color: #475069; border: 1px solid #DCE0EA; }
 .dv3-pol-tag-merge { background: var(--v3-mint, #E3F8EF); color: var(--v3-mint-ink, #0B6B49); border-color: var(--v3-mint-line, #9FE3C4); }
+.dv3-pol-tag-split { background: var(--tint, #EEF3FF); color: #2C4A9A; border-color: #C9D6F6; }
 
 .dv3-pol-forgot { margin: 0; padding: 14px 16px; border-radius: 16px; border: 1px dashed #B9CCF6; background: #FAFCFF; }
 .dv3-pol-forgot legend { padding: 0 6px; font-size: 15px; font-weight: 800; color: var(--ink); }

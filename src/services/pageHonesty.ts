@@ -53,7 +53,12 @@ export function faqRule(input: OwnerTextInput): string {
   return `- faq: 0 to 4 items. ONLY questions whose answer is written in the input (the owner's text, the follow-up
   answers, the contact details, the hours, the services they listed). Each answer restates only that.
   If the input does not contain the answer, leave the question out. Never answer with a price, duration,
-  policy, guarantee, availability or product detail the input does not state. Fewer than 2 such questions: return [].`;
+  policy, guarantee, availability or product detail the input does not state. Fewer than 2 such questions: return [].
+  Make each question SPECIFIC: about one concrete service the input names (e.g. "למי מתאימה הרמת גבות?",
+  "מה ההבדל בין עיצוב בחוט לעיצוב בשעווה?") or a practical concern (how long it takes, aftercare or
+  preparation, who it suits, how to book, where you serve) — still only when the input holds the answer.
+  Never a general question about the whole field ("מה זה עיצוב גבות?"), and never one about a service the
+  input does not name.`;
 }
 
 // ─── Mixed-alphabet check ───────────────────────────────────────────────────

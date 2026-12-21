@@ -170,7 +170,7 @@ export function normalizePolish(field: PolishField, raw: unknown): PolishResult 
   const rows: PolishedService[] = (Array.isArray(b.suggestion) ? b.suggestion : []).flatMap((s) => {
     const o = (s ?? {}) as Record<string, unknown>;
     const from = Array.isArray(o.from) ? o.from.filter((n): n is number => Number.isInteger(n)) : [];
-    return str(o.name) ? [{ name: str(o.name), description: str(o.description), from, locked: o.locked === true }] : [];
+    return str(o.name) ? [{ name: str(o.name), description: str(o.description), from, locked: o.locked === true, ...(o.split === true ? { split: true } : {}) }] : [];
   });
   if (!rows.length) return null;
   const forgotten = (Array.isArray(b.forgotten) ? b.forgotten : []).map(str).filter(Boolean).slice(0, 3);
@@ -334,6 +334,11 @@ const SAMPLE_HOLIDAYS: HolidaySuggestion[] = [
   { id: 'shavuot-2027-06-11', name: 'שבועות', date: '2027-06-11' },
 ];
 
+export const SAMPLE_BROWS_SERVICES = [
+  { name: 'עיצוב גבות', description: 'עיצוב בחוט ובשעווה, וצביעה בחינה' },
+  { name: 'הרמת גבות', description: 'למינציה לגבות שמחזיקה את הצורה לאורך זמן' },
+];
+
 /** Preview: the same calls over a sample in memory. `&profile=off` shows the screen with sync switched off. */
 export function sampleProfileApi(): ProfileApi {
   const off = sampleFlag('profile') === 'off';
@@ -347,7 +352,9 @@ export function sampleProfileApi(): ProfileApi {
     holidays: sampleFlag('holidays') === 'none' ? [] : SAMPLE_HOLIDAYS,
     fields: {
       website: { ours: 'https://dudi.pagey.co.il', google: off ? '' : 'https://dudi.pagey.co.il', status: st('live'), error: null },
-      description: { ours: 'אינסטלטור מוסמך בחיפה והקריות. מגיעים מהר, נותנים הצעת מחיר לפני שמתחילים, ומשאירים את הבית נקי.', google: 'אינסטלטור בחיפה.', status: st('pending'), error: null },
+      description: sampleFlag('biz') === 'brows'
+        ? { ours: 'סטודיו לעיצוב גבות בראשון לציון. מיקרובליידינג ועיצוב גבות מותאם לפנים.', google: 'סטודיו לעיצוב גבות בראשון לציון. מיקרובליידינג ועיצוב גבות מותאם לפנים.', status: st('live'), error: null }
+        : { ours: 'אינסטלטור מוסמך בחיפה והקריות. מגיעים מהר, נותנים הצעת מחיר לפני שמתחילים, ומשאירים את הבית נקי.', google: 'אינסטלטור בחיפה.', status: st('pending'), error: null },
       phone: { ours: ['04-8123456'], google: ['04-8123456'], status: st('live'), error: null },
       hours: {
         ours: ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY'].map((day) => ({ day: day as Day, open: '08:00', close: '18:00' })),
@@ -355,7 +362,10 @@ export function sampleProfileApi(): ProfileApi {
         status: st('google_changed'), error: null,
       },
       specialHours: { ours: [{ date: '2026-12-25', closed: true, open: '', close: '' }], google: [], status: st(sampleFlag('special') === 'error' ? 'local_only' : 'pending'), error: sampleFlag('special') === 'error' ? 'גוגל לא קיבלה את השינוי: צריך להגדיר קודם שעות פעילות רגילות.' : null },
-      services: sampleFlag('services') === 'messy'
+      services: sampleFlag('biz') === 'brows'
+        // `&biz=brows`: the eyebrow studio of README part 173 (a vague umbrella service + details in its description)
+        ? { ours: SAMPLE_BROWS_SERVICES, google: SAMPLE_BROWS_SERVICES, status: st('live'), error: null }
+        : sampleFlag('services') === 'messy'
         // `&services=messy`: a list worth tidying ("שיפור הניסוח"): a near-duplicate, punctuation, a long name
         ? { ours: SAMPLE_MESSY_SERVICES, google: SAMPLE_MESSY_SERVICES.slice(0, 2), status: st('pending'), error: null }
         : { ours: [{ name: 'פתיחת סתימות', description: 'במטבח, באמבטיה ובשירותים' }, { name: 'החלפת דוד שמש', description: '' }], google: [{ name: 'פתיחת סתימות', description: 'במטבח, באמבטיה ובשירותים' }, { name: 'החלפת דוד שמש', description: '' }], status: st('live'), error: null },

@@ -15,6 +15,7 @@ import { type TruthCard, hoursText, line, MAX_DESCRIPTION, MAX_SERVICES } from '
 import { BARE_DOMAIN } from './gbpPosts';
 import { lintHealthCopy, softenHealthCopy, splitSentences } from './healthCopy';
 import { type CategoryId, CATEGORY_CONFIG, detectCategory, normalizeText, tokenize, wordMatches } from './pageCategory';
+import { type ServiceBreakdown, isUmbrella, sameMeaning } from './serviceBreakdown';
 
 export type PolishField = 'description' | 'services';
 export const POLISH_FIELDS: readonly PolishField[] = ['description', 'services'];
@@ -488,6 +489,8 @@ export interface PolishedService extends ServiceValue {
   from: number[];
   /** The name is the one on Google and was kept as is (renaming would add a second item on Google). */
   locked: boolean;
+  /** A concrete sub-service split out of a vague umbrella row (README part 173): its name is in the owner's own words. */
+  split?: boolean;
 }
 
 export interface ServicesSuggestion { services: PolishedService[]; forgotten: string[] }
@@ -568,6 +571,48 @@ export function applyServicesAnswer(original: ServiceValue[], answer: ServicesAn
     if (forgotten.length >= MAX_FORGOTTEN) break;
   }
   return { services: merged.slice(0, MAX_SERVICES), forgotten: merged.length + forgotten.length > MAX_SERVICES ? forgotten.slice(0, Math.max(0, MAX_SERVICES - merged.length)) : forgotten };
+}
+
+/**
+ * "עיצוב גבות" is the main topic, but the owner's own words say "בחוט, בשעווה, חינה, למינציה": the vague
+ * umbrella row is split into those concrete sub-services (README part 173). Only OFFERED sub-services (each
+ * evidenced in the facts) are used, never "commonly offered" candidates. A row already on Google keeps its
+ * place (Google never loses items) and the sub-services follow it; any other umbrella row is replaced by them.
+ * Nothing that is already in the list, by meaning, is added again; the list stays within 20.
+ */
+export function splitUmbrellas(rows: PolishedService[], b: ServiceBreakdown | null | undefined, card: TruthCard): PolishedService[] {
+  if (!b || !b.offered.length) return rows;
+  const subs = b.offered.filter((s) => s.source !== 'service');
+  if (!subs.length) return rows;
+  const out: PolishedService[] = [];
+  const has = (name: string) => [...rows, ...out].some((r) => sameMeaning(r.name, name) || nearDuplicate(r.name, name));
+  let used = false;
+  for (const r of rows) {
+    if (used || !isUmbrella(r.name, card)) { out.push(r); continue; }
+    const into: PolishedService[] = [];
+    for (const s of subs) {
+      const name = tidyName(s.name.replace(/\s*\([^)]*\)\s*/g, ' '));
+      if (name.length < 2 || has(name) || into.some((x) => sameMeaning(x.name, name))) continue;
+      if (hasErrors(checkServices([{ name, description: '' }], card))) continue;
+      into.push({ name, description: '', from: [...r.from], locked: false, split: true });
+    }
+    if (!into.length) { out.push(r); continue; }
+    if (r.locked) out.push(r);
+    out.push(...into);
+    used = true;   // one umbrella is split; a second umbrella row is a duplicate the merge step handles
+  }
+  return out.slice(0, MAX_SERVICES);
+}
+
+/** The "שירותים שאולי שכחתם" list: the field's sub-services the owner may tick first, then the model's ideas. */
+export function forgottenWithCandidates(forgotten: string[], b: ServiceBreakdown | null | undefined, rows: ServiceValue[]): string[] {
+  const out: string[] = [];
+  for (const n of [...(b?.candidates ?? []).map((k) => k.name.replace(/\s*\([^)]*\)\s*/g, ' ').trim()), ...forgotten]) {
+    if (out.length >= MAX_FORGOTTEN) break;
+    if ([...rows.map((r) => r.name), ...out, ...(b?.offered ?? []).map((s) => s.name)].some((x) => sameMeaning(x, n) || nearDuplicate(x, n))) continue;
+    out.push(n);
+  }
+  return out;
 }
 
 /** "תיקון מזגנים" / "מזגנים: תיקון ושירות" share a main word (4+ letters, not a generic one). */

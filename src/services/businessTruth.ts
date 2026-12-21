@@ -391,8 +391,12 @@ export const isMobile = (phone: string): boolean => /^(?:\+?972|0)5\d{8}$/.test(
  * creates a complete draft: the customer only reads it and presses publish. Everything the page
  * writer may state comes from here; it invents nothing (same rule as the wizard's writer).
  */
-export function landingInputFromCard(c: TruthCard): LandingInput {
+export function landingInputFromCard(c: TruthCard, specific: string[] = []): LandingInput {
   const services = c.services.map((s) => (s.description ? `${s.name}: ${s.description}` : s.name));
+  // The concrete sub-services the facts above show (serviceBreakdown.ts, README part 173): the FAQ asks
+  // about these, not about the field in general. Only OFFERED ones, never "commonly offered" candidates.
+  const listed = new Set(c.services.map((s) => s.name.trim()));
+  const subs = specific.map((s) => s.trim()).filter((s) => s && !listed.has(s)).slice(0, 12);
   return {
     business_name: c.name.slice(0, 120),
     // Same rules as the wizard (README part 150): an Israeli number in national form when it is one.
@@ -404,6 +408,7 @@ export function landingInputFromCard(c: TruthCard): LandingInput {
     about_business: [c.description, c.notes].filter(Boolean).join('\n\n').slice(0, 1500),
     user_provided_text: [
       services.length ? `השירותים שלנו:\n${services.map((s) => `- ${s}`).join('\n')}` : '',
+      subs.length ? `בפירוט (מתוך מה שכתוב למעלה): ${subs.join(', ')}` : '',
       c.areas.length ? `אזורי שירות: ${c.areas.join(', ')}` : '',
     ].filter(Boolean).join('\n\n').slice(0, 3000),
     enable_form: 'true',
