@@ -7,6 +7,7 @@ import { LoadError, Notice, SampleBanner } from './bits';
 import { PolishButton, PolishHints } from './PolishDialog';
 import { PageLinkSection } from './PageLinkSection';
 import { SecondaryCategories } from './SecondaryCategories';
+import { SubServicesAsk } from './SubServicesAsk';
 import { hoursLines, hoursProblems, relTime } from './format';
 import { addHolidayRows, pendingHolidays, usuallyClosed } from './holidays';
 import { pageImages } from './profileApi';
@@ -397,6 +398,11 @@ function FieldCard<K extends FieldKey>({ k, f, state, ctx }: { k: K; f: ProfileF
       )}
 
       {polishable && f.status !== 'google_changed' && <PolishHints field={k as 'description' | 'services'} value={(editing ? draft : f.ours) as FieldValues['description' | 'services'] | null} areas={areas} />}
+
+      {k === 'services' && !editing && f.status !== 'google_changed' && (
+        <SubServicesAsk preview={state.preview} services={((f.ours ?? []) as FieldValues['services']).map((s) => s.name)} canAdd={!busy}
+          onAdd={(names) => acceptPolish([...((f.ours ?? []) as FieldValues['services']), ...names.map((name) => ({ name, description: '' }))] as FieldValues[K])} />
+      )}
 
       {k === 'specialHours' && !(f.status === 'google_changed' && !editing) && (
         <HolidaySuggest list={pendingHolidays(ctx.holidays, (editing ? draft : (f.ours ?? [])) as SpecialDay[])} hours={ctx.hours} onAdd={addHolidays} />

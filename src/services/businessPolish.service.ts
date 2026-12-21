@@ -8,8 +8,9 @@ import { readState } from './gbpSync';
 import {
   type Issue, type PolishField, type PolishedService, type ServiceValue, type ServicesSuggestion,
   PolishCounter, accountKey, applyServicesAnswer, cardCategory, checkDescription, checkServices, descriptionPrompt, DESC_SHORT,
-  fixDescription, hasErrors, normalizeServices, parseModelJson, readServicesAnswer, servicesPrompt,
+  fixDescription, forgottenWithCandidates, hasErrors, normalizeServices, parseModelJson, readServicesAnswer, servicesPrompt, splitUmbrellas,
 } from './businessPolish';
+import type { ServiceBreakdown } from './serviceBreakdown';
 
 export const POLISH_MODEL = 'claude-haiku-4-5';
 const POLISH_TIMEOUT_MS = 20_000;
@@ -27,6 +28,8 @@ export interface PolishDeps {
   card(email: string): Promise<{ card: TruthCard; googleServices: string[] | null; attributeLabels: string[] } | null>;
   counter: PolishCounter;
   timeoutMs?: number;
+  /** The service breakdown (README part 173); absent = no split, no field candidates. */
+  breakdown?(email: string, card: TruthCard): Promise<ServiceBreakdown | null>;
 }
 
 export interface DescriptionPolish {
@@ -78,7 +81,13 @@ async function loadCard(email: string): Promise<{ card: TruthCard; googleService
 
 export function realPolishDeps(): PolishDeps {
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  return { client: apiKey ? (new Anthropic({ apiKey }) as unknown as Client) : null, card: loadCard, counter: sharedCounter };
+  return {
+    client: apiKey ? (new Anthropic({ apiKey }) as unknown as Client) : null, card: loadCard, counter: sharedCounter,
+    breakdown: async (email, card) => {
+      const { getBreakdown } = await import('./serviceBreakdown.service');   // lazy, like loadCard
+      return getBreakdown(email, { card }).catch(() => null);
+    },
+  };
 }
 
 // ── the model ────────────────────────────────────────────────────────────────
@@ -128,6 +137,7 @@ export async function polish(email: string, field: PolishField, input: PolishInp
     const started = Date.now();
     // Google never loses items: a name Google already has is kept (renaming would add a second item there).
     const locked = new Set((found.googleServices ?? []).map((n) => n.trim().toLowerCase()));
+    const breakdown = deps.breakdown ? await deps.breakdown(email, card).catch(() => null) : null;
     const previous: ServicesSuggestion[] = (Array.isArray(input.previous) ? input.previous : []).slice(-2)
       .map((p) => ({ services: draftServices(p, []).slice(0, MAX_SERVICES).map((s, i) => ({ ...s, from: [i], locked: false })), forgotten: [] }));
     let fix: Issue[] | undefined;
@@ -143,14 +153,17 @@ export async function polish(email: string, field: PolishField, input: PolishInp
       // anything still wrong falls back to the owner's own row
       const issues = checkServices(s.services, card, { category, attributeLabels, draft: list.map((x) => `${x.name} ${x.description}`).join('\n') });
       const bad = new Set(issues.filter((i) => i.level === 'error' && i.index !== undefined).map((i) => i.index as number));
-      const services = s.services.flatMap((row, i) => (bad.has(i) ? row.from.map((f) => ({ ...list[f], from: [f], locked: locked.has(list[f].name.trim().toLowerCase()) })) : [row]));
+      const kept = s.services.flatMap((row, i) => (bad.has(i) ? row.from.map((f) => ({ ...list[f], from: [f], locked: locked.has(list[f].name.trim().toLowerCase()) })) : [row]));
+      // a vague umbrella row ("עיצוב גבות") split into the concrete sub-services the facts show (README part 173)
+      const services = splitUmbrellas(kept, breakdown, card);
+      const forgotten = forgottenWithCandidates(s.forgotten, breakdown, services);
       const after = checkServices(services, card, { category, attributeLabels, draft: list.map((x) => `${x.name} ${x.description}`).join('\n') });
       if (hasErrors(after)) { fix = after.filter((i) => i.level === 'error'); continue; }
       log(field, 'ok', tries, started);
       return {
         field, before: list, beforeIssues: checkServices(list, card, { category, attributeLabels }),
-        suggestion: services, forgotten: s.forgotten, issues: after,
-        unchanged: services.length === list.length && services.every((r, i) => same(r.name, list[i].name) && same(r.description, list[i].description)) && !s.forgotten.length,
+        suggestion: services, forgotten, issues: after,
+        unchanged: services.length === list.length && services.every((r, i) => same(r.name, list[i].name) && same(r.description, list[i].description)) && !forgotten.length,
         remaining: deps.counter.remaining(account, field, now),
       };
     }

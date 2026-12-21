@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ArrowLeft, Lock, Merge, RefreshCw, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ListTree, Lock, Merge, RefreshCw, Sparkles, X } from 'lucide-react';
 import { Notice } from './bits';
 import { HINT, POLISH } from './polishCopy';
 import { DESC_MAX, descriptionHints, servicesHints, type Hint } from './polishCheck';
@@ -259,13 +259,15 @@ function ServiceRows({ rows, before, onChange }: { rows: PolishedService[]; befo
   return (
     <ol className="dv3-pol-rows">
       {rows.map((r, i) => {
-        const merged = r.from.length > 1 ? r.from.map((f) => before[f]?.name).filter(Boolean) as string[] : [];
+        const merged = r.from.length > 1 && !r.split ? r.from.map((f) => before[f]?.name).filter(Boolean) as string[] : [];
+        const splitFrom = r.split ? before[r.from[0]]?.name ?? '' : '';
         return (
           <li key={i} className="dv3-pol-row">
             <input className="dv3-a-input" aria-label={POLISH.nameLabel(i + 1)} value={r.name} maxLength={60} readOnly={r.locked} aria-describedby={r.locked ? `pol-lock-${i}` : undefined} onChange={(e) => set(i, { name: e.target.value })} />
             <input className="dv3-a-input" aria-label={POLISH.descLabel(r.name)} placeholder={POLISH.descPlaceholder} value={r.description} maxLength={120} onChange={(e) => set(i, { description: e.target.value })} />
-            {(r.locked || merged.length > 0) && (
+            {(r.locked || merged.length > 0 || splitFrom) && (
               <p className="dv3-pol-tags">
+                {splitFrom && <span className="dv3-pol-tag dv3-pol-tag-split"><ListTree size={12} aria-hidden /> {POLISH.split(splitFrom)}</span>}
                 {r.locked && <span id={`pol-lock-${i}`} className="dv3-pol-tag" title={POLISH.lockedWhy}><Lock size={12} aria-hidden /> {POLISH.lockedName}</span>}
                 {merged.length > 0 && <span className="dv3-pol-tag dv3-pol-tag-merge"><Merge size={12} aria-hidden /> {POLISH.merged(merged)}</span>}
               </p>

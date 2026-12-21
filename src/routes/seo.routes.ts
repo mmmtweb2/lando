@@ -151,6 +151,9 @@ const pageFromCardLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, messag
 router.post('/truth/landing', pageFromCardLimiter, requireAuth, requireProduct('seo_autopilot'), auto.createPageFromCard);
 router.get('/truth/phrases', ...autoGated, auto.getPhrases);
 router.post('/truth/phrases', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), auto.createPhrasePage);
+// The service breakdown (README part 173): what the business offers in detail, and what to ask the owner.
+router.get('/truth/subservices', ...autoGated, auto.getSubservices);
+router.post('/truth/subservices/dismiss', ...autoGated, auto.postDismissSubservices);
 router.get('/automation', ...autoGated, auto.getSettings);
 router.put('/automation', ...autoGated, auto.putSettings);
 router.get('/posts', ...autoGated, auto.getPosts);

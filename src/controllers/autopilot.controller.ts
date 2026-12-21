@@ -13,6 +13,9 @@ import { TruthError, approve, getTruth, saveEdit, syncFromGoogle, writeBackToGoo
 import { PHOTOS_MODES, POSTS_MODES, REPLIES_MODES, WEBSITE_MODES, autopilotEnabled, getAutomation, listActivity, setAutomation } from '../services/automation.service';
 import { PostError, editPost, listPosts, planPostFor, publishNow, skipPost } from '../services/gbpPosts.service';
 import { EDIT_WINDOW_HOURS } from '../services/gbpPosts';
+import { dismissCandidates, getBreakdown } from '../services/serviceBreakdown.service';
+import type { ServiceBreakdown } from '../services/serviceBreakdown';
+import type { TruthCard } from '../services/businessTruth';
 
 // The automatic product (docs/mvp-plan.md, part A): the business card everything is written from,
 // what the customer lets us do by ourselves, the weekly posts and the log of what we did.
@@ -157,7 +160,8 @@ export async function createPageFromCard(req: Request, res: Response): Promise<v
       if (h) { res.json({ existing: true, id: h.id, slug: h.slug, status: h.status }); return; }
     }
 
-    req.body = landingInputFromCard(t.card);
+    const b = await breakdownOf(email, t.card);
+    req.body = landingInputFromCard(t.card, b ? b.offered.map((s) => s.name) : []);
     (req as { files?: unknown }).files = {};
     const send = res.json.bind(res);
     res.json = ((body: unknown) => {
@@ -169,6 +173,14 @@ export async function createPageFromCard(req: Request, res: Response): Promise<v
 }
 
 // ── Search-phrase pages (docs/mvp-plan.md, C2) ───────────────────────────────
+
+/** The service breakdown (README part 173). A failure falls back to the plain services list, never to an error. */
+async function breakdownOf(email: string, card: TruthCard): Promise<ServiceBreakdown | null> {
+  try { return await getBreakdown(email, { card }); } catch (e) {
+    console.error('[AUTOPILOT] breakdown failed:', e instanceof Error ? e.message.slice(0, 160) : 'unknown');
+    return null;
+  }
+}
 
 /** The business's own landing page (businessPageId), which phrase pages hang under. Never "the newest page". */
 async function parentOf(email: string) {
@@ -184,7 +196,8 @@ export async function getPhrases(req: Request, res: Response): Promise<void> {
     const t = await getTruth(email);
     const parent = await parentOf(email);
     const kids = parent ? await listChildren(parent.id) : [];
-    const plan = t ? suggest(t.card, kids.map((k) => k.target_keyword ?? '').filter(Boolean)) : { ideas: [], cap: 0, left: 0 };
+    const b = t ? await breakdownOf(email, t.card) : null;
+    const plan = t ? suggest(t.card, kids.map((k) => k.target_keyword ?? '').filter(Boolean), b) : { ideas: [], cap: 0, left: 0 };
     res.json({
       hasPage: !!parent, parentPublished: parent?.status === 'published',
       pages: parent ? kids.map((k) => ({ id: k.id, phrase: k.target_keyword, title: k.hero_title, url: childUrl(parent, k) })) : [],
@@ -211,12 +224,16 @@ export async function createPhrasePage(req: Request, res: Response): Promise<voi
     const parent = await parentOf(email);
     if (!parent) { res.status(409).json({ error: 'צריך קודם דף נחיתה. צרו אותו בלחיצה אחת מפרטי העסק.', code: 'no_page' }); return; }
     const kids = await listChildren(parent.id);
-    const ok = admit(t.card, phrase, kids.map((k) => k.target_keyword ?? '').filter(Boolean));
+    const b = await breakdownOf(email, t.card);
+    const ok = admit(t.card, phrase, kids.map((k) => k.target_keyword ?? '').filter(Boolean), b);
     if (typeof ok === 'string') { res.status(PHRASE_HE[ok][0]).json({ error: PHRASE_HE[ok][1], code: ok }); return; }
     if (!underKitLimit(email)) { res.status(429).json({ error: 'הגעתם למגבלת היצירה היומית. נסו שוב מחר.' }); return; }
     let generated;
     try {
-      generated = await generateChildText(parent.ai_content, { businessName: parent.business_name, businessType: t.card.category, area: ok.area, phrase, facts: factsText(t.card) });
+      generated = await generateChildText(parent.ai_content, {
+        businessName: parent.business_name, businessType: t.card.category, area: ok.area, phrase, facts: factsText(t.card),
+        service: ok.service, mainTopic: b?.mainTopic || undefined,
+      });
     } catch (e) {
       console.error('[AUTOPILOT] phrase page generation failed:', e instanceof Error ? e.message.slice(0, 160) : 'unknown');
       res.status(502).json({ error: 'יצירת הדף נכשלה. נסו שוב בעוד רגע.' }); return;
@@ -224,5 +241,41 @@ export async function createPhrasePage(req: Request, res: Response): Promise<voi
     const child = await insertChild(parent, phrase, buildChildContent(parent.ai_content, generated.text));
     void logActivity(email, 'page_created', `יצרנו דף לחיפוש "${phrase}"`, parent.status === 'published' ? null : 'הוא יעלה לאוויר יחד עם דף הנחיתה שלכם.', `phrase:${child.id}`);
     res.status(201).json({ page: { id: child.id, phrase, title: child.hero_title, url: childUrl(parent, child) }, parentPublished: parent.status === 'published' });
+  } catch (e) { fail(res, e); }
+}
+
+// ── "אתם מציעים גם את אלה?" (README part 173) ────────────────────────────────
+
+/** The breakdown as the owner sees it: what we read in their details, and what to ask them about. */
+function subservicesView(b: ServiceBreakdown | null) {
+  return {
+    mainTopic: b?.mainTopic ?? '',
+    offered: (b?.offered ?? []).map((s) => ({ name: s.name, parent: s.parent, source: s.source })),
+    candidates: (b?.candidates ?? []).map((k) => ({ key: k.key, name: k.name })),
+  };
+}
+
+/** GET /api/seo/truth/subservices */
+export async function getSubservices(req: Request, res: Response): Promise<void> {
+  const email = req.authEmail;
+  if (!email) return needAuth(res);
+  try {
+    const t = await getTruth(email);
+    if (!t) { fail(res, new TruthError('not_found')); return; }
+    res.json(subservicesView(await breakdownOf(email, t.card)));
+  } catch (e) { fail(res, e); }
+}
+
+/**
+ * POST /api/seo/truth/subservices/dismiss {keys} — "we don't do these": not asked again. Confirming is not
+ * here: a confirmed sub-service is saved as a service through the normal save path (PUT /gbp/profile/services).
+ */
+export async function postDismissSubservices(req: Request, res: Response): Promise<void> {
+  const email = req.authEmail;
+  if (!email) return needAuth(res);
+  try {
+    const b = await dismissCandidates(email, req.body?.keys);
+    if (!b) { fail(res, new TruthError('not_found')); return; }
+    res.json(subservicesView(b));
   } catch (e) { fail(res, e); }
 }

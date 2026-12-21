@@ -197,3 +197,12 @@
 .dv3-c-text strong { color: var(--ink); font-size: 16px; }
 .dv3-c-text span { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .dv3-c-check { flex: 0 0 auto; font-size: 14px; font-weight: 600; }
+
+/* "אתם מציעים גם את אלה?" under the services (README part 173) */
+.dv3-sub { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; padding-top: 14px; border-top: 1px dashed #E3E8F2; }
+.dv3-sub h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+.dv3-sub-read, .dv3-sub-ask { display: flex; flex-direction: column; gap: 8px; }
+.dv3-sub-chip { gap: 6px; background: #F1FAF5; border-color: #CDEBDB; }
+.dv3-sub-chip svg { color: #0B6B49; flex: 0 0 auto; }
+.dv3-sub-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.dv3-sub-no { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; min-height: 44px; padding: 0 4px; color: var(--muted); }

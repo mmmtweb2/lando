@@ -30,6 +30,7 @@ export const POLISH = {
   // services
   merged: (names: string[]) => `אוחד מ: ${names.join(' + ')}`,
   lockedName: 'השם נשאר כמו בגוגל',
+  split: (from: string) => `פירוט של "${from}", לפי מה שכתבתם`,
   lockedWhy: 'השם כבר מופיע בגוגל. שם חדש היה מוסיף שם שירות כפול.',
   nameLabel: (n: number) => `שם השירות ${n}`,
   descLabel: (name: string) => `תיאור קצר: ${name}`,

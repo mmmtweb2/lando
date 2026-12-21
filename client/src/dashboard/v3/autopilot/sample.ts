@@ -132,7 +132,20 @@ export function buildSample(variant: SampleVariant): SampleState {
     { id: 'a0', kind: 'card_synced', title: 'קראנו את פרטי העסק מכרטיס העסק שלכם בגוגל', detail: null, createdAt: ago(30) },
   ];
   const page = samplePage();
-  const phrases: Phrases = {
+  // `&biz=brows`: the eyebrow studio of README part 173: one idea per concrete sub-service, never the main topic again.
+  const brows = sampleFlag('biz') === 'brows';
+  const phrases: Phrases = brows ? {
+    hasPage: page !== null, parentPublished: page?.status === 'published', cap: 10, left: 10,
+    pages: [],
+    ideas: [
+      { phrase: 'הרמת גבות בראשון לציון', service: 'הרמת גבות', area: 'ראשון לציון' },
+      { phrase: 'מיקרובליידינג בראשון לציון', service: 'מיקרובליידינג', area: 'ראשון לציון' },
+      { phrase: 'צביעת גבות בחינה בראשון לציון', service: 'צביעת גבות בחינה', area: 'ראשון לציון' },
+      { phrase: 'עיצוב גבות בשעווה בראשון לציון', service: 'עיצוב גבות בשעווה', area: 'ראשון לציון' },
+      { phrase: 'עיצוב גבות בחוט בראשון לציון', service: 'עיצוב גבות בחוט', area: 'ראשון לציון' },
+      { phrase: 'הרמת גבות בחולון', service: 'הרמת גבות', area: 'חולון' },
+    ],
+  } : {
     hasPage: page !== null, parentPublished: page?.status === 'published', cap: 5, left: 4,
     pages: page ? [{ id: 'sample-phrase-0', phrase: 'אינסטלטור בנס ציונה', title: 'אינסטלטור בנס ציונה', url: '' }] : [],
     ideas: [
