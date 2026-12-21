@@ -13,12 +13,13 @@ import type { SectionKey, TeamMember } from '../../config/pageCategory';
 import { altFor, aspectOf, buildSrcSet, focalPosition, intrinsicSize, planGallery, planHero, type ImgMeta, type MetaMap } from '../../lib/landingImages';
 import type { PageStrings } from '../../i18n/pageStrings';
 import { LIST_SHOWN, isFolded, placeLine } from '../../lib/pageCalm';
+import { FaqItemTools, FaqListTools, type FaqEditApi } from '../../components/FaqEditTools';
 import './landingV3.css';
 
 // ── What LandingViewer hands over (kept structural so there is no import cycle) ──
 type TextComp = ComponentType<{
   as?: string; value: string; onCommit: (t: string) => void; isEditing: boolean;
-  className?: string; style?: CSSProperties;
+  className?: string; style?: CSSProperties; placeholder?: string;
 }>;
 type ImageComp = ComponentType<{
   src?: string | null; primaryColor: string; secondaryColor: string; logoUrl?: string | null;
@@ -103,6 +104,8 @@ export interface V3Ctx {
   langSwitch: ReactNode;
   /** Editor only (README part 166): opens the "פרטי קשר" panel; null for visitors and outside edit mode. */
   editContact?: (() => void) | null;
+  /** Editor only (README part 171): add / delete / reorder questions and "עוד 3 שאלות"; null for visitors. */
+  faqEdit?: FaqEditApi | null;
 }
 
 const d = (n: number): CSSProperties => ({ ['--d' as string]: `${n.toFixed(2)}s` } as CSSProperties);
@@ -198,7 +201,7 @@ function Typing({ text, motion, label }: { text: string; motion: boolean; label:
   );
 }
 
-function FaqItem({ q, a, open, edit, motion, hide = false }: { q: ReactNode; a: ReactNode; open: boolean; edit: boolean; motion: boolean; hide?: boolean }) {
+function FaqItem({ q, a, open, edit, motion, hide = false, tools = null }: { q: ReactNode; a: ReactNode; open: boolean; edit: boolean; motion: boolean; hide?: boolean; tools?: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const pRef = useRef<HTMLDivElement>(null);
   function toggle(e: React.MouseEvent) {
@@ -219,6 +222,7 @@ function FaqItem({ q, a, open, edit, motion, hide = false }: { q: ReactNode; a: 
     <details ref={ref} open={open || edit} data-rv="" hidden={hide || undefined}>
       <summary onClick={toggle}>{q}<i /></summary>
       <div ref={pRef} className="ans">{a}</div>
+      {tools}
     </details>
   );
 }
@@ -652,20 +656,22 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
         )),
 
         // faq: hairlines only
-        faq: () => c.faq.length > 0 && sec(['faq_accordion'], 'שאלות נפוצות', (
+        faq: () => (c.faq.length > 0 || !!c.faqEdit) && sec(['faq_accordion'], 'שאלות נפוצות', (
           <section className="wrap faq"><div className="sec" style={{ '--pad': '56px' } as CSSProperties}>
             {folio(nextNo(), c.headings.faq)}
             <div>
               {c.faq.map((f, i) => (
                 <FaqItem key={i} open={false} edit={c.isEditing} motion={motion} hide={folded(c.faq.length, i, moreFaq)}
                   q={c.isEditing
-                    ? <ET as="span" value={c.getEdit(`faq.${i}.question`, f.question)} onCommit={(v) => c.setEdit(`faq.${i}.question`, v)} isEditing />
+                    ? <ET as="span" value={c.getEdit(`faq.${i}.question`, f.question)} onCommit={(v) => c.setEdit(`faq.${i}.question`, v)} isEditing placeholder="כתבו כאן את השאלה" />
                     : f.question}
                   a={c.isEditing
-                    ? <ET as="p" value={c.getEdit(`faq.${i}.answer`, f.answer)} onCommit={(v) => c.setEdit(`faq.${i}.answer`, v)} isEditing />
-                    : <p>{f.answer}</p>} />
+                    ? <ET as="p" value={c.getEdit(`faq.${i}.answer`, f.answer)} onCommit={(v) => c.setEdit(`faq.${i}.answer`, v)} isEditing placeholder="וכאן את התשובה" />
+                    : <p>{f.answer}</p>}
+                  tools={c.faqEdit ? <FaqItemTools api={c.faqEdit} i={i} /> : null} />
               ))}
               {moreToggle(c.faq.length, moreFaq, setMoreFaq)}
+              {c.faqEdit && <FaqListTools api={c.faqEdit} />}
             </div>
           </div></section>
         )),

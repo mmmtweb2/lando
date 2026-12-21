@@ -67,3 +67,4 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .lando-pulse,.lando-bob,.lando-blink,.lando-float,.lando-shake,.lando-hover,.lando-blob,.glow-pulse,.lando-ripple,.lando-wave,.lando-nudge,.lando-spin { animation: none; }
 }
+[data-ph]:empty::before { content: attr(data-ph); color: #94a3b8; }
