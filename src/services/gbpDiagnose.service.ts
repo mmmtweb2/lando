@@ -17,8 +17,15 @@ export interface Step {
   /** Google answered fine but the list was empty (no accounts / no cards): not a pass. */
   empty?: boolean;
 }
-export type Verdict = 'works' | 'quota' | 'api_disabled' | 'permission' | 'reconnect' | 'not_connected' | 'config' | 'no_locations' | 'unknown';
-export interface Diagnosis { at: string; email: string; verdict: Verdict; summary: string; steps: Step[]; project: string | null }
+export type Verdict = 'works' | 'quota' | 'api_disabled' | 'permission' | 'reconnect' | 'not_connected' | 'config' | 'no_locations' | 'no_choice' | 'chosen_missing' | 'unknown';
+/** The customer's connection at a glance (README part 172): counts, the chosen location, the last saved note. No tokens. */
+export interface Overview {
+  status: 'active' | 'needs_reconnect' | null; connectedAt: string | null; lastError: string | null;
+  accounts: number | null; accountTypes: string[]; failedAccounts: number;
+  locations: number | null; locationTitles: string[];
+  chosen: string | null; chosenTitle: string | null; chosenFound: boolean | null;
+}
+export interface Diagnosis { at: string; email: string; verdict: Verdict; summary: string; steps: Step[]; project: string | null; overview: Overview }
 
 const LABEL: Record<StepKey, string> = {
   config: 'הגדרות החיבור בשרת', connection: 'חיבור שמור לחשבון', token: 'חידוש טוקן גישה', accounts: 'רשימת חשבונות (Account Management)',
@@ -85,7 +92,14 @@ const skipped = (key: StepKey, why: string): Step => ({ key, label: LABEL[key], 
 export async function runDiagnosis(email: string, f: Fetch = fetch, now = new Date()): Promise<Diagnosis> {
   const steps: Step[] = [];
   let project: string | null = null;
-  const finish = (): Diagnosis => { const v = verdictOf(steps); return { at: now.toISOString(), email, ...v, steps, project }; };
+  const overview: Overview = { status: null, connectedAt: null, lastError: null, accounts: null, accountTypes: [], failedAccounts: 0, locations: null, locationTitles: [], chosen: null, chosenTitle: null, chosenFound: null };
+  const finish = (): Diagnosis => {
+    const v = verdictOf(steps);
+    // Found businesses but none chosen, or the chosen one is gone: the dashboard shows "connected" with no business.
+    if (v.verdict === 'works' && (overview.locations ?? 0) > 1 && !overview.chosen) return { at: now.toISOString(), email, verdict: 'no_choice', summary: `נמצאו ${overview.locations} עסקים, אבל הלקוח עוד לא בחר אחד (וגם אין עסק שמור שתואם לאחד מהם, אחרת היה נבחר אוטומטית). בדשבורד יופיע לו מסך בחירה.`, steps, project, overview };
+    if (v.verdict === 'works' && overview.chosen && overview.chosenFound === false) return { at: now.toISOString(), email, verdict: 'chosen_missing', summary: 'העסק שנבחר בעבר כבר לא מופיע בחשבון הגוגל המחובר (הוסרה הרשאה או שהכרטיס עבר חשבון). הלקוח יתבקש לבחור שוב.', steps, project, overview };
+    return { at: now.toISOString(), email, ...v, steps, project, overview };
+  };
   const rest = (from: StepKey[], why: string) => { for (const k of from) steps.push(skipped(k, why)); };
   const ALL: StepKey[] = ['token', 'accounts', 'locations', 'location', 'performance', 'reviews'];
 
@@ -102,6 +116,7 @@ export async function runDiagnosis(email: string, f: Fetch = fetch, now = new Da
   try { conn = await getConnection(email); } catch (e) { conn = null; steps.push({ key: 'connection', label: LABEL.connection, ok: false, message: `store:${clip(e instanceof Error ? e.message : e, 80)}` }); rest(ALL, 'לא נבדק'); return finish(); }
   if (!conn) { steps.push({ key: 'connection', label: LABEL.connection, ok: false, detail: 'אין חיבור שמור לחשבון הזה' }); rest(ALL, 'לא נבדק'); return finish(); }
   steps.push({ key: 'connection', label: LABEL.connection, ok: true, detail: conn.status === 'needs_reconnect' ? 'סטטוס שמור: דורש חיבור מחדש' : 'סטטוס שמור: פעיל' });
+  Object.assign(overview, { status: conn.status, connectedAt: conn.connected_at ?? null, lastError: conn.last_error ? clip(conn.last_error, 200) : null, chosen: conn.location_name ?? null });
 
   const refresh = decryptToken(conn.refresh_token_enc, cfg.key);
   if (!refresh) { steps.push({ key: 'token', label: LABEL.token, ok: false, httpStatus: 401, detail: 'לא ניתן לפענח את הטוקן השמור (מפתח הצפנה שונה?)' }); rest(ALL.slice(1), 'לא נבדק'); return finish(); }
@@ -124,33 +139,70 @@ export async function runDiagnosis(email: string, f: Fetch = fetch, now = new Da
 
   const take = (p: Awaited<ReturnType<typeof probe>>) => { steps.push(p.step); if (p.project) project = p.project; return p; };
 
-  const acc = take(await probe('accounts', 'https://mybusinessaccountmanagement.googleapis.com/v1/accounts?pageSize=20', access, f));
-  // Same walk as the product (listLocations): every account the Google user owns OR manages, first 5.
-  const accountRows = ((acc.body?.accounts ?? []) as { name?: string; type?: string; role?: string }[])
-    .filter((a): a is { name: string; type?: string; role?: string } => !!a.name && /^accounts\/[\w-]+$/.test(a.name)).slice(0, 5);
-  if (acc.step.ok) {
+  // Same walk as the product (discoverLocations, README part 172): every account the Google user owns OR
+  // manages (PERSONAL, LOCATION_GROUP, ORGANIZATION), every page; one refusing account does not stop the rest.
+  const accountRows: { name: string; type?: string; role?: string }[] = [];
+  let acc: Awaited<ReturnType<typeof probe>> | null = null;
+  let token = '';
+  for (let page = 0; page < 10; page++) {
+    const p = await probe('accounts', `https://mybusinessaccountmanagement.googleapis.com/v1/accounts?pageSize=20${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, access, f);
+    if (!acc || !p.step.ok) acc = p;
+    if (!p.step.ok) break;
+    for (const a of ((p.body?.accounts ?? []) as { name?: string; type?: string; role?: string }[])) {
+      if (a.name && /^accounts\/[\w-]+$/.test(a.name) && !accountRows.some((x) => x.name === a.name)) accountRows.push({ name: a.name, type: a.type, role: a.role });
+    }
+    token = typeof p.body?.nextPageToken === 'string' ? p.body.nextPageToken : '';
+    if (!token) break;
+  }
+  take(acc!);
+  overview.accounts = accountRows.length;
+  overview.accountTypes = accountRows.map((a) => `${clip(a.type ?? '?', 20)}/${clip(a.role ?? '?', 20)}`);
+  if (acc!.step.ok) {
     // Types and roles are Google enum names (PERSONAL, LOCATION_GROUP, PRIMARY_OWNER, SITE_MANAGER...): no personal data.
-    acc.step.detail = `${accountRows.length} חשבונות` + (accountRows.length ? ` (${accountRows.map((a) => `${clip(a.type ?? '?', 20)}/${clip(a.role ?? '?', 20)}`).join(', ')})` : '');
-    if (!accountRows.length) acc.step.ok = false, acc.step.empty = true;
+    acc!.step.detail = `${accountRows.length} חשבונות` + (accountRows.length ? ` (${overview.accountTypes.join(', ')})` : '');
+    if (!accountRows.length) acc!.step.ok = false, acc!.step.empty = true;
   }
-  if (!acc.step.ok) { rest(['locations', 'location', 'performance', 'reviews'], 'תלוי בשלב קודם שנכשל'); return finish(); }
+  if (!acc!.step.ok) { rest(['locations', 'location', 'performance', 'reviews'], 'תלוי בשלב קודם שנכשל'); return finish(); }
 
-  const found: { name: string; account: string }[] = [];
-  const perAccount: number[] = [];
-  let locFail: ReturnType<typeof take> | null = null;
-  for (const a of accountRows) {
-    const loc = await probe('locations', `https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?readMask=name,title,metadata&pageSize=100`, access, f);
-    if (!loc.step.ok) { locFail = take(loc); break; }
-    const names = ((loc.body?.locations ?? []) as { name?: string }[]).map((l) => l.name).filter((n): n is string => !!n && /^locations\/[\w-]+$/.test(n));
-    perAccount.push(names.length);
-    for (const n of names) found.push({ name: n, account: a.name });
+  const found: { name: string; title: string; account: string }[] = [];
+  const perAccount: string[] = [];
+  let locFail: Awaited<ReturnType<typeof probe>> | null = null;
+  for (const a of accountRows.slice(0, 50)) {
+    let n = 0; let lt = ''; let bad: Awaited<ReturnType<typeof probe>> | null = null;
+    for (let page = 0; page < 10; page++) {
+      const loc = await probe('locations', `https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?readMask=name,title,metadata&pageSize=100${lt ? `&pageToken=${encodeURIComponent(lt)}` : ''}`, access, f);
+      if (!loc.step.ok) { bad = loc; break; }
+      for (const l of ((loc.body?.locations ?? []) as { name?: string; title?: string }[])) {
+        if (!l.name || !/^locations\/[\w-]+$/.test(l.name)) continue;
+        n++;
+        if (!found.some((x) => x.name === l.name)) found.push({ name: l.name, title: clip(l.title ?? '', 80), account: a.name });
+      }
+      lt = typeof loc.body?.nextPageToken === 'string' ? loc.body.nextPageToken : '';
+      if (!lt) break;
+    }
+    if (bad) {
+      overview.failedAccounts++;
+      perAccount.push(`${a.type ? `${clip(a.type, 20)}: ` : ''}נכשל ${bad.step.httpStatus ?? ''}`.trim());
+      // Quota or a dead token is the project's / the connection's problem, not this account's: stop here.
+      if (bad.step.httpStatus === 429 || bad.step.httpStatus === 401) { locFail = bad; break; }
+      if (!locFail) locFail = bad;
+      continue;
+    }
+    perAccount.push(`${a.type ? `${clip(a.type, 20)}: ` : ''}${n}`);
   }
-  if (locFail) { rest(['location', 'performance', 'reviews'], 'תלוי בשלב קודם שנכשל'); return finish(); }
+  overview.locations = found.length;
+  overview.locationTitles = found.slice(0, 20).map((l) => l.title || l.name);
+  const chosenNow = found.find((l) => l.name === conn.location_name);
+  overview.chosenFound = !!chosenNow;
+  overview.chosenTitle = chosenNow?.title ?? null;
+  if (locFail && (!found.length || locFail.step.httpStatus === 429 || locFail.step.httpStatus === 401)) {
+    take(locFail); rest(['location', 'performance', 'reviews'], 'תלוי בשלב קודם שנכשל'); return finish();
+  }
   const locStep: Step = { key: 'locations', label: LABEL.locations, ok: found.length > 0, httpStatus: 200, api: API.locations,
     detail: `${found.length} מיקומים (לפי חשבון: ${perAccount.join(', ')})`, ...(found.length ? {} : { empty: true }) };
   steps.push(locStep);
   if (!found.length) { rest(['location', 'performance', 'reviews'], 'תלוי בשלב קודם שנכשל'); return finish(); }
-  const chosen = found.find((l) => l.name === conn.location_name) ?? found[0];
+  const chosen = chosenNow ?? found[0];
   const place = chosen.name;
   const accountOfPlace = chosen.account;
 

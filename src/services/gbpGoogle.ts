@@ -94,19 +94,92 @@ async function getJson(url: string, access: string, f: Fetch, step = 'google'): 
 }
 
 export interface GbpLocation { name: string; title: string; placeId: string | null; account?: string }
+const LOCATION_NAME_RE = /^locations\/[\w-]+$/;
 
-/** All locations the signed-in Google user can read (first 100 per account, at most 5 accounts). */
-export async function listLocations(access: string, f: Fetch = fetch): Promise<GbpLocation[]> {
-  const accounts = await getJson('https://mybusinessaccountmanagement.googleapis.com/v1/accounts?pageSize=20', access, f, 'accounts');
-  const out: GbpLocation[] = [];
-  for (const a of ((accounts.accounts ?? []) as { name?: string }[]).slice(0, 5)) {
-    if (!a.name || !/^accounts\/[\w-]+$/.test(a.name)) continue;
-    const l = await getJson(`https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?readMask=name,title,metadata&pageSize=100`, access, f, 'locations');
-    for (const loc of (l.locations ?? []) as { name?: string; title?: string; metadata?: { placeId?: string } }[]) {
-      if (loc.name && /^locations\/[\w-]+$/.test(loc.name)) out.push({ name: loc.name, title: loc.title ?? '', placeId: loc.metadata?.placeId ?? null, account: a.name });
+export interface GbpAccountInfo { name: string; type: string | null; role: string | null }
+export interface Discovery {
+  /** every account the Google user can reach: PERSONAL, LOCATION_GROUP, ORGANIZATION, USER_GROUP (Google's enum names) */
+  accounts: GbpAccountInfo[];
+  /** each location once, with the first account it was found under */
+  locations: GbpLocation[];
+  /** locations found per account name */
+  perAccount: Record<string, number>;
+  /** accounts whose locations could not be read (403 on an organization account, etc.): Google's short reason */
+  failed: { account: string; type: string | null; error: string }[];
+  /** a page limit was reached: there may be more */
+  truncated: boolean;
+}
+export interface DiscoveryLimits { accountPages?: number; locationPages?: number; maxAccounts?: number }
+
+const ACCOUNT_NAME_RE = /^accounts\/[\w-]+$/;
+const enumOf = (v: unknown) => (typeof v === 'string' && /^[A-Z_]{2,40}$/.test(v) ? v : null);
+
+/**
+ * Every location the signed-in Google user can read (README part 172). accounts.list returns all the
+ * accounts the user owns or manages: their PERSONAL account (cards they manage one by one), LOCATION_GROUP
+ * (business groups) and ORGANIZATION accounts (agencies). Both lists are paged with nextPageToken.
+ * One account that refuses (403 on an organization the user is only a member of) does not hide the
+ * others: it is recorded in `failed`. A revoked token or a quota answer (429) still throws, as before,
+ * and so does "every account refused and nothing was found" (a real error, not "no locations").
+ * Logs counts only: no tokens, no account names, no emails.
+ */
+export async function discoverLocations(access: string, f: Fetch = fetch, lim: DiscoveryLimits = {}): Promise<Discovery> {
+  const accountPages = lim.accountPages ?? 10, locationPages = lim.locationPages ?? 10, maxAccounts = lim.maxAccounts ?? 50;
+  const accounts: GbpAccountInfo[] = [];
+  let truncated = false;
+  let token = '';
+  for (let page = 0; ; page++) {
+    if (page >= accountPages) { truncated = true; break; }
+    const q = new URLSearchParams({ pageSize: '20' });
+    if (token) q.set('pageToken', token);
+    const body = await getJson(`https://mybusinessaccountmanagement.googleapis.com/v1/accounts?${q.toString()}`, access, f, 'accounts');
+    for (const a of (Array.isArray(body.accounts) ? body.accounts : []) as { name?: unknown; type?: unknown; role?: unknown }[]) {
+      if (typeof a?.name === 'string' && ACCOUNT_NAME_RE.test(a.name) && !accounts.some((x) => x.name === a.name)) accounts.push({ name: a.name, type: enumOf(a.type), role: enumOf(a.role) });
+    }
+    token = typeof body.nextPageToken === 'string' ? body.nextPageToken : '';
+    if (!token) break;
+  }
+  if (accounts.length > maxAccounts) { accounts.length = maxAccounts; truncated = true; }
+
+  const locations: GbpLocation[] = [];
+  const seen = new Set<string>();
+  const perAccount: Record<string, number> = {};
+  const failed: Discovery['failed'] = [];
+  for (const a of accounts) {
+    perAccount[a.name] = 0;
+    let lt = '';
+    try {
+      for (let page = 0; ; page++) {
+        if (page >= locationPages) { truncated = true; break; }
+        const q = new URLSearchParams({ readMask: 'name,title,metadata', pageSize: '100' });
+        if (lt) q.set('pageToken', lt);
+        const l = await getJson(`https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?${q.toString()}`, access, f, 'locations');
+        for (const loc of (Array.isArray(l.locations) ? l.locations : []) as { name?: string; title?: string; metadata?: { placeId?: string } }[]) {
+          if (!loc?.name || !LOCATION_NAME_RE.test(loc.name)) continue;
+          perAccount[a.name]++;
+          if (seen.has(loc.name)) continue;
+          seen.add(loc.name);
+          locations.push({ name: loc.name, title: typeof loc.title === 'string' ? loc.title : '', placeId: typeof loc.metadata?.placeId === 'string' ? loc.metadata.placeId : null, account: a.name });
+        }
+        lt = typeof l.nextPageToken === 'string' ? l.nextPageToken : '';
+        if (!lt) break;
+      }
+    } catch (e) {
+      // A dead token or the project's quota is not about this one account: stop and say so.
+      if (e instanceof GbpError && (e.code === 'revoked' || /:http_429\b/.test(e.message))) throw e;
+      failed.push({ account: a.name, type: a.type, error: (e instanceof Error ? e.message : 'unknown').slice(0, 200) });
     }
   }
-  return out;
+  const byType: Record<string, number> = {};
+  for (const a of accounts) byType[a.type ?? '?'] = (byType[a.type ?? '?'] ?? 0) + 1;
+  console.log('[GBP] discovery', JSON.stringify({ accounts: accounts.length, byType, locations: locations.length, failedAccounts: failed.length, truncated }));
+  if (!locations.length && failed.length && failed.length === accounts.length) throw new GbpError('google', failed[0].error);
+  return { accounts, locations, perAccount, failed, truncated };
+}
+
+/** All locations the signed-in Google user can read, every account and every page (discoverLocations). */
+export async function listLocations(access: string, f: Fetch = fetch): Promise<GbpLocation[]> {
+  return (await discoverLocations(access, f)).locations;
 }
 
 /** Saved choice first, then the location whose Google place equals a business the customer saved, then a single location. */

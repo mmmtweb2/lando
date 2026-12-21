@@ -1,7 +1,10 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Check, Copy, MessageCircle, QrCode } from 'lucide-react';
 import QrModal from '../../../components/QrModal';
-import { requestTextOpen, waShare } from '../../../lib/reviewRequestMsg';
+import ReviewMessageEditor from '../../../components/ReviewMessageEditor';
+import { authFetch } from '../../../lib/api';
+import { openMessageFor, waShare } from '../../../lib/reviewRequestMsg';
+import { useReviewMessage } from '../../../lib/useReviewMessage';
 import { Skeleton } from '../../ui';
 import { KIT } from '../autopilotCopy';
 import { LoadError } from './bits';
@@ -29,14 +32,36 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-export default function ReviewKit({ auto, onBusiness, personal }: { auto: Autopilot; onBusiness: () => void; personal?: ReactNode }) {
+type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
+const norm = (s: string) => s.replace(/["'׳״`.,\-–\s]+/g, '').toLowerCase();
+
+/**
+ * Which saved business the kit's message belongs to (README part 172: the owner's wording is kept per
+ * business): the one with the card's name, otherwise the first with a Google place. null = none saved.
+ */
+function useKitBusiness(fetcher: Fetcher, name: string | null): string | null {
+  const [list, setList] = useState<{ id: string; name: string; google_place_id: string | null }[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetcher('/api/seo/businesses').then((r) => (r.ok ? r.json() : { businesses: [] }))
+      .then((b: { businesses?: { id: string; name: string; google_place_id: string | null }[] }) => { if (live) setList((b.businesses ?? []).filter((x) => !!x.google_place_id)); })
+      .catch(() => { if (live) setList([]); });
+    return () => { live = false; };
+  }, [fetcher]);
+  if (!list.length) return null;
+  return (name ? list.find((b) => norm(b.name) === norm(name)) : undefined)?.id ?? list[0].id;
+}
+
+export default function ReviewKit({ auto, onBusiness, personal, fetcher = authFetch }: { auto: Autopilot; onBusiness: () => void; personal?: ReactNode; fetcher?: Fetcher }) {
   const linkId = useId();
   const msgId = useId();
   const [qr, setQr] = useState(false);
   const { truth } = auto;
   const card = truth.status === 'ok' ? truth.data?.card ?? null : null;
   const link = card?.reviewUrl?.trim() ?? '';
-  const text = card && link ? requestTextOpen(card.name, link) : '';
+  const businessId = useKitBusiness(fetcher, card?.name ?? null);
+  const msg = useReviewMessage(businessId, fetcher);
+  const text = card && link ? openMessageFor(msg.message, card.name, link) : '';
 
   return (
     <section className="dv4-card dv4-kit" aria-labelledby="dv4-kit">
@@ -63,13 +88,14 @@ export default function ReviewKit({ auto, onBusiness, personal }: { auto: Autopi
             </div>
             <div className="dv4-kit-part">
               <label htmlFor={msgId}>{KIT.msgLabel}</label>
-              <textarea id={msgId} className="dv3-a-input" readOnly rows={3} value={text} onFocus={(e) => e.currentTarget.select()} />
+              <textarea id={msgId} className="dv3-a-input" readOnly rows={4} value={text} onFocus={(e) => e.currentTarget.select()} />
               <div className="dv4-kit-actions">
                 <a className="dv3-btn dv3-a-small" href={waShare(text)} target="_blank" rel="noopener noreferrer">
                   <MessageCircle size={16} aria-hidden />{KIT.send}<span className="sr-only"> {KIT.newTab}</span>
                 </a>
                 <CopyButton text={text} label={KIT.copyMsg} />
               </div>
+              {businessId && card && <ReviewMessageEditor state={msg} business={card.name} link={link} skin="v3" />}
             </div>
           </div>
           <p className="dv4-fine">{KIT.fair}</p>

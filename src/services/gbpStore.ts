@@ -8,8 +8,8 @@ export class GbpStoreError extends Error {
 const wrap = (e: { code?: string; message: string }) =>
   e.code === '42P01' ? new GbpStoreError('not_migrated', 'gbp_connections does not exist') : new GbpStoreError('db', e.message);
 
-export interface Connection { email: string; refresh_token_enc: string; location_name: string | null; status: 'active' | 'needs_reconnect' }
-const COLS = 'email, refresh_token_enc, location_name, status';
+export interface Connection { email: string; refresh_token_enc: string; location_name: string | null; status: 'active' | 'needs_reconnect'; last_error?: string | null; connected_at?: string | null }
+const COLS = 'email, refresh_token_enc, location_name, status, last_error, connected_at';
 
 export async function getConnection(email: string): Promise<Connection | null> {
   const { data, error } = await supabase.from('gbp_connections').select(COLS).eq('email', email).maybeSingle();
@@ -59,4 +59,16 @@ export async function markNeedsReconnect(
 export async function deleteConnection(email: string): Promise<void> {
   const { error } = await supabase.from('gbp_connections').delete().eq('email', email);
   if (error) throw wrap(error);
+}
+
+/**
+ * What the last look for the customer's businesses found, when it was not simply "found the chosen one"
+ * (README part 172): kept in last_error so the admin diagnosis shows it. Only on an active connection,
+ * only when it changed, and never throws (the screen that asked must not fail because of this note).
+ */
+export async function noteDiscovery(email: string, prev: string | null | undefined, note: string | null): Promise<void> {
+  if ((prev ?? null) === note) return;
+  // Never overwrite a reason that is not ours (an older connection problem) with "nothing to note".
+  if (note === null && prev && !prev.startsWith('discovery:')) return;
+  try { await supabase.from('gbp_connections').update({ last_error: note ? note.slice(0, 200) : null }).eq('email', email).eq('status', 'active'); } catch { /* note only */ }
 }

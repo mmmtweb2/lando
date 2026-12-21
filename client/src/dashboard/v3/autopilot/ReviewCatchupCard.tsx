@@ -8,9 +8,9 @@ import { CATCHUP } from '../autopilotCopy';
 // published here. The drafts appear in the list below, where the owner approves them.
 
 type Fetcher = typeof authFetch;
-interface Status { available: boolean; count: number; old: number }
+interface Status { available: boolean; count: number; old: number; reason?: 'no_location' | 'location_missing' }
 
-export default function ReviewCatchupCard({ fetcher = authFetch, onDrafted }: { fetcher?: Fetcher; onDrafted: () => void }) {
+export default function ReviewCatchupCard({ fetcher = authFetch, onDrafted, onChooseBusiness }: { fetcher?: Fetcher; onDrafted: () => void; onChooseBusiness?: () => void }) {
   const [s, setS] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -38,6 +38,18 @@ export default function ReviewCatchupCard({ fetcher = authFetch, onDrafted }: { 
   }
 
   const show = !!s?.available && s.old > 0;
+  // README part 172: Google is connected but no business is chosen (or the chosen one is gone): say so.
+  if (!show && !done && s?.reason && onChooseBusiness) {
+    return (
+      <section className="dv4-card dv4-catchup" aria-labelledby="dv4-catchup">
+        <div className="dv4-card-head">
+          <h3 id="dv4-catchup"><span className="dv4-icon" aria-hidden><MessageSquareReply size={20} /></span>{CATCHUP.title}</h3>
+        </div>
+        <p className="dv4-lead">{s.reason === 'location_missing' ? CATCHUP.locationMissing : CATCHUP.noLocation}</p>
+        <div><button type="button" className="dv3-btn" onClick={onChooseBusiness}>{CATCHUP.chooseBusiness}</button></div>
+      </section>
+    );
+  }
   if (!show && !done) return null;
   return (
     <section className="dv4-card dv4-catchup" aria-labelledby="dv4-catchup">

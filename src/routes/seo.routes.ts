@@ -1,6 +1,6 @@
 import { getJourney, postAccountEvent, postActivate, postSetupComplete, putBusiness, putPendingProfile, startJourney } from '../controllers/journey.controller';
 import { approveDraft, approvePositive, dismissDraft, getCatchup, listDrafts, postCatchup, publishDraft } from '../controllers/reviewDrafts.controller';
-import { getBusinessServices, putBusinessServices } from '../controllers/businessServices.controller';
+import { getBusinessReviewMessage, getBusinessServices, putBusinessReviewMessage, putBusinessServices } from '../controllers/businessServices.controller';
 import express, { Router } from 'express';
 import { requireAuth } from '../middleware/auth.middleware';
 import { requireAccountOwner } from '../middleware/actingAccount';
@@ -102,6 +102,8 @@ router.post('/review-drafts/approve-positive', rrLimiter, requireAuth, requirePr
 router.post('/review-drafts/:id/approve', rrLimiter, requireAuth, requireProduct('seo_autopilot'), approveDraft);
 router.get('/businesses/:id/services', rrLimiter, requireAuth, requireProduct('seo_autopilot'), getBusinessServices);
 router.put('/businesses/:id/services', rrLimiter, requireAuth, requireProduct('seo_autopilot'), putBusinessServices);
+router.get('/businesses/:id/review-message', rrLimiter, requireAuth, requireProduct('seo_autopilot'), getBusinessReviewMessage);
+router.put('/businesses/:id/review-message', rrLimiter, requireAuth, requireProduct('seo_autopilot'), putBusinessReviewMessage);
 router.get('/businesses', placesLimiter, requireAuth, requireProduct('seo_autopilot'), getBusinesses);
 router.post('/businesses', placesLimiter, requireAuth, requireProduct('seo_autopilot'), saveBusiness);
 router.delete('/businesses/:id', placesLimiter, requireAuth, requireProduct('seo_autopilot'), deleteBusiness);

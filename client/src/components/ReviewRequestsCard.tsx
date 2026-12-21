@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageCircle, Trash2, Check, QrCode } from 'lucide-react';
 import { authFetch } from '../lib/api';
-import { localPhone, requestText, reviewUrl, waLink } from '../lib/reviewRequestMsg';
+import { localPhone, messageFor, reviewUrl, waLink } from '../lib/reviewRequestMsg';
+import { useReviewMessage } from '../lib/useReviewMessage';
+import ReviewMessageEditor from './ReviewMessageEditor';
 import { signPath } from '../lib/reviewSign';
 
 interface Saved { id: string; name: string; google_place_id: string | null }
@@ -20,7 +22,7 @@ function statusText(i: Item): string {
   return 'נשלחו בקשה ותזכורת';
 }
 
-function Business({ b, onSent, fetcher, plain }: { b: Saved; onSent?: () => void; fetcher: Fetcher; plain: boolean }) {
+function Business({ b, onSent, fetcher, plain, editor }: { b: Saved; onSent?: () => void; fetcher: Fetcher; plain: boolean; editor: boolean }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -31,6 +33,8 @@ function Business({ b, onSent, fetcher, plain }: { b: Saved; onSent?: () => void
   const [draft, setDraft] = useState('');
   const [choosing, setChoosing] = useState<string | null>(null);
   const link = reviewUrl(b.google_place_id!);
+  // README part 172: the owner's own wording (null = ours). The editor lives here unless the kit above already has it.
+  const msg = useReviewMessage(b.id, fetcher);
 
   const load = useCallback(async () => {
     try {
@@ -82,7 +86,7 @@ function Business({ b, onSent, fetcher, plain }: { b: Saved; onSent?: () => void
   async function send(i: Item, service: string | null) {
     // Open WhatsApp first (a popup must start from the click), then remember that it was sent.
     setChoosing(null);
-    window.open(waLink(i.phone, requestText(i.next === 'followup' ? 'followup' : 'first', i.first_name, b.name, link, service)), '_blank', 'noopener,noreferrer');
+    window.open(waLink(i.phone, messageFor(msg.message, i.next === 'followup' ? 'followup' : 'first', i.first_name, b.name, link, service)), '_blank', 'noopener,noreferrer');
     if (await call(`/api/seo/review-requests/${i.id}/sent`, { method: 'POST' })) { onSent?.(); await load(); }
   }
 
@@ -133,6 +137,7 @@ function Business({ b, onSent, fetcher, plain }: { b: Saved; onSent?: () => void
           <span className="text-xs text-slate-500">ללקוחות שמגיעים אליכם: סורקים ומגיעים ישר לכתיבת ביקורת.</span>
         </div>
       )}
+      {editor && <ReviewMessageEditor state={msg} business={b.name} link={link} />}
       {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
       {items && items.length > 0 && (
         <ul className="divide-y divide-slate-100">
@@ -144,7 +149,7 @@ function Business({ b, onSent, fetcher, plain }: { b: Saved; onSent?: () => void
               </div>
               <div className="flex items-center gap-1.5">
                 {(i.next === 'send' || i.next === 'followup') && (
-                  <button type="button" onClick={() => (services.length > 0 ? setChoosing(choosing === i.id ? null : i.id) : void send(i, null))}
+                  <button type="button" onClick={() => (services.length > 0 && !(msg.message && i.next === 'send') ? setChoosing(choosing === i.id ? null : i.id) : void send(i, null))}
                     className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">
                     <MessageCircle size={14} /> {i.next === 'followup' ? 'תזכורת בוואטסאפ' : 'שליחה בוואטסאפ'}
                   </button>
@@ -182,7 +187,7 @@ function Business({ b, onSent, fetcher, plain }: { b: Saved; onSent?: () => void
  * `embedded`: the same list as the second part of the automatic product's review kit (ReviewKit.tsx):
  * no card of its own, and the heading comes from there.
  */
-export default function ReviewRequestsCard({ onSent, fetcher = authFetch, embedded }: { onSent?: () => void; fetcher?: Fetcher; embedded?: { title: string; lead: string } } = {}) {
+export default function ReviewRequestsCard({ onSent, fetcher = authFetch, embedded }: { onSent?: () => void; fetcher?: Fetcher; embedded?: { title: string; lead: string; hasEditor?: boolean } } = {}) {
   const [list, setList] = useState<Saved[] | null>(null);
   useEffect(() => {
     fetcher('/api/seo/businesses').then((r) => (r.ok ? r.json() : { businesses: [] }))
@@ -195,7 +200,7 @@ export default function ReviewRequestsCard({ onSent, fetcher = authFetch, embedd
       <div className="dv4-kit-requests">
         <h4>{embedded.title}</h4>
         <p className="dv4-quiet">{embedded.lead}</p>
-        {list.map((b) => <Business key={b.id} b={b} onSent={onSent} fetcher={fetcher} plain={list.length === 1} />)}
+        {list.map((b) => <Business key={b.id} b={b} onSent={onSent} fetcher={fetcher} plain={list.length === 1} editor={!embedded.hasEditor} />)}
       </div>
     );
   }
@@ -208,7 +213,7 @@ export default function ReviewRequestsCard({ onSent, fetcher = authFetch, embedd
           כדי לא להציק: בקשה אחת ותזכורת אחת בלבד, בהפרש של שבוע. שלחו רק ללקוחות שהיו אצלכם בפועל.
         </p>
       </div>
-      {list.map((b) => <Business key={b.id} b={b} onSent={onSent} fetcher={fetcher} plain={false} />)}
+      {list.map((b) => <Business key={b.id} b={b} onSent={onSent} fetcher={fetcher} plain={false} editor />)}
     </div>
   );
 }

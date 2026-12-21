@@ -446,6 +446,10 @@ export const CATCHUP = {
   busyHint: 'זה יכול לקחת עד דקה.',
   done: (n: number) => (n === 0 ? 'אין תשובות חדשות להכין.' : n === 1 ? 'הכנו תשובה אחת. היא מחכה לאישור שלכם כאן למטה.' : `הכנו ${n} תשובות. הן מחכות לאישור שלכם כאן למטה.`),
   failed: 'לא הצלחנו להכין את התשובות. נסו שוב בעוד כמה דקות.',
+  /** README part 172: connected to Google, but no business chosen yet / the chosen one is gone */
+  noLocation: 'חשבון הגוגל מחובר, אבל עוד לא נבחר העסק שלכם. ברגע שתבחרו אותו, נבדוק אם יש ביקורות ישנות שמחכות לתשובה.',
+  locationMissing: 'העסק שבחרתם כבר לא מופיע בחשבון הגוגל המחובר, ולכן אי אפשר לקרוא את הביקורות שלו. בחרו את העסק שוב.',
+  chooseBusiness: 'בחירת העסק',
 };
 
 /** The screen behind "רוצים לעשות עוד בעצמכם?": optional tasks and the older screens. */

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Card, State } from './adminUi';
 import { PREMIUM_LABEL, STATE_LABEL, day, ils, useAdminData, type Fetcher } from './adminData';
+import GbpDiagnosis from './GbpDiagnosis';
 
 interface Premium { status: 'active' | 'paused' | 'ended'; lastCardUpdate: string | null; monthlyPrice: number | null; note: string | null; expectedBy?: string | null }
 interface Row { email: string; state: string; stage: string; registeredAt: string; lastProgressAt: string; stuck: boolean; source: string; premium: Premium | null; profilePending?: boolean; pendingName?: string | null; activationRequestedAt?: string | null; placeName?: string | null; phone?: string | null }
@@ -79,6 +80,7 @@ export default function SeoUsersTab({ adminFetch }: { adminFetch: Fetcher }) {
   const [onlyPremium, setOnlyPremium] = useState(false);
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
+  const [diagnosing, setDiagnosing] = useState<string | null>(null);
 
   const rows = useMemo(() => (data?.users ?? []).filter((u) =>
     (!state || u.state === state) && (!stage || u.stage === stage) && (!from || u.registeredAt.slice(0, 10) >= from)
@@ -124,8 +126,13 @@ export default function SeoUsersTab({ adminFetch }: { adminFetch: Fetcher }) {
                       ) : <span className="text-slate-300">—</span>}
                     </td>
                     <td className="px-3 py-2"><Contact email={u.email} phone={u.phone} /></td>
-                    <td className="px-3 py-2"><button type="button" onClick={() => setEditing(editing === u.email ? null : u.email)} className="text-xs text-[#2E63F6] underline">{u.premium ? 'עריכה' : 'סמן כפרימיום ידני'}</button></td>
+                    <td className="px-3 py-2">
+                      <button type="button" onClick={() => setEditing(editing === u.email ? null : u.email)} className="text-xs text-[#2E63F6] underline">{u.premium ? 'עריכה' : 'סמן כפרימיום ידני'}</button>
+                      {/* README part 172: per customer, the Google connection at a glance (live, read-only) */}
+                      <button type="button" onClick={() => setDiagnosing(diagnosing === u.email ? null : u.email)} className="mr-3 text-xs text-[#2E63F6] underline" aria-expanded={diagnosing === u.email}>אבחון גוגל</button>
+                    </td>
                   </tr>,
+                  ...(diagnosing === u.email ? [<tr key={`${u.email}-gbp`}><td colSpan={8} className="p-0 border-y border-slate-100"><GbpDiagnosis adminFetch={adminFetch} initialEmail={u.email} autoRun bare /></td></tr>] : []),
                   ...(editing === u.email ? [<tr key={`${u.email}-edit`}><td colSpan={8} className="p-0"><PremiumEditor email={u.email} current={u.premium} adminFetch={adminFetch} onCancel={() => setEditing(null)} onDone={() => { setEditing(null); reload(); }} /></td></tr>] : []),
                 ])}
               </tbody>

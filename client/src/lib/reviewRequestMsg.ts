@@ -1,4 +1,5 @@
 // Texts and links for review requests. The owner sends them from their own WhatsApp.
+import { renderTemplate } from './reviewTemplate';
 
 export const reviewUrl = (placeId: string) => `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
 
@@ -45,4 +46,20 @@ export function reviewsWidget(businessId: string): { src: string; snippet: strin
     snippet: `<iframe src="${src}" title="ביקורות Google" width="100%" height="560" ` +
       `style="border:0;max-width:640px" loading="lazy"></iframe>`,
   };
+}
+
+/**
+ * The message actually sent (README part 172). `custom` is the owner's saved wording (tokens included) or
+ * null for ours. With a custom text: the first request and the forwarded one use it; the single reminder
+ * stays our short reminder (it says "תזכורת", the owner's text is a first request), and the service is
+ * not added (the owner's text says what it says).
+ */
+export function messageFor(custom: string | null, kind: 'first' | 'followup', name: string, business: string, link: string, service?: string | null): string {
+  if (custom && kind === 'first') return renderTemplate(custom, { link, business, customer: name });
+  return requestText(kind, name, business, link, service);
+}
+
+/** The message without a customer name (the kit's ready message, the v2 WhatsApp share). */
+export function openMessageFor(custom: string | null, business: string, link: string): string {
+  return custom ? renderTemplate(custom, { link, business, customer: null }) : requestTextOpen(business, link);
 }

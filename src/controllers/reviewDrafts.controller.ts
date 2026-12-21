@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { DraftError, countQueued, dismiss, listPending, liveTexts, publish } from '../services/reviewAlerts.service';
 import { CatchupError, approve, catchupStatus, runCatchup } from '../services/reviewCatchup.service';
 import { readHeartbeats } from '../services/opsMetrics.service';
+import { getConnection } from '../services/gbpStore';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -88,12 +89,22 @@ function catchupFail(res: Response, e: unknown): void {
   res.status(500).json({ error: 'שגיאה פנימית.' });
 }
 
+/** Why there is nothing to show: an active connection without a chosen business, or with one Google no longer lists. */
+async function catchupBlocker(email: string): Promise<'no_location' | 'location_missing' | null> {
+  const c = await getConnection(email);
+  if (!c || c.status !== 'active') return null;
+  return c.location_name ? 'location_missing' : 'no_location';
+}
+
 /** GET /api/seo/review-catchup — how many unanswered reviews of the last year we could prepare replies for. */
 export async function getCatchup(req: Request, res: Response): Promise<void> {
   if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
   try {
     const s = await catchupStatus(req.authEmail);
-    res.json(s ? { available: true, count: s.count, old: s.old } : { available: false, count: 0, old: 0 });
+    if (s) { res.json({ available: true, count: s.count, old: s.old }); return; }
+    // README part 172: connected to Google but no business chosen (or the chosen one is gone) is said, not hidden.
+    const reason = await catchupBlocker(req.authEmail).catch(() => null);
+    res.json({ available: false, count: 0, old: 0, ...(reason ? { reason } : {}) });
   } catch (e) {
     // The card is optional: any failure just hides it.
     console.error('[REVIEW-CATCHUP] status failed:', e instanceof Error ? e.message.slice(0, 120) : 'unknown');

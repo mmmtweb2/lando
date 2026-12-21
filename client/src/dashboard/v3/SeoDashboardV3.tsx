@@ -390,7 +390,7 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
               <>
                 {/* one order, nothing twice: what waits for you, asking for reviews, the widget */}
                 {auto.preview && <SampleBanner />}
-                <ReviewCatchupCard fetcher={reviewsFetch} onDrafted={() => setDraftsReload((n) => n + 1)} />
+                <ReviewCatchupCard fetcher={reviewsFetch} onDrafted={() => setDraftsReload((n) => n + 1)} onChooseBusiness={() => go('profile')} />
                 <div className="dv4-touch"><ReviewDraftsCard
                   fetcher={reviewsFetch} reload={draftsReload} title={REVIEWS_AREA.draftsTitle} emptyText={REVIEWS_AREA.draftsEmpty} hint={REVIEWS_AREA.draftsHint}
                   empty={(
@@ -403,8 +403,8 @@ function Loaded({ data, bridge }: { data: SeoOverview; bridge: PromoBridge }) {
                   )}
                 /></div>
                 <ReviewKit
-                  auto={auto} onBusiness={() => go('business')}
-                  personal={<ReviewRequestsCard fetcher={reviewsFetch} embedded={{ title: KIT.personalTitle, lead: KIT.personalLead }} />}
+                  auto={auto} onBusiness={() => go('business')} fetcher={reviewsFetch}
+                  personal={<ReviewRequestsCard fetcher={reviewsFetch} embedded={{ title: KIT.personalTitle, lead: KIT.personalLead, hasEditor: true }} />}
                 />
                 <ReviewsEmbed fetcher={reviewsFetch} preview={auto.preview} />
               </>

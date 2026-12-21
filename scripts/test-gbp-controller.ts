@@ -115,7 +115,7 @@ const cfg = gbpOAuthConfig()!;
   r = res(); await gbp.callback(req(undefined, withCookie(otherNonce, { query: { code: 'C', state: other } })), r); assert.equal(conns.length, 2); assert.equal(conns[1].email, 'b@x.co');
   conns.splice(1, 1);
 
-  r = res(); await gbp.status(req('a@x.co'), r); assert.deepEqual(r.body, { enabled: true, connected: true, needsReconnect: false });
+  r = res(); await gbp.status(req('a@x.co'), r); assert.deepEqual(r.body, { enabled: true, connected: true, needsReconnect: false, hasLocation: false });
   r = res(); await gbp.status(req('zz@x.co'), r); assert.equal(r.body.connected, false);
 
   // stats: no connection
