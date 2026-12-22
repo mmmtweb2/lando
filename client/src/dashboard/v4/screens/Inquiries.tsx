@@ -7,6 +7,7 @@ import { row } from '../ia';
 import { Help, MoreOptions, Pill, Row, Screen } from '../ui';
 import { bidi, useToast } from '../ui';
 import { leadLine, leadName } from '../areas/Home';
+import { isAnonymousLead, isNewLead, leadCounts } from '../leads';
 import type { V4Lead } from '../types';
 
 // עוד › פניות (actions.md 2.5): every inquiry with the three ways back (call, WhatsApp, email) and
@@ -21,11 +22,14 @@ function LeadRow({ l }: { l: V4Lead }) {
   const [busy, setBusy] = useState(false);
   const name = leadName(l);
   const done = !!l.contacted_at;
+  const fresh = isNewLead(l);
+  // a click on the site's WhatsApp / phone button carries no number: there is no one to call back, only "טופל"
+  const anon = isAnonymousLead(l);
   const toggle = async () => {
     setBusy(true);
     const e = await setLeadContacted(l, !done);
     setBusy(false);
-    toast(e ?? (done ? 'הסימון הוסר' : 'סומן: חזרתם ללקוח'));
+    toast(e ?? (done ? 'הסימון הוסר' : anon ? 'סומן: טופל' : 'סומן: חזרתם ללקוח'));
   };
   let when = '';
   try { when = new Date(l.created_at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' }); } catch { /* no date */ }
@@ -34,7 +38,7 @@ function LeadRow({ l }: { l: V4Lead }) {
       <div className="v4-lead-top">
         <span className="v4-dot" aria-hidden>{name.charAt(0)}</span>
         <span className="v4-grow">
-          <span className="v4-t">{bidi(name)}{!done && <span className="v4-new">חדשה</span>}</span>
+          <span className="v4-t">{bidi(name)}{fresh && <span className="v4-new">חדשה</span>}</span>
           <span className="v4-s">{HOW[l.kind]} · <time dateTime={l.created_at} title={when}>{relTime(l.created_at)}</time>{l.page_name ? bidi(` · ${l.page_name}`) : ''}</span>
           {l.message && <span className="v4-msg">{bidi(leadLine(l))}</span>}
           {!l.phone && !l.email && <span className="v4-s">{leadLine(l)}. גוגל והאתר לא מעבירים את המספר בלחיצה כזו.</span>}
@@ -48,8 +52,11 @@ function LeadRow({ l }: { l: V4Lead }) {
           </a>
         )}
         {l.email && <a className="v4-btn v4-sec v4-sm" href={`mailto:${l.email}`}><Mail size={18} aria-hidden />מייל<span className="sr-only"> ל{name}</span></a>}
+        {/* unmarked: an outline button that says what it does; marked: a green state, and a tap undoes it */}
         <button type="button" className="v4-btn v4-sm v4-done" aria-pressed={done} disabled={busy} onClick={() => void toggle()}>
-          <Check size={18} aria-hidden />{done ? 'חזרתי ללקוח' : 'סימון: חזרתי ללקוח'}
+          {done
+            ? <>{anon ? 'טופל' : 'חזרתם ללקוח'}<Check size={18} aria-hidden /><span className="v4-undo">ביטול</span></>
+            : anon ? 'סימון כטופל' : 'סימון: חזרתי ללקוח'}
         </button>
       </div>
     </li>
@@ -60,9 +67,9 @@ export default function Inquiries() {
   const { leads, leadsSummary, leadsFailed, reloadLeads, go, product, site, member } = useV4();
   const [only, setOnly] = useState<'all' | 'new'>('all');
   const r = row('more.inquiries');
-  const list = useMemo(() => (leads ?? []).filter((l) => only === 'all' || !l.contacted_at), [leads, only]);
-  const fresh = (leads ?? []).filter((l) => !l.contacted_at).length;
-  const week = (leads ?? []).filter((l) => Date.now() - new Date(l.created_at).getTime() < 7 * 864e5).length;
+  const list = useMemo(() => (leads ?? []).filter((l) => only === 'all' || isNewLead(l)), [leads, only]);
+  // the one definition of "new" (leads.ts), the same as the home and the עוד row
+  const { week, fresh } = leadCounts(leads);
 
   return (
     <Screen title={r.label} sub={r.desc} backLabel="חזרה לעוד" onBack={() => go({ tab: 'more' })}>
@@ -93,7 +100,7 @@ export default function Inquiries() {
           </div>
         )}
         {list.length > 0 && <ul className="v4-card v4-leads" aria-label="הפניות">{list.map((l) => <LeadRow key={`${l.kind}-${l.id}`} l={l} />)}</ul>}
-        {leads && leads.length > 0 && only === 'new' && list.length === 0 && <p className="v4-sub v4-center">חזרתם לכל הלקוחות. כל הכבוד.</p>}
+        {leads && leads.length > 0 && only === 'new' && list.length === 0 && <p className="v4-sub v4-center">אין פניות חדשות. חזרתם לכל מי שפנה השבוע.</p>}
 
         <MoreOptions>
           <ul className="v4-card v4-rows">
@@ -105,7 +112,7 @@ export default function Inquiries() {
             </li>
             {product === 'seo' && !member && <Row id="site.external" icon={Code2} onClick={() => go({ tab: 'site', screen: 'external' })} />}
           </ul>
-          {fresh > 0 && <p className="v4-sub v4-mt"><Pill tone="info">{fresh} חדשות</Pill> פנייה נשארת "חדשה" עד שתסמנו "חזרתי ללקוח".</p>}
+          {fresh > 0 && <p className="v4-sub v4-mt"><Pill tone="info">{fresh} חדשות</Pill> פנייה נחשבת "חדשה" שבוע מרגע שהגיעה, או עד שתסמנו "חזרתי ללקוח".</p>}
         </MoreOptions>
       </div>
     </Screen>

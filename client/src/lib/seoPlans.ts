@@ -43,11 +43,11 @@ export function planLabel(cycle: SeoCycle, withPage: boolean): string {
 
 export type AddonPageStatus = 'published' | 'frozen' | 'draft' | null;
 
-/** One plain line about the included landing page, or '' when the plan has none. */
+/** One plain line about the included site, or '' when the plan has none (README part 179: "אתר", "פתוח ללקוחות"). */
 export function pageLine(page: { included: boolean; pageId: string | null; status: string | null } | null | undefined): string {
   if (!page?.included) return '';
-  if (!page.pageId) return 'דף הנחיתה שכלול במנוי עדיין לא נוצר. אפשר ליצור אותו ולפרסם בלי לממש קרדיט דף.';
-  if (page.status === 'published') return 'דף הנחיתה שכלול במנוי באוויר.';
-  if (page.status === 'frozen') return 'דף הנחיתה שכלול במנוי מוקפא. הוא חוזר לאוויר כשהמנוי פעיל שוב, והתוכן והפניות נשמרים.';
-  return 'דף הנחיתה שכלול במנוי מוכן לעריכה ולפרסום.';
+  if (!page.pageId) return 'האתר שכלול במנוי עדיין לא נוצר. אפשר ליצור אותו ולפרסם בלי לממש קרדיט.';
+  if (page.status === 'published') return 'האתר שכלול במנוי פתוח ללקוחות.';
+  if (page.status === 'frozen') return 'האתר שכלול במנוי מוסתר מלקוחות. הוא נפתח שוב כשהמנוי פעיל, והתוכן והפניות נשמרים.';
+  return 'האתר שכלול במנוי מוכן לעריכה ולפרסום.';
 }

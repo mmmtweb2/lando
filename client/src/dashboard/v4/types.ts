@@ -61,8 +61,10 @@ export interface V4Props {
   onIntro: () => void;
   /** team access: the account switcher, when this person can open another account */
   switcher: ReactNode | null;
-  /** the existing settings content (subscription, team, password, support, delete account), as it is */
+  /** the existing settings content (subscription, password), as it is */
   settingsScreen: ReactNode;
+  /** README part 179: "מחיקת החשבון" with its existing confirmation, shown under "עוד אפשרויות" in the settings (null for a member) */
+  deleteAccount?: ReactNode | null;
   /** the existing credits content (balance, credits, white label, referral), as it is */
   creditsScreen: ReactNode;
   /** referral card (pages product) */

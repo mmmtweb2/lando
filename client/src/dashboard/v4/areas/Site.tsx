@@ -21,7 +21,7 @@ import ServicesSheet from '../sheets/ServicesSheet';
 import SiteContactSheet from '../sheets/SiteContactSheet';
 import { setBusinessSite, setSitePaused } from '../sheets/siteActions';
 import { monthInquiries } from '../sheets/siteStats';
-import { useSitePage } from '../sheets/useSitePage';
+import { heroImageOf, useSitePage } from '../sheets/useSitePage';
 import '../sheets/sheets.css';
 
 const RENEWAL_NOTICE_DAYS = 30;
@@ -51,6 +51,19 @@ function sheetFromUrl(): SheetId {
     window.history.replaceState(window.history.state, '', window.location.pathname + (s ? `?${s}` : '') + window.location.hash);
     return v;
   } catch { return null; }
+}
+
+/**
+ * README part 179: the head shows the site itself: its opening photo, cropped; else its logo; else the first letter.
+ * The photo is read from the site (GET /api/landing/:slug); a photo that does not load falls back the same way.
+ */
+function SiteThumb({ site }: { site: V4Page }) {
+  const { load } = useSitePage(site.slug);
+  const [broken, setBroken] = useState<string | null>(null);
+  const hero = load.status === 'ok' ? heroImageOf(load.page) : null;
+  if (hero && broken !== hero) return <img className="v4-pv-thumb" data-kind="hero" src={hero} alt="" onError={() => setBroken(hero)} />;
+  if (site.logo_url && broken !== site.logo_url) return <img className="v4-pv-thumb" data-kind="logo" src={site.logo_url} alt="" onError={() => setBroken(site.logo_url)} />;
+  return <span className="v4-pv-thumb" data-kind="letter" aria-hidden>{site.business_name.charAt(0)}</span>;
 }
 
 /** GX-07: the confirmation, which first reads whether this site already is the business's site. */
@@ -261,7 +274,7 @@ export default function SiteArea() {
             </div>
             <div className={`v4-pv${site.paused_at ? ' v4-pv-paused' : ''}`} aria-label={`האתר ${site.business_name}`}>
               <div className="v4-pv-hero">
-                {site.logo_url ? <img src={site.logo_url} alt="" /> : <span aria-hidden>{site.business_name.charAt(0)}</span>}
+                <SiteThumb site={site} />
                 <b>{site.business_name}</b>
                 <span dir="ltr">{publicPageLabel(site.slug, site.subdomain)}</span>
               </div>

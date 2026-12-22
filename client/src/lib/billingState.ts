@@ -40,7 +40,7 @@ export function dateHe(iso: string | null | undefined): string {
 }
 
 const fmtILS = (n: number) => `₪${Math.round(n).toLocaleString('en-US')}`;
-const STOPS = 'הפוסטים והתשובות לביקורות ייעצרו, ודף הנחיתה הכלול יוקפא (התוכן והפניות נשמרים)';
+const STOPS = 'הפוסטים והתשובות לביקורות ייעצרו, והאתר הכלול יוסתר מלקוחות (התוכן והפניות נשמרים)';
 
 /**
  * The wording of a state. `price` = what the next monthly charge will be (monthly only); `renews` = false

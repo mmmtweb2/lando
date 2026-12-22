@@ -35,8 +35,8 @@ assert.equal(planLabel('month', false), 'מנוי חודשי');
 assert.equal(pageLine(null), '');
 assert.equal(pageLine({ included: false, pageId: null, status: null }), '');
 assert.match(pageLine({ included: true, pageId: null, status: null }), /עדיין לא נוצר/);
-assert.match(pageLine({ included: true, pageId: 'p', status: 'published' }), /באוויר/);
-assert.match(pageLine({ included: true, pageId: 'p', status: 'frozen' }), /מוקפא/);
+assert.match(pageLine({ included: true, pageId: 'p', status: 'published' }), /פתוח ללקוחות/);
+assert.match(pageLine({ included: true, pageId: 'p', status: 'frozen' }), /מוסתר מלקוחות/);
 assert.match(pageLine({ included: true, pageId: 'p', status: 'draft' }), /מוכן לעריכה/);
 
 // no ranking promise in the helper texts

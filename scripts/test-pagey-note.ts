@@ -229,7 +229,7 @@ assert.equal(buildPageyNote(pages({ failed: true })), null, 'failed to load: no 
   assert.equal(lead.state, 'attention');
   assert.equal(lead.mood, 'pointing');
   assert.equal(lead.ask?.id, 'reply_inquiry');
-  assert.match(lead.done[0], /פנייה חדשה/, 'only the inquiry from this week');
+  assert.match(lead.done[0], /הביא לכם פנייה בשבוע/, 'only the inquiry from this week');
   const oldLead = buildPageyNote(pages({ leads: [{ created_at: ago(20) }] }))!;
   assert.equal(oldLead.ask, null);
   assert.ok(!/פני/.test(oldLead.done.join(' ')));
