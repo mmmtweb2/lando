@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Grid2x2, House, Globe, Star, type LucideIcon } from 'lucide-react';
 import { LandoMark } from '../../components/Lando';
 import { authFetch } from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 import type { LeadsSummary } from '../../components/LeadsTable';
 import { useSeoOverview } from '../useSeoOverview';
 import { useAutopilot } from '../v3/autopilot/useAutopilot';
@@ -14,6 +15,7 @@ import { HOME, queryFor, routeFromQuery, sameRoute, type Route } from './routing
 import { chooseOld, readLarge, writeLarge } from './prefs';
 import { ToastHost } from './ui';
 import { parseMeStatus, type MeStatus } from './me';
+import { homeGreeting, ownerFirstName } from './greeting';
 import type { SeoData, V4Ctx, V4Lead, V4Page, V4Props } from './types';
 import HomeArea from './areas/Home';
 import SiteArea from './areas/Site';
@@ -165,6 +167,7 @@ function SeoLoader({ base }: { base: Omit<V4Ctx, 'seo'> }) {
 const TAB_LABEL: Record<TabId, string> = Object.fromEntries(TABS.map((t) => [t.id, t.label])) as Record<TabId, string>;
 
 function Frame({ ctx }: { ctx: V4Ctx }) {
+  const { user } = useAuth();
   const { route, go, seo, product } = ctx;
   const h1 = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
@@ -186,7 +189,8 @@ function Frame({ ctx }: { ctx: V4Ctx }) {
   const badge = seo && seo.pendingReplies > 0 ? seo.pendingReplies : 0;
   const biz = (seo?.auto.truth.status === 'ok' ? seo.auto.truth.data?.card.name : null) || ctx.site?.business_name || ctx.pages[0]?.business_name || '';
   const navHref = (t: TabId) => window.location.pathname + queryFor(window.location.search, { tab: t, screen: null, site: null });
-  const title = route.tab === 'home' ? (biz ? `שלום, ${biz}` : TAB_TITLE.home) : route.tab === 'site' && ctx.pages.length > 1 && !ctx.site ? 'האתרים שלי' : TAB_TITLE[route.tab];
+  // README part 179: the owner's first name, else "שלום!" (the business name is already in the header)
+  const title = route.tab === 'home' ? homeGreeting(ownerFirstName(user?.user_metadata)) : route.tab === 'site' && ctx.pages.length > 1 && !ctx.site ? 'האתרים שלי' : TAB_TITLE[route.tab];
 
   return (
     <Ctx.Provider value={ctx}>

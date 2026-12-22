@@ -16,6 +16,7 @@ import { MoreOptions, Row, Rows, Screen, SecH, Sheet, useToast } from '../ui';
 import Inquiries from '../screens/Inquiries';
 import { allEmailsOff, parseEmailPrefs, type EmailPrefItem } from '../me';
 import { pauseLine } from '../replies';
+import { leadCounts } from '../leads';
 import { teamApi, TeamApiError } from '../../../lib/team';
 import { getActingAccount } from '../../../lib/actingAccount';
 
@@ -128,6 +129,8 @@ function Settings_() {
             <Row id="more.loginemail" icon={AtSign} disabled pill={{ tone: 'info', text: 'בקרוב' }} />
           </Rows>
         )}
+        {/* README part 179: deleting the account is not a main-list action; it keeps its own confirmation dialog */}
+        {!member && ctx.deleteAccount && <MoreOptions><div className="v4-legacy">{ctx.deleteAccount}</div></MoreOptions>}
       </div>
       <Sheet open={emails && !!ep.items} title={row('more.emails').label} onClose={() => setEmails(false)}>
         <p className="v4-lead">בחרו אילו מיילים יגיעו אליכם. הכנת התשובות והפוסטים ממשיכה גם בלי מיילים.</p>
@@ -219,8 +222,8 @@ export default function MoreArea() {
     );
   }
 
-  const fresh = (leads ?? []).filter((l) => !l.contacted_at).length;
-  const week = (leads ?? []).filter((l) => Date.now() - new Date(l.created_at).getTime() < 7 * 864e5).length;
+  // the one definition of "new" (leads.ts), the same as the home and the inquiries screen
+  const { week, fresh } = leadCounts(leads);
   const actWeek = seo?.auto.activity.status === 'ok' ? seo.auto.activity.data.filter((a) => Date.now() - new Date(a.createdAt).getTime() < 7 * 864e5).length : null;
 
   return (

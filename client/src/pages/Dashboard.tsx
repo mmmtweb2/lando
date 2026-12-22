@@ -1227,6 +1227,25 @@ export default function Dashboard() {
         <button type="button" onClick={() => switchAccount(null)}>חזרה לחשבון שלי</button>
       </div>
     ) : null;
+    // README part 179: the new dashboard shows account deletion under "עוד אפשרויות" in its settings, with the same
+    // confirmation dialog (overlays). "ביטול המנוי" stays visible, in the subscription card.
+    const deleteAccountV4 = shared ? null : (
+      <div className="rounded-2xl border border-red-200 bg-red-50/60 p-5 flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-base font-semibold text-red-800">מחיקת החשבון</span>
+          <span className="text-sm text-red-800 leading-relaxed max-w-md">
+            מוחק לצמיתות את כל האתרים, הפניות והיתרה (קרדיטים ואתרים שלא נוצלו). אם יש לכם מנוי לקידום בגוגל, הוא יבוטל והחיבור לכרטיס בגוגל ינותק. אי אפשר לשחזר. חשבוניות ותשלומי עבר נשמרים לצורכי הנהלת חשבונות.
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => { setDeleteConfirmText(''); setDeleteAccountError(null); setShowDeleteAccount(true); }}
+          className="flex-shrink-0 min-h-[48px] rounded-xl border border-red-300 bg-white px-4 py-2 text-base font-semibold text-red-700 hover:bg-red-50 transition"
+        >
+          מחיקת החשבון שלי
+        </button>
+      </div>
+    );
     const settingsV4 = shared ? (
       <div className="flex flex-col gap-4">
         <div className={`${surface} p-5 flex flex-col gap-2`}>
@@ -1244,21 +1263,6 @@ export default function Dashboard() {
         <RatingAsk variant="settings" />
         {hasSeo && <section className="dsh-section" aria-label="המנוי לקידום בגוגל"><SeoSubscriptionCard /></section>}
         <SetPasswordCard />
-        <div className="rounded-2xl border border-red-200 bg-red-50/60 p-5 flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-base font-semibold text-red-800">מחיקת החשבון</span>
-            <span className="text-sm text-red-800 leading-relaxed max-w-md">
-              מוחק לצמיתות את כל האתרים, הפניות והיתרה (קרדיטים ואתרים שלא נוצלו). אם יש לכם מנוי לקידום בגוגל, הוא יבוטל והחיבור לכרטיס בגוגל ינותק. אי אפשר לשחזר. חשבוניות ותשלומי עבר נשמרים לצורכי הנהלת חשבונות.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => { setDeleteConfirmText(''); setDeleteAccountError(null); setShowDeleteAccount(true); }}
-            className="flex-shrink-0 min-h-[48px] rounded-xl border border-red-300 bg-white px-4 py-2 text-base font-semibold text-red-700 hover:bg-red-50 transition"
-          >
-            מחיקת החשבון שלי
-          </button>
-        </div>
       </div>
     );
     const creditsV4 = shared ? null : <div className="flex flex-col gap-4">{creditsInner}</div>;
@@ -1286,7 +1290,7 @@ export default function Dashboard() {
           onDeletePage={(id) => { void deleteFromV4(id); }} onRenewPage={handleRenewPage} onToggleOptOut={handleRenewalOptOut}
           openCredits={openCredits} openBundles={openBundles} onLogout={handleLogout} onIntro={intro.openDeck}
           switcher={sharedAccounts.length > 0 ? <AccountSwitcher accounts={sharedAccounts} current={acting} onChange={switchAccount} /> : null}
-          settingsScreen={settingsV4} creditsScreen={creditsV4}
+          settingsScreen={settingsV4} deleteAccount={deleteAccountV4} creditsScreen={creditsV4}
           referral={!shared && portalUser ? <ReferralCard user={portalUser} /> : null}
           overlays={(
             <>

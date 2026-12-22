@@ -274,7 +274,7 @@ export const ROWS: RowDef[] = [
 
   // ── עוד ─────────────────────────────────────────────────────────────────────────────
   {
-    id: 'more.inquiries', tab: 'more', label: 'פניות', desc: 'מי פנה, מתי ואיך לחזור אליו', opens: 'screen', place: 'main', products: BOTH, caps: ['P54', 'P55', 'P56'],
+    id: 'more.inquiries', tab: 'more', label: 'פניות', desc: 'מי פנה, מתי ואיך לחזור אליהם', opens: 'screen', place: 'main', products: BOTH, caps: ['P54', 'P55', 'P56'],
     help: 'נספרים לקוחות שהתקשרו, שלחו וואטסאפ או מילאו טופס דרך האתר או הכרטיס בגוגל. הוראות הגעה לא נספרות כפנייה. נתוני גוגל מגיעים באיחור של כיומיים.', helpName: 'מה נספר כפנייה',
   },
   { id: 'more.automation', tab: 'more', label: 'מה Pagey עושה לבד', desc: 'פוסטים, תשובות לביקורות, האתר בגוגל', opens: 'screen', place: 'main', products: SEO, caps: ['P23'] },

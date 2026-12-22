@@ -24,6 +24,7 @@ import { useReviewStats } from '../stats';
 import { NoCardRows, isManualTruth } from '../screens/NoCard';
 import { endNotice, type Entitlement } from '../me';
 import { taskCopy } from '../task';
+import { inLeadWeek, isNewLead, leadCounts } from '../leads';
 import type { V4Lead } from '../types';
 import ColorsSheet from '../sheets/ColorsSheet';
 import ServicesSheet from '../sheets/ServicesSheet';
@@ -117,8 +118,9 @@ export default function HomeArea() {
   const reviews = useReviewStats(seo);
   const biz = useSavedBusiness(seo?.reviewsFetch ?? authFetch, auto?.truth.status === 'ok' ? auto.truth.data?.card.name ?? null : null);
 
-  const weekLeads = useMemo(() => (leads ?? []).filter((l) => inWeek(l.created_at)), [leads]);
-  const fresh = weekLeads.filter((l) => !l.contacted_at).length;
+  // the one definition of "new" (leads.ts): the task, this card, the עוד row and the inquiries screen agree
+  const weekLeads = useMemo(() => (leads ?? []).filter((l) => inLeadWeek(l)), [leads]);
+  const { fresh } = leadCounts(leads);
 
   // ── the promotion product: its setup comes first, on the home (README part 149) ──
   if (seo) {
@@ -202,6 +204,9 @@ export default function HomeArea() {
     cta: 'חיבור הכרטיס בגוגל', onClick: () => go({ tab: 'google' }),
   } : null;
 
+  // the task card shows the inquiries (no override above it): the card below then lists them without a headline
+  const inqTask = !consent && !manualTask && note?.ask?.id === 'reply_inquiry';
+
   // ── status chips ──
   const siteState = !site ? { text: pages.length > 1 ? `${pages.length} אתרים` : 'עוד אין אתר', tone: 'info' as const }
     : site.paused_at && site.status !== 'frozen' ? { text: 'מוסתר מלקוחות', tone: 'warn' as const }
@@ -255,7 +260,7 @@ export default function HomeArea() {
 
       <div className="v4-home-grid">
         <div>
-          <Task note={note} onAct={act} override={consent ?? manualTask} counts={{ pendingReplies: seo?.pendingReplies ?? 0, newLeads: weekLeads.length }} />
+          <Task note={note} onAct={act} override={consent ?? manualTask} counts={{ pendingReplies: seo?.pendingReplies ?? 0, newLeads: fresh }} />
           <div className="v4-status" data-pages={product === 'pages' ? 'true' : undefined} data-row="home.status">
             {product === 'seo' && (
               <a className="v4-card v4-st" href="?area=google" onClick={(e) => { e.preventDefault(); go({ tab: 'google' }); }}>
@@ -280,8 +285,15 @@ export default function HomeArea() {
             )}
           </div>
 
-          {/* H-13: the number leads to the list behind it */}
-          <div className="v4-card v4-inq" data-row="home.inquiries">
+          {/* H-13: the number leads to the list behind it. README part 179: when the task above is already about the
+              inquiries, the card does not repeat its count: only the latest ones, and the way to the list */}
+          <div className="v4-card v4-inq" data-row="home.inquiries" data-compact={inqTask ? 'true' : undefined}>
+            {inqTask ? (
+              <div className="v4-inq-head">
+                <h2 className="v4-inq-mini">הפניות האחרונות</h2>
+                <button type="button" className="v4-linkbtn" onClick={() => go({ tab: 'more', screen: 'inquiries' })}>לכל הפניות<ChevronLeft size={18} aria-hidden /></button>
+              </div>
+            ) : (
             <div className="v4-inq-head">
               <button type="button" className="v4-inq-main" onClick={() => go({ tab: 'more', screen: 'inquiries' })}
                 aria-label={`${weekLeads.length ? `${weekLeads.length} ${inq.label}` : 'השבוע עוד לא פנו אליכם'}${fresh ? `, ${fresh} חדשות` : ''}. לרשימת הפניות`}>
@@ -294,10 +306,14 @@ export default function HomeArea() {
               </button>
               <Help r={inq} />
             </div>
-            {weekLeads.slice(0, 2).map((l) => (
+            )}
+            {weekLeads.slice(0, inqTask ? 3 : 2).map((l) => (
               <div key={`${l.kind}-${l.id}`} className="v4-inq-row">
                 <span className="v4-dot" aria-hidden>{leadName(l).charAt(0)}</span>
-                <span className="v4-grow"><span className="v4-t">{bidi(leadName(l))}</span><span className="v4-s">{bidi(`${leadLine(l)} · ${relTime(l.created_at)}`)}</span></span>
+                <span className="v4-grow">
+                  <span className="v4-t">{bidi(leadName(l))}{inqTask && isNewLead(l) && <span className="v4-new">חדשה</span>}</span>
+                  <span className="v4-s">{bidi(`${leadLine(l)} · ${relTime(l.created_at)}`)}</span>
+                </span>
               </div>
             ))}
             {ctx.leadsFailed && <p className="v4-sub" role="status">לא הצלחנו לטעון את הפניות כרגע.</p>}

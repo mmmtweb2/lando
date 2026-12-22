@@ -10,6 +10,7 @@
 // page): the note says that the owner does it, and offers no button.
 
 import type { Activity, Automation, GbpStatus, Post } from '../v3/autopilot/types';
+import { leadCounts } from '../v4/leads';
 
 export type NoteMood = 'working' | 'success' | 'pointing' | 'question' | 'waving';
 
@@ -68,7 +69,8 @@ export interface PromoNoteInput {
   pendingReplies: number | null;
   gbp: GbpStatus | null;
   /** the inquiries list (only the dates are read); null = unknown */
-  leads: { created_at: string }[] | null;
+  /** contacted_at: the owner's "חזרתי ללקוח" mark (v4); a marked inquiry is not new (v4/leads.ts) */
+  leads: { created_at: string; contacted_at?: string | null }[] | null;
   /** review requests sent this calendar month; null = unknown */
   reviewRequestsThisMonth: number | null;
   /**
@@ -85,7 +87,7 @@ export interface PagesNoteInput {
   /** the pages could not be loaded */
   failed: boolean;
   pages: { status: 'draft' | 'published' | 'frozen' | null; view_count?: number | null; cta_click_count?: number | null }[];
-  leads: { created_at: string }[];
+  leads: { created_at: string; contacted_at?: string | null }[];
 }
 
 export type NoteInput = PromoNoteInput | PagesNoteInput;
@@ -162,7 +164,7 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
   const notOpen = !!a && !a.live;
   const paused = ownerPaused(a);
   const postWaits = !!a && a.live && a.postsMode === 'approve' && (d.posts ?? []).some((p) => p.status === 'scheduled');
-  const newLeads = (d.leads ?? []).filter((l) => inWeek(l.created_at, d.now)).length;
+  const newLeads = leadCounts(d.leads, d.now).fresh;
 
   // The one thing left, most urgent first. A member never gets an owner-only action.
   let ask: NoteAsk | null = null;
@@ -216,7 +218,7 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
 /** The older promotion screens: no activity log, nothing published by itself. Only the one thing left. */
 function legacyNote(d: PromoNoteInput): PageyNote {
   const lost = gbpLost(d.gbp);
-  const newLeads = (d.leads ?? []).filter((l) => inWeek(l.created_at, d.now)).length;
+  const newLeads = leadCounts(d.leads, d.now).fresh;
   let ask: NoteAsk | null = null;
   let tail: string | null = null;
   if (lost) {
@@ -240,7 +242,7 @@ function pagesNote(d: PagesNoteInput): PageyNote | null {
   if (d.failed) return null;
   const published = d.pages.filter((p) => p.status === 'published');
   const drafts = d.pages.filter((p) => p.status === 'draft');
-  const newLeads = d.leads.filter((l) => inWeek(l.created_at, d.now)).length;
+  const { week: weekLeads, fresh: newLeads } = leadCounts(d.leads, d.now);
 
   if (d.pages.length === 0) {
     return d.member
@@ -250,7 +252,7 @@ function pagesNote(d: PagesNoteInput): PageyNote | null {
 
   // What is true: the page is live, and what it brought. These are counters from the pages themselves.
   const done: string[] = [];
-  if (newLeads) done.push(count(newLeads, 'האתר הביא לכם פנייה חדשה בשבוע האחרון.', (k) => `האתרים הביאו לכם ${k} פניות חדשות בשבוע האחרון.`));
+  if (weekLeads) done.push(count(weekLeads, 'האתר הביא לכם פנייה בשבוע האחרון.', (k) => `האתרים הביאו לכם ${k} פניות בשבוע האחרון.`));
   if (published.length) {
     const views = published.reduce((s, p) => s + (p.view_count ?? 0), 0);
     const clicks = published.reduce((s, p) => s + (p.cta_click_count ?? 0), 0);
