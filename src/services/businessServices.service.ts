@@ -2,6 +2,7 @@
 // Owner-scoped: every call checks the business belongs to the caller.
 
 import { supabase } from '../config/supabase';
+import { checkTemplate } from '../shared/reviewTemplate';
 
 export const MAX_SERVICES = 8;
 export const MAX_SERVICE_LEN = 40;
@@ -58,4 +59,40 @@ export async function setServices(email: string, businessId: string, input: unkn
     throw new Error(`setServices: ${error.message}`);
   }
   return list;
+}
+
+// ── The owner's own review-request wording (README part 172, migration 063) ──
+// One fixed text per business, in seo_business_services.review_message. null = our default text.
+
+export class ReviewMessageError extends Error {
+  constructor(public readonly code: 'invalid' | 'not_found' | 'not_migrated', public readonly hebrew: string = '') { super(code); }
+}
+
+const noColumn = (m?: string) => /review_message|42703|schema cache|does not exist|PGRST20[45]/i.test(m ?? '');
+
+/** The saved text, or null for the default. Before migration 063: always null. */
+export async function getReviewMessage(email: string, businessId: string): Promise<string | null> {
+  if (!(await ownsBusiness(email, businessId))) throw new ReviewMessageError('not_found');
+  const { data, error } = await supabase.from('seo_business_services').select('review_message').eq('business_id', businessId).maybeSingle();
+  if (error) { if (noColumn(error.message)) return null; throw new Error(`getReviewMessage: ${error.message}`); }
+  const raw = (data as { review_message?: unknown } | null)?.review_message;
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const c = checkTemplate(raw);
+  return c.ok ? c.text : null; // a stored text that no longer passes the rules falls back to the default
+}
+
+/** Saves the owner's text (checked again here), or clears it with null / "" ("חזרה לנוסח המקורי"). */
+export async function setReviewMessage(email: string, businessId: string, input: unknown): Promise<{ message: string | null; appendedLink: boolean }> {
+  let message: string | null = null;
+  let appendedLink = false;
+  if (input !== null && input !== undefined && !(typeof input === 'string' && !input.trim())) {
+    const c = checkTemplate(input);
+    if (!c.ok) throw new ReviewMessageError('invalid', c.error);
+    message = c.text; appendedLink = c.appendedLink;
+  }
+  if (!(await ownsBusiness(email, businessId))) throw new ReviewMessageError('not_found');
+  const { error } = await supabase.from('seo_business_services')
+    .upsert({ business_id: businessId, review_message: message, updated_at: new Date().toISOString() }, { onConflict: 'business_id' });
+  if (error) { if (noColumn(error.message)) throw new ReviewMessageError('not_migrated'); throw new Error(`setReviewMessage: ${error.message}`); }
+  return { message, appendedLink };
 }

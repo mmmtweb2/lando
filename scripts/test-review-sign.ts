@@ -3,11 +3,13 @@
 import assert from 'node:assert/strict';
 import { CARDS_PER_SHEET, SIGN, displayUrl, nameSizePt, pickLogo, signFooter, signPath } from '../client/src/lib/reviewSign';
 import { reviewUrl } from '../client/src/lib/reviewRequestMsg';
+import { GATING_RE, INCENTIVE_RE } from '../client/src/lib/reviewTemplate';
 
 // Google's review policy: no incentive and no "only if happy" gating, on every text of the sign.
 const all = Object.values(SIGN).join(' ');
-assert.ok(!/(הנחה|מתנה|פרס|הגרלה|קופון|זיכוי|בתמורה|מבצע)/.test(all), 'no incentive wording');
-assert.ok(!/(רק אם|אם הייתם מרוצים|אם אהבתם|5 כוכבים|חמישה כוכבים)/.test(all), 'no gating or star-asking wording');
+// The same two checks the owner's own review message passes (README part 172).
+assert.ok(!INCENTIVE_RE.test(all), 'no incentive wording');
+assert.ok(!GATING_RE.test(all), 'no gating or star-asking wording');
 assert.ok(SIGN.lead.includes('סרקו'), 'plural address');
 
 assert.equal(signFooter('  קפה נעמי '), 'בתודה, קפה נעמי');

@@ -60,10 +60,15 @@ export default function BusinessCardScreen({ auto, onSettings, onProfile, onList
       <div className="dv3-block"><p>{CARD.connectOff}</p></div>
     ) : canRead ? (
       syncError ? (
-        <div className="dv3-a-msg dv3-a-msg-error" role="alert">
-          <p>{syncError}</p>
-          <button type="button" className="dv3-btn dv3-btn-ghost dv3-a-small" onClick={retrySync}>{RETRY}</button>
-        </div>
+        <>
+          <div className="dv3-a-msg dv3-a-msg-error" role="alert">
+            <p>{syncError}</p>
+            <button type="button" className="dv3-btn dv3-btn-ghost dv3-a-small" onClick={retrySync}>{RETRY}</button>
+          </div>
+          {/* README part 172: connected but no business chosen / found. The card shows why and the way out
+              (choose the business, or connect another Google account); a choice reads the card again. */}
+          {!auto.preview && <GbpCard onChosen={retrySync} />}
+        </>
       ) : (
         <div className="dv3-block dv3-a-reading" role="status" aria-busy="true">
           <span className="dv3-a-spinner" aria-hidden />

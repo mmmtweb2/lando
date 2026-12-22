@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { ServicesError, getServices, setServices } from '../services/businessServices.service';
+import { ReviewMessageError, ServicesError, getReviewMessage, getServices, setReviewMessage, setServices } from '../services/businessServices.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -29,4 +29,30 @@ export async function putBusinessServices(req: Request, res: Response): Promise<
   if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
   if (!UUID.test(req.params.id)) { res.status(400).json({ error: 'בקשה לא תקינה.' }); return; }
   try { res.json({ services: await setServices(req.authEmail, req.params.id, (req.body ?? {}).services) }); } catch (e) { fail(res, e); }
+}
+
+// ── The owner's review-request wording (README part 172) ──
+
+function messageFail(res: Response, e: unknown): void {
+  if (e instanceof ReviewMessageError) {
+    if (e.code === 'invalid') { res.status(400).json({ error: e.hebrew || 'הנוסח לא תקין.', code: 'invalid' }); return; }
+    if (e.code === 'not_found') { res.status(404).json({ error: 'לא נמצא.', code: 'not_found' }); return; }
+    res.status(503).json({ error: 'שמירת נוסח אישי עדיין לא הופעלה.', code: 'message_not_migrated' }); return;
+  }
+  console.error('[REVIEW-MESSAGE] failed:', e instanceof Error ? e.message : e);
+  res.status(500).json({ error: 'שגיאה פנימית.' });
+}
+
+/** GET /api/seo/businesses/:id/review-message -> { message: string | null } (null = our default text) */
+export async function getBusinessReviewMessage(req: Request, res: Response): Promise<void> {
+  if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
+  if (!UUID.test(req.params.id)) { res.status(400).json({ error: 'בקשה לא תקינה.' }); return; }
+  try { res.json({ message: await getReviewMessage(req.authEmail, req.params.id) }); } catch (e) { messageFail(res, e); }
+}
+
+/** PUT /api/seo/businesses/:id/review-message {message: string | null} -> { message, appendedLink } */
+export async function putBusinessReviewMessage(req: Request, res: Response): Promise<void> {
+  if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
+  if (!UUID.test(req.params.id)) { res.status(400).json({ error: 'בקשה לא תקינה.' }); return; }
+  try { res.json(await setReviewMessage(req.authEmail, req.params.id, (req.body ?? {}).message)); } catch (e) { messageFail(res, e); }
 }

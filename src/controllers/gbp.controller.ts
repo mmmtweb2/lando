@@ -2,10 +2,10 @@ import type { Request, Response } from 'express';
 import { GBP_CALLBACK_PATH, gbpAllowedFor, gbpConnectEnabled, gbpOAuthConfig } from '../config/gbp';
 import { decryptToken, encryptToken, newBrowserNonce, signState, stateMatchesBrowser, verifyState } from '../services/gbpCrypto';
 import {
-  GbpError, accessTokenFrom, authUrl, exchangeCode, fetchTotals, listLocations, pickLocation, revokeToken,
+  GbpError, accessTokenFrom, authUrl, discoverLocations, exchangeCode, fetchTotals, listLocations, pickLocation, revokeToken,
 } from '../services/gbpGoogle';
 import {
-  GbpStoreError, deleteConnection, getConnection, markNeedsReconnect, saveConnection, setLocation,
+  GbpStoreError, deleteConnection, getConnection, markNeedsReconnect, noteDiscovery, saveConnection, setLocation,
 } from '../services/gbpStore';
 import { addBusiness, listBusinesses, removeBusiness } from '../services/seoBusinesses.service';
 import { placeMatch } from '../services/gbpPlaceMatch';
@@ -33,7 +33,8 @@ export async function status(req: Request, res: Response): Promise<void> {
   if (!enabled) { res.json({ enabled: false, connected: false, needsReconnect: false }); return; }
   try {
     const c = await getConnection(email);
-    res.json({ enabled: true, connected: !!c, needsReconnect: c?.status === 'needs_reconnect' });
+    // `hasLocation` (README part 172): connected is not the same as "a business is chosen".
+    res.json({ enabled: true, connected: !!c, needsReconnect: c?.status === 'needs_reconnect', hasLocation: !!c?.location_name });
   } catch { res.json({ enabled: true, connected: false, needsReconnect: false }); }
 }
 
@@ -70,7 +71,10 @@ export async function start(req: Request, res: Response): Promise<void> {
   if (!cfg || !gbpAllowedFor(email)) { disabled(res); return; }
   const nonce = newBrowserNonce();
   res.cookie(GBP_NONCE_COOKIE, nonce, { ...nonceCookieOpts(), maxAge: NONCE_TTL_MS });
-  res.json({ url: authUrl(cfg, signState(email, cfg.stateKey, Date.now(), NONCE_TTL_MS, nonce)) });
+  // ?switch=1 ("חיבור עם חשבון גוגל אחר", README part 172): Google shows its account chooser first.
+  // Same scope, same token handling; only the screen the customer sees at Google differs.
+  const url = authUrl(cfg, signState(email, cfg.stateKey, Date.now(), NONCE_TTL_MS, nonce));
+  res.json({ url: req.query.switch === '1' ? url.replace('prompt=consent', 'prompt=select_account+consent') : url });
 }
 
 /** GET /api/seo/gbp/oauth/callback — the browser comes back from Google. Public by nature; trusts only the signed state bound to this browser's cookie. */
@@ -116,6 +120,16 @@ export async function disconnect(req: Request, res: Response): Promise<void> {
   } catch (e) { fail(res, e); }
 }
 
+/** The admin's one line about what the look for businesses found (no tokens, no emails, no account names). */
+export function discoveryNote(d: { accounts: unknown[]; locations: { name: string }[]; failed: { error: string }[]; truncated: boolean }, saved: string | null, picked: string | null): string | null {
+  const refused = d.failed.length ? `, refused=${d.failed.length} (${d.failed[0].error.slice(0, 60)})` : '';
+  if (!d.locations.length) return `discovery: no locations (accounts=${d.accounts.length}${refused})`;
+  if (saved && !d.locations.some((l) => l.name === saved)) return picked ? `discovery: chosen location gone, switched (locations=${d.locations.length})` : `discovery: chosen location not found (locations=${d.locations.length})`;
+  if (!picked) return `discovery: waiting for the customer to choose (locations=${d.locations.length})`;
+  if (d.failed.length || d.truncated) return `discovery: ok with gaps (accounts=${d.accounts.length}, locations=${d.locations.length}${refused}${d.truncated ? ', truncated' : ''})`;
+  return null;
+}
+
 /** GET /api/seo/gbp/stats — last 30 days, fetched live. Not stored. */
 export async function stats(req: Request, res: Response): Promise<void> {
   const email = req.authEmail;
@@ -132,12 +146,20 @@ export async function stats(req: Request, res: Response): Promise<void> {
       if (e instanceof GbpError && e.code === 'revoked') { await markNeedsReconnect(email, 'revoked'); res.status(409).json({ error: 'צריך להתחבר מחדש.', code: 'needs_reconnect' }); return; }
       throw e;
     }
-    const locs = await listLocations(access);
+    const found = await discoverLocations(access);
+    const locs = found.locations;
     const businesses = await listBusinesses(email);
     const placeIds = businesses.map((b) => b.google_place_id).filter((x): x is string => !!x);
     const loc = pickLocation(locs, c.location_name, placeIds);
+    await noteDiscovery(email, c.last_error, discoveryNote(found, c.location_name, loc?.name ?? null));
     if (!loc) {
-      res.json({ needsChoice: true, locations: locs.map((l) => ({ name: l.name, title: l.title })) });
+      // README part 172: say which "no business" this is. noLocations = the Google account reaches no card at
+      // all; chosenMissing = a card was chosen before and this Google account no longer reaches it.
+      const chosenMissing = !!c.location_name && !locs.some((l) => l.name === c.location_name);
+      res.json({
+        needsChoice: true, locations: locs.map((l) => ({ name: l.name, title: l.title })),
+        noLocations: locs.length === 0, chosenMissing, accounts: found.accounts.length,
+      });
       return;
     }
     if (loc.name !== c.location_name) await setLocation(email, loc.name);
@@ -147,7 +169,7 @@ export async function stats(req: Request, res: Response): Promise<void> {
     const { totals, days } = await fetchTotals(access, loc.name, new Date());
     res.json({
       location: { name: loc.name, title: loc.title }, days, totals, match,
-      ...(match.status === 'mismatch' ? { locations: locs.map((l) => ({ name: l.name, title: l.title })) } : {}),
+      ...(match.status === 'mismatch' || locs.length > 1 ? { locations: locs.map((l) => ({ name: l.name, title: l.title })) } : {}),
     });
   } catch (e) {
     if (e instanceof GbpError && e.code === 'revoked') { await markNeedsReconnect(email, 'revoked').catch(() => undefined); res.status(409).json({ error: 'צריך להתחבר מחדש.', code: 'needs_reconnect' }); return; }
@@ -177,6 +199,7 @@ export async function chooseLocation(req: Request, res: Response): Promise<void>
     const locs = await listLocations(await accessTokenFrom(refresh, cfg));
     if (!locs.some((l) => l.name === want)) { res.status(400).json({ error: 'המיקום לא נמצא בחשבון.' }); return; }
     await setLocation(email, want);
+    await noteDiscovery(email, c.last_error, null);
     res.json({ ok: true });
   } catch (e) {
     if (e instanceof GbpError) { res.status(502).json({ error: 'לא הצלחנו לקרוא את הנתונים מגוגל.', code: 'google_error' }); return; }

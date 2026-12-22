@@ -98,7 +98,7 @@ const QUOTA_BODY = { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 
   resetRunGuard(); calls.length = 0;
   d = await runDiagnosis('a@x.co', fakeFetch(mgr), new Date('2026-11-04T10:00:00Z'));
   assert.equal(d.verdict, 'works', 'a card managed through a second account is found');
-  assert.equal(d.steps.find((s) => s.key === 'locations')!.detail, '1 מיקומים (לפי חשבון: 0, 1)');
+  assert.equal(d.steps.find((s) => s.key === 'locations')!.detail, '1 מיקומים (לפי חשבון: PERSONAL: 0, LOCATION_GROUP: 1)');
   assert.equal(d.steps.find((s) => s.key === 'accounts')!.detail, '2 חשבונות (PERSONAL/PRIMARY_OWNER, LOCATION_GROUP/SITE_MANAGER)');
   assert.ok(calls.some((c) => c.includes('/v4/accounts/2/locations/222/reviews')), 'reviews are read through the account that holds the card');
 

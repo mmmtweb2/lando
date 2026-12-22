@@ -15,7 +15,7 @@ interface PlaceMatch {
 }
 type Stats =
   | { kind: 'ok'; title: string; totals: Totals; match?: PlaceMatch; locations?: { name: string; title: string }[] }
-  | { kind: 'choose'; locations: { name: string; title: string }[] }
+  | { kind: 'choose'; locations: { name: string; title: string }[]; noLocations: boolean; chosenMissing: boolean }
   | { kind: 'reconnect' }
   | { kind: 'error' }
   | { kind: 'quota' };
@@ -36,7 +36,24 @@ function Tile({ icon, label, value }: { icon: React.ReactNode; label: string; va
   );
 }
 
-export default function GbpCard() {
+// README part 172: "connected" with no business is a state of its own, explained and with a way out.
+const NO_BIZ = {
+  title: 'חשבון הגוגל חובר, אבל לא מצאנו בו כרטיס עסק',
+  lead: 'זה קורה כמעט תמיד מאחת הסיבות האלה:',
+  causes: [
+    'התחברתם עם חשבון גוגל אחר מזה שמנהל את כרטיס העסק (למשל מייל פרטי במקום מייל העסק).',
+    'החשבון הזה לא מוגדר בכרטיס כבעלים או כמנהל. אם מישהו אחר הזמין אתכם לנהל, צריך לאשר את ההזמנה (במייל ובפרופיל העסק בגוגל).',
+    'הכרטיס עוד לא אומת בגוגל, או שעדיין לא נוצר.',
+  ],
+  after: 'אחרי שמסדרים, מתחברים שוב ונמצא את העסק.',
+  other: 'חיבור עם חשבון גוגל אחר',
+  retry: 'בדיקה חוזרת',
+  missing: 'העסק שבחרתם קודם כבר לא מופיע בחשבון הגוגל המחובר (אולי ההרשאה הוסרה או שהכרטיס עבר לחשבון אחר). בחרו שוב את העסק:',
+  choose: 'בחשבון כמה עסקים. איזה מהם שלכם?',
+  rechoose: 'בחירת העסק מחדש',
+};
+
+export default function GbpCard({ onChosen }: { onChosen?: () => void } = {}) {
   const [status, setStatus] = useState<{ enabled: boolean; connected: boolean; needsReconnect: boolean } | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +70,7 @@ export default function GbpCard() {
       if (r.status === 409) setStats({ kind: 'reconnect' });
       else if (b.code === 'quota_pending') setStats({ kind: 'quota' });
       else if (!r.ok) setStats({ kind: 'error' }); // the technical detail the server may send is never shown
-      else if (b.needsChoice) setStats({ kind: 'choose', locations: b.locations ?? [] });
+      else if (b.needsChoice) setStats({ kind: 'choose', locations: b.locations ?? [], noLocations: b.noLocations === true || (b.locations ?? []).length === 0, chosenMissing: b.chosenMissing === true });
       else setStats({ kind: 'ok', title: b.location?.title ?? '', totals: b.totals, match: b.match, locations: b.locations });
     } catch { setStats({ kind: 'error' }); }
   }, []);
@@ -68,12 +85,19 @@ export default function GbpCard() {
   }, [loadStats]);
   useEffect(() => { loadStatus(); }, [loadStatus]);
 
-  async function connect() {
+  const [rechoosing, setRechoosing] = useState(false);
+  async function connect(switchAccount = false) {
     setBusy(true); setErr('');
     try {
-      const r = await authFetch('/api/seo/gbp/oauth/start');
+      // Another Google account: the current connection is disconnected first (its permission revoked, as the
+      // "ניתוק" button does), then Google shows its account chooser.
+      if (switchAccount) {
+        const d = await authFetch('/api/seo/gbp/disconnect', { method: 'POST' });
+        if (!d.ok) { setErr('משהו השתבש. נסו שוב.'); return; }
+      }
+      const r = await authFetch(`/api/seo/gbp/oauth/start${switchAccount ? '?switch=1' : ''}`);
       const b = await r.json().catch(() => ({}));
-      if (!r.ok || !b.url) { setErr(b.error ?? 'משהו השתבש. נסו שוב.'); return; }
+      if (!r.ok || !b.url) { setErr(b.error ?? 'משהו השתבש. נסו שוב.'); if (switchAccount) void loadStatus(); return; }
       window.location.href = b.url;
     } catch { setErr('משהו השתבש. נסו שוב.'); } finally { setBusy(false); }
   }
@@ -101,7 +125,9 @@ export default function GbpCard() {
     try {
       const r = await authFetch('/api/seo/gbp/location', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: name }) });
       if (!r.ok) { setErr('משהו השתבש. נסו שוב.'); return; }
+      setRechoosing(false);
       await loadStats();
+      onChosen?.();
     } catch { setErr('משהו השתבש. נסו שוב.'); } finally { setBusy(false); }
   }
 
@@ -111,7 +137,7 @@ export default function GbpCard() {
   const member = isMemberView();
   const ownerNote = <p className="mt-3 text-sm text-[var(--muted)]">{OWNER_ONLY.connectGoogle}</p>;
   const connectBtn = (label: string) => (member ? ownerNote : (
-    <button type="button" disabled={busy} onClick={connect} className="dv2-btn mt-3 disabled:opacity-50">{label}</button>
+    <button type="button" disabled={busy} onClick={() => void connect()} className="dv2-btn mt-3 disabled:opacity-50">{label}</button>
   ));
 
   return (
@@ -154,15 +180,29 @@ export default function GbpCard() {
         </>
       )}
       {stats?.kind === 'choose' && member && ownerNote}
-      {stats?.kind === 'choose' && !member && (
+      {stats?.kind === 'choose' && !member && stats.noLocations && (
+        <div className="mt-3 rounded-[10px] border border-amber-300 bg-amber-50 p-4" role="alert" aria-labelledby="gbp-nobiz">
+          <p id="gbp-nobiz" className="text-[15px] font-bold text-[var(--ink)]">{NO_BIZ.title}</p>
+          <p className="mt-1 text-sm text-[var(--ink)]">{NO_BIZ.lead}</p>
+          <ul className="mt-1 list-disc ps-5 text-sm leading-relaxed text-[var(--ink)]">
+            {NO_BIZ.causes.map((c) => <li key={c}>{c}</li>)}
+          </ul>
+          <p className="mt-2 text-sm text-[var(--muted)]">{NO_BIZ.after}</p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button type="button" disabled={busy} className="dv2-btn disabled:opacity-50" onClick={() => void connect(true)}>{NO_BIZ.other}</button>
+            <button type="button" disabled={busy} className="dv2-btn-ghost" onClick={() => void loadStats()}>{NO_BIZ.retry}</button>
+          </div>
+        </div>
+      )}
+      {stats?.kind === 'choose' && !member && !stats.noLocations && (
         <>
-          <p className="mt-1 text-sm text-[var(--muted)]">בחשבון כמה עסקים. איזה מהם להציג?</p>
+          <p className="mt-1 text-sm text-[var(--muted)]" role={stats.chosenMissing ? 'alert' : undefined}>{stats.chosenMissing ? NO_BIZ.missing : NO_BIZ.choose}</p>
           <ul className="mt-3 flex flex-col gap-2">
             {stats.locations.map((l) => (
               <li key={l.name}><button type="button" disabled={busy} className="dv2-btn-ghost" onClick={() => choose(l.name)}>{l.title || l.name}</button></li>
             ))}
           </ul>
-          {stats.locations.length === 0 && <p className="mt-2 text-sm text-[var(--muted)]">לא נמצאו עסקים בחשבון גוגל שחובר. אפשר לנתק ולחבר חשבון אחר.</p>}
+          <button type="button" disabled={busy} className="mt-3 min-h-[44px] text-sm font-semibold text-[var(--muted)] underline" onClick={() => void connect(true)}>{NO_BIZ.other}</button>
         </>
       )}
       {stats?.kind === 'ok' && stats.match?.status === 'mismatch' && !member && (
@@ -181,7 +221,7 @@ export default function GbpCard() {
                 בחירת כרטיס אחר מאותו חשבון
               </button>
             )}
-            <button type="button" disabled={busy} className="dv2-btn-ghost" onClick={() => setConfirming(true)}>
+            <button type="button" disabled={busy} className="dv2-btn-ghost" onClick={() => void connect(true)}>
               חיבור עם חשבון גוגל אחר
             </button>
           </div>
@@ -204,6 +244,18 @@ export default function GbpCard() {
             <Tile icon={<MousePointerClick size={18} />} label="כניסות לאתר" value={stats.totals.website} />
             <Tile icon={<Eye size={18} />} label="חשיפות בגוגל" value={stats.totals.impressions} />
           </div>
+          {!member && stats.match?.status !== 'mismatch' && (stats.locations?.length ?? 0) > 1 && (
+            <div className="mt-3">
+              <button type="button" className="min-h-[44px] text-sm font-semibold text-[var(--muted)] underline" aria-expanded={rechoosing} onClick={() => setRechoosing((v) => !v)}>{NO_BIZ.rechoose}</button>
+              {rechoosing && (
+                <ul className="mt-2 flex flex-col gap-2">
+                  {stats.locations!.map((l) => (
+                    <li key={l.name}><button type="button" disabled={busy} className="dv2-btn-ghost" onClick={() => void choose(l.name)}>{l.title || l.name}</button></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </>
       )}
 

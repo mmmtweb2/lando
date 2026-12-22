@@ -1,6 +1,7 @@
 // The preview's reviews area: the calls the reviews cards make, answered from memory. Same shapes as
 // the server's answers; nothing leaves the browser. `&sample=approved` has one reply waiting,
 // `&sample=quiet` has none.
+import { checkTemplate } from '../../../lib/reviewTemplate';
 import { sampleVariant } from './sample';
 
 interface Item { id: string; first_name: string; phone: string; status: 'new' | 'sent' | 'reviewed'; next: 'send' | 'wait' | 'followup' | 'done'; waitDays: number }
@@ -18,6 +19,7 @@ export function sampleReviewsFetcher(): (input: string, init?: RequestInit) => P
     { id: 'sample-r0', first_name: 'דוד', phone: '972545550121', status: 'new', next: 'send', waitDays: 0 },
   ];
   let services = ['תיקון נזילות', 'פתיחת סתימות', 'החלפת דוד שמש'];
+  let reviewMessage: string | null = null;
   const body = (init?: RequestInit): Record<string, unknown> => {
     try { return JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>; } catch { return {}; }
   };
@@ -29,6 +31,18 @@ export function sampleReviewsFetcher(): (input: string, init?: RequestInit) => P
     const draft = /^\/api\/seo\/review-drafts\/([^/]+)\/(publish|dismiss)$/.exec(path);
     if (draft) { drafts = drafts.filter((d) => d.id !== draft[1]); return json({ ok: true }); }
     if (path === '/api/seo/businesses') return json({ businesses: [{ id: 'sample-business', name: 'אינסטלציה אבי כהן', google_place_id: 'sample-place' }] });
+    if (path.endsWith('/review-message')) {
+      // README part 172: the preview keeps the owner's wording in memory only.
+      if (method === 'PUT') {
+        const raw = body(init).message;
+        if (raw === null || raw === undefined || raw === '') { reviewMessage = null; return json({ message: null, appendedLink: false }); }
+        const c = checkTemplate(raw);
+        if (!c.ok) return json({ error: c.error, code: 'invalid' }, 400);
+        reviewMessage = c.text;
+        return json({ message: c.text, appendedLink: c.appendedLink });
+      }
+      return json({ message: reviewMessage });
+    }
     if (path.endsWith('/services')) {
       if (method === 'PUT') { const list = body(init).services; if (Array.isArray(list)) services = list.map(String).slice(0, 8); }
       return json({ services });

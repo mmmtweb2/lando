@@ -4,7 +4,8 @@ import { authFetch } from '../lib/api';
 import { RoleTag } from './RoleTag';
 import { Link } from 'react-router-dom';
 import { signPath } from '../lib/reviewSign';
-import { reviewsWidget } from '../lib/reviewRequestMsg';
+import { openMessageFor, reviewsWidget, waShare } from '../lib/reviewRequestMsg';
+import { useReviewMessage } from '../lib/useReviewMessage';
 
 // Stage 6.2 — get more Google reviews and show them.
 //   • The review link only needs the saved place_id (no Google content involved).
@@ -41,7 +42,9 @@ function BusinessReviews({ b }: { b: Saved }) {
   const placeId = b.google_place_id!;
   const link = reviewUrl(placeId);
   const { src: widgetSrc, snippet } = reviewsWidget(b.id);
-  const wa = `https://wa.me/?text=${encodeURIComponent(`היי, תודה שבחרתם ב${b.name}! נשמח אם תכתבו לנו ביקורת בגוגל, זה לוקח דקה: ${link}`)}`;
+  // README part 172: the owner's own wording when saved (edited in the review-requests card below).
+  const msg = useReviewMessage(b.id);
+  const wa = waShare(openMessageFor(msg.message, b.name, link));
 
   return (
     <div className="rounded-lg border border-slate-200 p-4 flex flex-col gap-4">
