@@ -81,8 +81,42 @@ export async function revokeTokenChecked(token: string, f: Fetch = fetch): Promi
   } catch { return 'failed'; }
 }
 
+export interface ReadRetryOpts { retries?: number; budgetMs?: number; sleep?: (ms: number) => Promise<void>; random?: () => number }
+const READ_RETRY_DEFAULTS = { retries: 2, budgetMs: 3000 };
+let readRetryOverride: ReadRetryOpts = {};
+/** Tests only: e.g. a sleep that does not wait. */
+export function setReadRetryForTests(o: ReadRetryOpts): void { readRetryOverride = o; }
+
+/** Seconds (or an HTTP date) from Retry-After, in ms; null when absent or unusable. */
+export function retryAfterMs(v: string | null | undefined, nowMs = Date.now()): number | null {
+  if (!v) return null;
+  if (/^\d+(\.\d+)?$/.test(v.trim())) return Math.round(Number(v.trim()) * 1000);
+  const t = Date.parse(v);
+  return Number.isNaN(t) ? null : Math.max(0, t - nowMs);
+}
+
+/**
+ * A read (GET) with up to `retries` more attempts on HTTP 429 (README part 180): waits what Google's
+ * Retry-After says, else 400ms, 800ms… plus jitter, and never more than `budgetMs` in all. When the
+ * next wait would pass the budget it stops and returns the 429 as it is.
+ */
+export async function readWithRetry(call: () => Promise<Response>, o: ReadRetryOpts = {}): Promise<Response> {
+  const retries = o.retries ?? READ_RETRY_DEFAULTS.retries, budget = o.budgetMs ?? READ_RETRY_DEFAULTS.budgetMs;
+  const sleep = o.sleep ?? realSleep, random = o.random ?? Math.random;
+  let r = await call();
+  let waited = 0;
+  for (let i = 0; i < retries && r.status === 429; i++) {
+    const wait = retryAfterMs(r.headers?.get?.('retry-after')) ?? 400 * 2 ** i + Math.floor(random() * 200);
+    if (waited + wait > budget) break;
+    await sleep(wait);
+    waited += wait;
+    r = await call();
+  }
+  return r;
+}
+
 async function getJson(url: string, access: string, f: Fetch, step = 'google'): Promise<Record<string, any>> {
-  const r = await f(url, { headers: { authorization: `Bearer ${access}` } });
+  const r = await readWithRetry(() => f(url, { headers: { authorization: `Bearer ${access}` } }), readRetryOverride);
   const body = (await r.json().catch(() => ({}))) as Record<string, any>;
   if (r.status === 401) throw new GbpError('revoked');
   if (!r.ok) {

@@ -23,6 +23,7 @@ import { gbpOAuthConfig } from '../config/gbp';
 import { decryptToken } from './gbpCrypto';
 import { GbpError, accessTokenFrom, listLocations, listReviews, listReviewsPaged, postReply, type GbpReview } from './gbpGoogle';
 import { getConnection, markNeedsReconnect } from './gbpStore';
+import { cachedLocations } from './gbpLocationCache';
 import { reportFailure } from './alerts';
 import { autopilotEnabled, getAutomation, missingTable } from './automation.service';
 import { type Claims, dbClaims, entitledAccounts, mailReady, notifiedMembers, prefsFooter, sendCustomerMail, typeUnsubUrl, wants } from './emailPrefs';
@@ -275,7 +276,7 @@ const realDeps: SweepDeps = {
     const access = await accessFor(email);
     const c = await getConnection(email);
     if (!access || !c?.location_name) return null;
-    const loc = (await listLocations(access)).find(l => l.name === c.location_name);
+    const loc = (await cachedLocations(email, access)).find(l => l.name === c.location_name);
     if (!loc?.account) return null;
     return { reviews: await listReviews(access, loc.account, loc.name), location: loc.name, business: loc.title };
   },
@@ -361,7 +362,7 @@ export async function liveTexts(email: string, drafts: DraftRow[]): Promise<Map<
   try {
     const access = await accessFor(email);
     if (!access) return out;
-    const loc = (await listLocations(access)).find(l => l.name === drafts[0].location_name);
+    const loc = (await cachedLocations(email, access)).find(l => l.name === drafts[0].location_name);
     if (!loc?.account) return out;
     // Catch-up drafts can be months old: read back far enough to find their reviews (one page usually).
     const oldest = Math.min(...drafts.map(d => Date.parse(d.review_created_at)).filter(Number.isFinite));

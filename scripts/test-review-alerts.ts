@@ -2,10 +2,11 @@
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://localhost:1';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'fake';
 import assert from 'assert';
-import { GbpError, listReviews, parseReviews, postReply } from '../src/services/gbpGoogle';
+import { GbpError, listReviews, parseReviews, postReply, setReadRetryForTests } from '../src/services/gbpGoogle';
 import {
   buildAlertEmail, candidates, draftReply, firstName, sweepReviewAlerts, validReplyText, type DraftRow, type NewDraft, type SweepDeps,
 } from '../src/services/reviewAlerts.service';
+setReadRetryForTests({ sleep: async () => undefined }); // README part 180: 429 retries without waiting
 
 const NOW = new Date('2026-11-10T10:00:00Z');
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();

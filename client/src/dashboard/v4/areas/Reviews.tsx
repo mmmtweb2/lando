@@ -10,6 +10,7 @@ import { PageLinkSection } from '../../v3/autopilot/PageLinkSection';
 import { isApproved } from '../../v3/autopilot/mode';
 import { CATCHUP, KIT } from '../../v3/autopilotCopy';
 import { relTime } from '../../v3/autopilot/format';
+import { type CatchupStatus, loadCatchupStatus } from '../../v3/autopilot/catchupStatus';
 import { useV4 } from '../DashboardV4';
 import { row, shows } from '../ia';
 import { editorHref } from '../routing';
@@ -45,7 +46,6 @@ function Offer() {
   );
 }
 
-interface CatchupStatus { available: boolean; count: number; old: number; reason?: 'no_location' | 'location_missing'; failed?: boolean }
 
 /**
  * "הכנת תשובות לביקורות ישנות": a context row only while there is something to prepare. A check that failed says
@@ -60,10 +60,8 @@ function CatchupRow({ seo, onDrafted }: { seo: SeoData; onDrafted: () => void })
   const fetcher = seo.reviewsFetch;
   useEffect(() => {
     let live = true;
-    const failed: CatchupStatus = { available: false, count: 0, old: 0, failed: true };
-    fetcher('/api/seo/review-catchup').then((r) => (r.ok ? r.json() : failed))
-      .then((b: CatchupStatus | null) => { if (live) setS(b ?? failed); })
-      .catch(() => { if (live) setS(failed); });
+    // README part 180: one quiet retry after ~4s before the warning (Google's quota refuses for a moment).
+    void loadCatchupStatus(fetcher, () => live).then((b) => { if (live) setS(b); });
     return () => { live = false; };
   }, [fetcher, tick]);
   if (!s) return null;
@@ -71,7 +69,7 @@ function CatchupRow({ seo, onDrafted }: { seo: SeoData; onDrafted: () => void })
     return (
       <div className="v4-card v4-banner" data-tone="warn" role="alert" data-row="reviews.ctx.catchup">
         <h2><MessageSquareReply size={20} aria-hidden />{row('reviews.ctx.catchup').label}</h2>
-        <p>{CATCHUP.loadFailed} זה בדרך כלל זמני.</p>
+        <p>{CATCHUP.loadFailed}</p>
         <button type="button" className="v4-btn v4-sec v4-auto" onClick={() => { setS(null); setTick((t) => t + 1); }}><RefreshCw size={18} aria-hidden />ניסיון חוזר</button>
       </div>
     );

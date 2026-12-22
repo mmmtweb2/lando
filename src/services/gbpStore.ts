@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase';
+import { forgetLocations } from './gbpLocationCache';
 
 // gbp_connections (migration 033). The refresh token column holds ciphertext only.
 
@@ -23,10 +24,12 @@ export async function saveConnection(email: string, tokenEnc: string, scope: str
     email, refresh_token_enc: tokenEnc, scope, location_name: null, status: 'active', last_error: null,
     connected_at: new Date().toISOString(), updated_at: new Date().toISOString(),
   }, { onConflict: 'email' });
+  forgetLocations(email);
   if (error) throw wrap(error);
 }
 
 export async function setLocation(email: string, location: string): Promise<void> {
+  forgetLocations(email);
   const { error } = await supabase.from('gbp_connections').update({ location_name: location, updated_at: new Date().toISOString() }).eq('email', email);
   if (error) throw wrap(error);
 }
@@ -57,6 +60,7 @@ export async function markNeedsReconnect(
 }
 
 export async function deleteConnection(email: string): Promise<void> {
+  forgetLocations(email);
   const { error } = await supabase.from('gbp_connections').delete().eq('email', email);
   if (error) throw wrap(error);
 }

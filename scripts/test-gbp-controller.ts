@@ -6,6 +6,8 @@ import { supabase } from '../src/config/supabase';
 import * as gbp from '../src/controllers/gbp.controller';
 import { signState } from '../src/services/gbpCrypto';
 import { gbpOAuthConfig } from '../src/config/gbp';
+import { setReadRetryForTests } from '../src/services/gbpGoogle';
+setReadRetryForTests({ sleep: async () => undefined }); // README part 180: 429 retries without waiting
 
 const KEYHEX = 'cd'.repeat(32);
 Object.assign(process.env, {
