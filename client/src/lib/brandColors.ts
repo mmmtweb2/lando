@@ -266,8 +266,14 @@ export interface LogoAnalysis {
  * A colourful logo gives exactly what extractLogoColors + paletteFromLogo gave before.
  */
 export function analyzeLogo(rgba: ArrayLike<number>, width: number, height: number, max = 3): LogoAnalysis {
-  const colors = extractLogoColors(rgba, max);
   const background = logoBackground(rgba, width, height);
+  // The background's own shade (a blush square around a black mark) is not a mark colour, even when it is a
+  // touch darker than our "near white" line: drop anything close to it.
+  // Only a pale background (a tint behind the mark); a strong one, like a navy square, IS the brand colour.
+  const paleBg = !!background && rgbToHsl(hexToRgb(background))[2] >= 0.8;
+  const colors = extractLogoColors(rgba, max + 1)
+    .filter((c) => !paleBg || dist(hexToRgb(c), hexToRgb(background!)) >= 40)
+    .slice(0, max);
   const backgroundIsBrand = !!background && hasHue(background);
   const monochrome = !colors.some(isChromatic);
   const none: LogoAnalysis = { colors, background, backgroundIsBrand, monochrome, suggestion: null, options: [] };
