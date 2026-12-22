@@ -11,7 +11,7 @@ import type { SeoData } from '../types';
 // "החיבור לגוגל" (actions.md 2.3, README part 177): one row per choice, each saying what it does:
 //   חיבור מחדש · החלפת הכרטיס · חיבור עם חשבון גוגל אחר · ניתוק (with a confirmation and its "?").
 // Replaces the earlier screen's card (GbpCard) inside v4; the same endpoints (/api/seo/gbp/*). Connecting,
-// choosing and disconnecting belong to the account owner; a team member reads the state only.
+// choosing and disconnecting: the account owner or a team member (README part 181).
 
 interface Loc { name: string; title: string }
 type Stats =
@@ -37,7 +37,7 @@ function OneBusinessNote() {
 }
 
 export default function Connection({ seo }: { seo: SeoData }) {
-  const { go, member } = useV4();
+  const { go } = useV4();
   const toast = useToast();
   const { auto } = seo;
   const gbp = auto.gbp;
@@ -126,9 +126,8 @@ export default function Connection({ seo }: { seo: SeoData }) {
           <span className="v4-t">{state}</span>
         </p>
         <OneBusinessNote />
-        {member && <p className="v4-lead">החיבור לגוגל נשאר אצל בעלי החשבון: חיבור, החלפה וניתוק.</p>}
 
-        {!member && connected && stats?.kind === 'choose' && (
+        {connected && stats?.kind === 'choose' && (
           <div className="v4-card v4-banner v4-col" data-tone="warn" role="alert">
             <h2>{stats.noLocations ? 'בחשבון הגוגל הזה אין כרטיס עסק' : stats.chosenMissing ? 'הכרטיס שבחרתם כבר לא מופיע בחשבון' : 'בחרו את העסק שלכם'}</h2>
             {stats.noLocations
@@ -139,7 +138,7 @@ export default function Connection({ seo }: { seo: SeoData }) {
                 </button></li>))}</ul>}
           </div>
         )}
-        {!member && stats?.kind === 'ok' && stats.mismatch && (
+        {stats?.kind === 'ok' && stats.mismatch && (
           <div className="v4-card v4-banner v4-col" data-tone="warn" role="alert">
             <h2>הכרטיס שחובר הוא לא העסק שבחרתם</h2>
             <p>בחרתם את <b>{stats.mismatch.selected || 'העסק'}</b>, אבל חשבון הגוגל מנהל את <b>{stats.mismatch.connected || 'כרטיס אחר'}</b>. מה נכון?</p>
@@ -156,7 +155,7 @@ export default function Connection({ seo }: { seo: SeoData }) {
           </div>
         )}
 
-        {!member && (
+        {(
           <Rows label="החיבור">
             {(!connected || stats?.kind === 'reconnect') && (
               <Row id="google.conn.reconnect" icon={PlugZap} disabled={busy} onClick={() => void oauth(false)}

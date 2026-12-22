@@ -90,7 +90,7 @@ function Item({ d, canPublish, paused, fetcher, onDone }: {
 
 /** The list, with the bulk approval of the positive ones as a context row above it. */
 export default function PendingReplies({ seo, reload, onChange, onCount }: { seo: SeoData; reload: number; onChange: () => void; onCount?: (n: number) => void }) {
-  const { go, member } = useV4();
+  const { go } = useV4();
   const toast = useToast();
   const [st, setSt] = useState<Loaded | 'loading' | 'error'>('loading');
   const [tick, setTick] = useState(0);
@@ -160,7 +160,7 @@ export default function PendingReplies({ seo, reload, onChange, onCount }: { seo
 
   return (
     <div className="v4-stack" data-row="reviews.pending">
-      {!canPublish && !connected && !member && (
+      {!canPublish && !connected && (
         <Rows><Row id="reviews.ctx.copyonly" icon={Copy} strong onClick={() => go({ tab: 'google', screen: 'connection' })} /></Rows>
       )}
       {bulk && (

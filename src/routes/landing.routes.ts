@@ -95,21 +95,21 @@ router.post('/:slug/event', trackLimiter, trackLeadEvent); // WhatsApp / call cl
 
 // ── Destructive / owner-only actions ──────────────────────────────────────────
 // Team access (README part 154): requireOwnPage also lets an ACTIVE member of the page owner's account through,
-// but only on the member routes (middleware/actingAccount.ts EDITOR_ROUTES). Publishing, renewal, the
-// included-page check and deletion are not on that list and also carry requireAccountOwner.
+// but only on the member routes (middleware/actingAccount.ts EDITOR_ROUTES). Since README part 181 a member also
+// publishes, keeps, hides and deletes pages; the renewal opt-out (billing) stays owner-only with requireAccountOwner.
 // requireAuth verifies the caller's identity from a real Supabase token;
 // requireOwnPage confirms they own the page (or are an admin). This closes the
 // hole where anyone with a page ID could edit/publish/delete/deface it.
-router.get('/:id/included', requireAuth, requireOwnPage, requireAccountOwner, getIncludedPublish);
+router.get('/:id/included', requireAuth, requireOwnPage, getIncludedPublish);
 router.post('/:id/renewal-opt-out', requireAuth, requireOwnPage, requireAccountOwner, renewalOptOut);
 // "השארת האתר" (README part 175): an unpublished page about to be deleted is kept for another cycle.
-router.post('/:id/keep', requireAuth, requireOwnPage, requireAccountOwner, keepDraftPage);
-router.post('/:id/publish', requireAuth, requireOwnPage, requireAccountOwner, publishLandingPage);
+router.post('/:id/keep', requireAuth, requireOwnPage, keepDraftPage);
+router.post('/:id/publish', requireAuth, requireOwnPage, publishLandingPage);
 // README part 176: hide the site from customers / bring it back (migration 067), and GX-07 "זה האתר של העסק".
-// Owner-only, not billing: nothing is charged, renewed or published.
+// Owner or team member (README part 181), not billing: nothing is charged, renewed or published.
 const siteControlLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, message: 'יותר מדי בקשות. נסו שוב בעוד דקה.' });
-router.post('/:id/pause', siteControlLimiter, requireAuth, requireOwnPage, requireAccountOwner, postSitePause);
-router.post('/:id/business-page', siteControlLimiter, requireAuth, requireOwnPage, requireAccountOwner, postBusinessPage);
+router.post('/:id/pause', siteControlLimiter, requireAuth, requireOwnPage, postSitePause);
+router.post('/:id/business-page', siteControlLimiter, requireAuth, requireOwnPage, postBusinessPage);
 router.patch('/:id/category', requireAuth, requireOwnPage, updatePageCategory);
 router.post('/:id/regenerate-text', requireAuth, requireOwnPage, aiLimiter, regenerateText);
 // README part 171: editor suggestions (nothing is saved until "שמור שינויים"). Logo colours are free; more FAQ costs like a section rewrite.
@@ -139,7 +139,7 @@ const refreshLimiter = rateLimit({ windowMs: 60 * 1000, max: 6, message: 'יות
 router.post('/:id/refresh-from-card', refreshLimiter, requireAuth, requireOwnPage, postRefreshPreview);
 router.post('/:id/refresh-from-card/apply', refreshLimiter, requireAuth, requireOwnPage, postRefreshApply);
 router.patch('/:id', requireAuth, requireOwnPage, updateLandingPage);
-router.delete('/:id', requireAuth, requireOwnPage, requireAccountOwner, deleteLandingPage);
+router.delete('/:id', requireAuth, requireOwnPage, deleteLandingPage);
 
 // Public, unauthenticated (visitor submitting the contact form) — rate-limited.
 router.post('/:id/lead', leadLimiter, rejectOversizeBody(LEAD_MAX_BODY_BYTES), leadPageLimiter, submitLead);

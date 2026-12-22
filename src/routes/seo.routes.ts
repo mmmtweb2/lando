@@ -134,12 +134,12 @@ router.put('/setup/:key', ...gated, putSetup);
 // The callback is public (Google redirects the browser to it) and trusts only the signed state.
 const gbpLimiter = rateLimit({ windowMs: 60 * 1000, max: 15, message: 'יותר מדי בקשות. נסו שוב בעוד דקה.' });
 router.get('/gbp/status', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.status);
-router.get('/gbp/oauth/start', gbpLimiter, requireAuth, requireAccountOwner, requireProduct('seo_autopilot'), gbp.start);
+router.get('/gbp/oauth/start', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.start);
 router.get('/gbp/oauth/callback', gbpLimiter, gbp.callback);
-router.post('/gbp/disconnect', gbpLimiter, requireAuth, requireAccountOwner, requireProduct('seo_autopilot'), gbp.disconnect);
+router.post('/gbp/disconnect', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.disconnect);
 router.get('/gbp/stats', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.stats);
-router.put('/gbp/location', gbpLimiter, requireAuth, requireAccountOwner, requireProduct('seo_autopilot'), gbp.chooseLocation);
-router.post('/gbp/use-connected', gbpLimiter, requireAuth, requireAccountOwner, requireProduct('seo_autopilot'), gbp.useConnected);
+router.put('/gbp/location', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.chooseLocation);
+router.post('/gbp/use-connected', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), gbp.useConnected);
 
 // The automatic product (docs/mvp-plan.md, part A; migration 048): the business card everything is
 // written from, the customer's automation choices, the weekly posts and the activity log.
@@ -150,8 +150,8 @@ router.get('/truth', ...autoGated, auto.getCard);
 router.put('/truth', ...autoGated, auto.putCard);
 router.post('/truth/sync', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), auto.syncCard);
 router.post('/truth/approve', ...autoGated, auto.approveCard);
-// GX-08 (README part 177): the details of a business with no Google listing yet, typed in by hand (owner only).
-router.post('/truth/manual', autoLimiter, requireAuth, requireAccountOwner, requireProduct('seo_autopilot'), auto.postManualCard);
+// GX-08 (README part 177): the details of a business with no Google listing yet, typed in by hand (owner or team member, part 181).
+router.post('/truth/manual', autoLimiter, requireAuth, requireProduct('seo_autopilot'), auto.postManualCard);
 // A complete draft landing page from the card. Each call can cost an AI generation: tight limit,
 // on top of the monthly creation cap inside the creation code itself.
 const pageFromCardLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, message: 'יותר מדי בקשות. נסו שוב בעוד שעה.' });

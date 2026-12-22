@@ -114,7 +114,7 @@ export default function HomeArea() {
   const auto = seo?.auto ?? null;
   const approved = !!auto && isApproved(auto);
   const lost = !!auto?.gbp && auto.gbp.enabled && (auto.gbp.needsReconnect || !auto.gbp.connected);
-  const website = useWebsiteSuggestion(seo?.preview ?? false, approved && !lost && !member);
+  const website = useWebsiteSuggestion(seo?.preview ?? false, approved && !lost);
   const reviews = useReviewStats(seo);
   const biz = useSavedBusiness(seo?.reviewsFetch ?? authFetch, auto?.truth.status === 'ok' ? auto.truth.data?.card.name ?? null : null);
 
@@ -159,7 +159,7 @@ export default function HomeArea() {
             onSettings={() => go({ tab: 'more', screen: 'automation' })} onBusiness={() => go({ tab: 'google', screen: 'approve' })} onPlan={() => go({ tab: 'more', screen: 'settings' })}
           />
           {/* GX-08 (README part 177): no Google listing yet: a short guide, and the details by hand meanwhile */}
-          {!seo.finishing && setupStep(seo.auto, false) === 1 && !member && <NoCardRows seo={seo} />}
+          {!seo.finishing && setupStep(seo.auto, false) === 1 && <NoCardRows seo={seo} />}
         </div>
       );
     }
@@ -199,7 +199,7 @@ export default function HomeArea() {
 
   // GX-08 (README part 177): details typed in by hand, no listing yet: the one thing left is connecting it (never "נותק")
   const manual = !!seo && approved && auto!.truth.status === 'ok' && isManualTruth(auto!.truth.data);
-  const manualTask = manual && !member ? {
+  const manualTask = manual ? {
     title: 'חיבור הכרטיס בגוגל', text: 'פרטי העסק שמורים, ואפשר ליצור את האתר כבר עכשיו. אחרי שתפתחו ותחברו את הכרטיס בגוגל, אתחיל לפרסם פוסטים ולענות לביקורות.',
     cta: 'חיבור הכרטיס בגוגל', onClick: () => go({ tab: 'google' }),
   } : null;

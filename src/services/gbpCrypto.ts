@@ -25,7 +25,11 @@ export function decryptToken(blob: string, key: Buffer): string | null {
 }
 
 /** `b` = SHA-256 of the per-browser nonce that was also set as an httpOnly cookie at /oauth/start. */
-export interface StatePayload { email: string; exp: number; n: string; b?: string }
+/**
+ * `email` = the ACCOUNT the connection is saved on. `act` (README part 181) = the team member who started the flow
+ * inside that account, absent when the owner did; the callback re-checks that membership before saving.
+ */
+export interface StatePayload { email: string; exp: number; n: string; b?: string; act?: string }
 
 // `key` here is the dedicated state-signing key (config/gbp.ts gbpStateKey), never the token-encryption
 // key. The extra HMAC step below just scopes it to this one use.
@@ -41,9 +45,10 @@ const nonceDigest = (nonce: string): string => crypto.createHash('sha256').updat
  * minted by an attacker is useless in a victim's browser, which does not hold the matching cookie).
  * The state carries only the nonce's SHA-256, so the URL never exposes the cookie value.
  */
-export function signState(email: string, key: Buffer, now = Date.now(), ttlMs = 10 * 60 * 1000, browserNonce?: string): string {
+export function signState(email: string, key: Buffer, now = Date.now(), ttlMs = 10 * 60 * 1000, browserNonce?: string, actor?: string): string {
   const payload: StatePayload = { email, exp: now + ttlMs, n: crypto.randomBytes(8).toString('hex') };
   if (browserNonce) payload.b = nonceDigest(browserNonce);
+  if (actor && actor !== email) payload.act = actor;
   const body = b64(Buffer.from(JSON.stringify(payload)));
   const mac = b64(crypto.createHmac('sha256', stateKey(key)).update(body).digest());
   return `${body}.${mac}`;
@@ -60,6 +65,7 @@ export function verifyState(state: unknown, key: Buffer, now = Date.now()): Stat
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as StatePayload;
     if (typeof p.email !== 'string' || typeof p.exp !== 'number' || p.exp < now) return null;
+    if (p.act !== undefined && (typeof p.act !== 'string' || !p.act || p.act === p.email)) return null;
     return p;
   } catch { return null; }
 }

@@ -25,22 +25,34 @@ const NEW_MEMBER_ROUTES = [
   'GET /api/seo/gbp/categories', 'POST /api/seo/gbp/categories', 'DELETE /api/seo/gbp/categories/:id',
   'GET /api/seo/truth/subservices', 'POST /api/seo/truth/subservices/dismiss', 'POST /api/seo/truth/phrases',
   'POST /api/seo/posts/promo', 'POST /api/seo/posts/promo/draft',
+  // the owner's decision (README part 181): everything except billing, account deletion, the team and admin
+  'POST /api/seo/truth/manual', 'POST /api/seo/truth/landing', 'POST /api/landing/:id/logo-colors',
+  'POST /api/landing', 'GET /api/landing/:id/included', 'POST /api/landing/:id/publish', 'POST /api/landing/:id/keep',
+  'POST /api/landing/:id/pause', 'POST /api/landing/:id/business-page', 'DELETE /api/landing/:id',
+  'GET /api/seo/gbp/oauth/start', 'POST /api/seo/gbp/disconnect', 'POST /api/seo/gbp/use-connected', 'PUT /api/seo/gbp/location',
+  'GET /api/seo/journey', 'POST /api/seo/journey/start', 'PUT /api/seo/journey/business', 'PUT /api/seo/journey/profile-pending',
+  'POST /api/seo/journey/setup-complete', 'POST /api/seo/journey/activate', 'POST /api/seo/journey/event',
+  'POST /api/seo/places/autocomplete', 'POST /api/seo/businesses', 'DELETE /api/seo/businesses/:id',
+  'POST /api/seo/businesses/:id/child-pages', 'DELETE /api/seo/businesses/:id/child-pages/:pageId',
+  'GET /api/me/status',
 ];
-// Routes the v4 dashboard calls (with the account header) that a member is deliberately refused. A new dashboard
-// call must land either in EDITOR_ROUTES or here, on purpose: the guard below fails otherwise.
+// What a member may NEVER do (README part 181): billing and payments, deleting the account, the team, admin,
+// and the personal email settings. Each one also carries requireAccountOwner or is simply off the list.
+const MEMBER_NEVER = [
+  'GET /api/seo/subscription', 'POST /api/seo/subscription/start', 'POST /api/seo/subscription/cancel',
+  'POST /api/landing/:id/renewal-opt-out', 'GET /api/users/plan', 'GET /api/users/credits', 'POST /api/users/credits/purchase',
+  'DELETE /api/users/me', 'POST /api/payments/start', 'POST /api/payments/validate-coupon',
+  'GET /api/team/members', 'POST /api/team/members', 'DELETE /api/team/members/:id',
+  'GET /api/me/email-prefs', 'PUT /api/me/email-prefs',
+];
+// Routes the v4 dashboard calls (with the account header) that a member is deliberately refused: since README
+// part 181 only billing (and account deletion / the team / admin, which the dashboard calls without the header).
+// A new dashboard call must land either in EDITOR_ROUTES or here, on purpose: the guard below fails otherwise.
 const OWNER_ONLY_EXPECTED = [
   'GET /api/seo/subscription', 'POST /api/seo/subscription/start', 'POST /api/seo/subscription/cancel',
-  'GET /api/seo/gbp/oauth/start', 'POST /api/seo/gbp/disconnect', 'POST /api/seo/gbp/use-connected', 'PUT /api/seo/gbp/location',
-  'POST /api/seo/journey/event', 'POST /api/seo/places/autocomplete',
-  'POST /api/seo/businesses', 'DELETE /api/seo/businesses/:id',
-  'POST /api/seo/businesses/:id/child-pages', 'DELETE /api/seo/businesses/:id/child-pages/:pageId',
-  'POST /api/seo/truth/manual', 'POST /api/seo/truth/landing',
-  'GET /api/landing/:id/included', 'POST /api/landing/:id/publish', 'POST /api/landing/:id/keep',
-  'POST /api/landing/:id/pause', 'POST /api/landing/:id/business-page',
-  'GET /api/landing/:slug',               // optionalAuth: the page viewer checks the membership itself
-  // TODO (README part 181, for the owner's decision): a member editing the site's colors is refused today.
-  'POST /api/landing/:id/logo-colors',
 ];
+// Public routes (no requireAuth) the dashboard reads: the account header plays no part there.
+const PUBLIC_EXPECTED = ['GET /api/landing/:slug'];   // optionalAuth: the page viewer checks the membership itself
 
 /** Every `/api/landing/...` and `/api/seo/...` path in the v4 dashboard and the local modules it imports. */
 function v4DashboardPaths(): Map<string, string> {
@@ -187,16 +199,25 @@ const lastToken = (): string => /token=([A-Za-z0-9_-]{43})/.exec(sent[sent.lengt
   assert.equal(accountHeaderFor('/api/seo/truth', '/dashboard', null), null, 'own account: no header');
   assert.equal(accountHeaderFor('/api/landing/p1', '/p/owner-page', OWNER), null, 'the page editor never sends it');
   assert.equal(accountHeaderFor('/api/landing', '/create', OWNER), null, 'creating a page is always your own');
-  for (const own of ['/api/users/plan', '/api/payments/start', '/api/team/members', '/api/users/auth', '/api/ratings/mine'])
+  for (const own of ['/api/users/plan', '/api/payments/start', '/api/team/members', '/api/users/auth', '/api/ratings/mine', '/api/me/email-prefs'])
     assert.equal(accountHeaderFor(own, '/dashboard', OWNER), null, `${own} belongs to the signed-in person`);
+  assert.equal(accountHeaderFor('/api/me/status', '/dashboard', OWNER), OWNER, "README part 181: the account's status is the owner's");
 
-  // ── client: owner-only buttons are hidden for members (a note instead), not left to answer 403 ──
+  // ── client (README part 181): connecting Google, choosing the business, creating and publishing the subscription's
+  // page are no longer hidden from members; billing, deletion and the team still are ──
+  for (const file of ['client/src/components/GbpCard.tsx', 'client/src/dashboard/v3/autopilot/ShortSetup.tsx',
+    'client/src/dashboard/GuidedSetup.tsx', 'client/src/components/BusinessAuditCard.tsx']) {
+    const src = readFileSync(join(__dirname, '..', file), 'utf8');
+    assert.ok(!src.includes('isMemberView') && !src.includes('OWNER_ONLY'), `${file} no longer hides member actions`);
+  }
+  {
+    const site = readFileSync(join(__dirname, '..', 'client/src/dashboard/v3/autopilot/SiteScreen.tsx'), 'utf8');
+    assert.ok(!site.includes('OWNER_ONLY'), 'SiteScreen: create/publish of the included page open to members');
+    const conn = readFileSync(join(__dirname, '..', 'client/src/dashboard/v4/screens/Connection.tsx'), 'utf8');
+    assert.ok(!/\bmember\b/.test(conn.replace(/\/\/.*$/gm, '')), 'v4 Connection: members connect, switch and disconnect');
+  }
   for (const [file, needles] of [
-    ['client/src/components/GbpCard.tsx', ['isMemberView()', 'OWNER_ONLY.connectGoogle']],
-    ['client/src/dashboard/v3/autopilot/ShortSetup.tsx', ['isMemberView()', 'OWNER_ONLY.connectGoogle']],
-    ['client/src/dashboard/v3/autopilot/SiteScreen.tsx', ['isMemberView()', 'OWNER_ONLY.publishPage', 'OWNER_ONLY.createPage']],
-    ['client/src/dashboard/GuidedSetup.tsx', ['isMemberView()', 'OWNER_ONLY.chooseBusiness']],
-    ['client/src/components/BusinessAuditCard.tsx', ['isMemberView()', 'OWNER_ONLY.chooseBusiness']],
+    // the page editor's publish dialog mixes in the signed-in person's own credits/payment: still the owner's
     ['client/src/pages/LandingViewer.tsx', ["page.accessRole !== 'editor'"]],
     ['client/src/pages/Dashboard.tsx', ['shared={shared}', '<TeamAccessCard />', "area === 'settings' && shared"]],
   ] as Array<[string, string[]]>) {
@@ -324,20 +345,35 @@ const lastToken = (): string => /token=([A-Za-z0-9_-]{43})/.exec(sent[sent.lengt
     r = await call('GET', '/api/landing/owner-page', STRANGER);
     assert.equal(r.status, 404, 'a stranger still gets nothing for a draft');
 
-    // ── a member cannot publish, delete, renew, or see the included-page/billing check of the owner's page ──
-    for (const [m, p] of [['POST', '/api/landing/p-owner/publish'], ['DELETE', '/api/landing/p-owner'], ['POST', '/api/landing/p-owner/renewal-opt-out'], ['GET', '/api/landing/p-owner/included']] as const) {
+    // ── README part 181: a member publishes, checks and deletes the owner's pages; never the renewal (billing) ──
+    for (const [m, p] of [['POST', '/api/landing/p-owner/renewal-opt-out']] as const) {
       r = await call(m, p, MEMBER); assert.equal(r.status, 403, `${m} ${p} without header`);
       r = await call(m, p, MEMBER, { account: OWNER }); assert.equal(r.status, 403, `${m} ${p} with header`);
     }
-    assert.ok(T('landing_pages').some((p) => p.id === 'p-owner'), 'the page is still there');
+    for (const [m, p] of [['POST', '/api/landing/p-owner/publish'], ['GET', '/api/landing/p-owner/included'], ['POST', '/api/landing/p-owner/keep']] as const) {
+      for (const account of [undefined, OWNER]) {
+        r = await call(m, p, MEMBER, { account, body: m === 'GET' ? undefined : {} });
+        assert.ok(!['no_account_access', 'owner_only'].includes(r.json?.code) && r.status !== 401, `member reaches ${m} ${p} (${r.status} ${r.json?.code ?? ''})`);
+      }
+    }
+    T('landing_pages').push({ id: 'p-owner2', slug: 'owner-page-2', owner_email: OWNER, business_name: 'עמוד שני', status: 'draft', parent_id: null, ai_content: AI, created_at: '2026-11-02' });
+    const auditBefore = T('account_audit').length;
+    r = await call('DELETE', '/api/landing/p-owner2', MEMBER, { account: OWNER });
+    assert.ok(r.status < 300, `member deletes the owner's page (${r.status})`);
+    assert.ok(!T('landing_pages').some((p) => p.id === 'p-owner2'), 'the page is gone');
+    await new Promise((ok) => setTimeout(ok, 30));
+    assert.ok(T('account_audit').slice(auditBefore).some((a) => a.actor_email === MEMBER && a.account_email === OWNER && a.action === 'DELETE /api/landing/:id' && a.target === 'p-owner2'), 'the deletion is audited with the member as actor');
+    r = await call('DELETE', '/api/landing/p-other', MEMBER, { account: OWNER });
+    assert.equal(r.status, 403, "never a third party's page");
+    assert.ok(T('landing_pages').some((p) => p.id === 'p-owner'), 'the first page is still there');
 
-    // ── billing, deletion, invites, coupons, Google connect: owner only ──
+    // ── billing, deletion, invites, coupons, admin: owner only (README part 181: Google connect is a member's too) ──
     for (const [m, p, body] of [
       ['GET', '/api/users/plan'], ['GET', '/api/users/credits'], ['POST', '/api/users/credits/purchase', {}], ['DELETE', '/api/users/me'],
       ['POST', '/api/payments/start', {}], ['POST', '/api/payments/validate-coupon', { code: 'X' }],
       ['GET', '/api/seo/subscription'], ['POST', '/api/seo/subscription/start', {}], ['POST', '/api/seo/subscription/cancel', {}],
       ['GET', '/api/team/members'], ['POST', '/api/team/members', { email: 'friend@x.co' }], ['DELETE', `/api/team/members/${accepted.id}`],
-      ['GET', '/api/seo/gbp/oauth/start'], ['POST', '/api/seo/gbp/disconnect', {}], ['PUT', '/api/seo/gbp/location', {}], ['POST', '/api/seo/gbp/use-connected', {}],
+      ['POST', '/api/landing/p-owner/renewal-opt-out', {}], ['GET', '/api/me/email-prefs'], ['PUT', '/api/me/email-prefs', { all: false }],
       ['GET', '/api/admin/stats'], ['GET', '/api/admin/coupons'],
     ] as Array<[string, string, unknown?]>) {
       r = await call(m, p, MEMBER, { account: OWNER, body });
@@ -355,7 +391,7 @@ const lastToken = (): string => /token=([A-Za-z0-9_-]{43})/.exec(sent[sent.lengt
     T('user_profiles').find((u) => u.email === OWNER)!.is_admin = false;
 
     // ── DEFAULT DENY: every signed-in route that is not a member route refuses the header ──
-    const mounts: Record<string, string> = { landing: '/api/landing', seo: '/api/seo', user: '/api/users', payment: '/api/payments', ratings: '/api/ratings', team: '/api/team', site: '/api/site', publicAudit: '/api/public' };
+    const mounts: Record<string, string> = { landing: '/api/landing', seo: '/api/seo', user: '/api/users', payment: '/api/payments', ratings: '/api/ratings', team: '/api/team', site: '/api/site', publicAudit: '/api/public', me: '/api/me' };
     const allRoutes = new Set<string>();
     let probed = 0;
     for (const [file, mount] of Object.entries(mounts)) {
@@ -371,36 +407,45 @@ const lastToken = (): string => /token=([A-Za-z0-9_-]{43})/.exec(sent[sent.lengt
         probed++;
       }
     }
-    assert.ok(probed > 25, `probed ${probed} non-member routes`);
+    assert.ok(probed > 15, `probed ${probed} non-member routes`);   // fewer since README part 181
     for (const k of EDITOR_ROUTES) assert.ok(allRoutes.has(k), `member route exists: ${k}`);
-    for (const ownerOnly of ['POST /api/landing/:id/publish', 'DELETE /api/landing/:id', 'POST /api/landing', 'GET /api/landing/:id/included', 'POST /api/landing/:id/renewal-opt-out',
-      'DELETE /api/users/me', 'GET /api/users/plan', 'POST /api/payments/start', 'POST /api/payments/validate-coupon', 'GET /api/seo/subscription',
-      'GET /api/seo/gbp/oauth/start', 'POST /api/seo/gbp/disconnect', 'PUT /api/seo/gbp/location', 'POST /api/seo/gbp/use-connected',
-      'POST /api/seo/businesses', 'DELETE /api/seo/businesses/:id', 'DELETE /api/seo/businesses/:id/child-pages/:pageId', 'POST /api/seo/truth/landing',
-      'GET /api/team/members', 'POST /api/team/members', 'DELETE /api/team/members/:id']) {
+    for (const ownerOnly of MEMBER_NEVER) {
+      assert.ok(allRoutes.has(ownerOnly), `owner-only route exists: ${ownerOnly}`);
       assert.ok(!EDITOR_ROUTES.has(ownerOnly), `${ownerOnly} is not a member route`);
+    }
+    // the billing/deletion/team routes ALSO carry requireAccountOwner (or are personal): a slip in EDITOR_ROUTES is not enough
+    for (const [file, path] of [['seo', '/subscription'], ['seo', '/subscription/start'], ['seo', '/subscription/cancel'], ['landing', '/:id/renewal-opt-out'],
+      ['user', '/plan'], ['user', '/credits'], ['user', '/credits/purchase'], ['user', '/me'], ['payment', '/start'], ['team', '/members'], ['team', '/members/:id']] as const) {
+      const src = readFileSync(join(__dirname, '..', 'src/routes', `${file}.routes.ts`), 'utf8');
+      const lines = src.split('\n').filter((l) => l.includes(`'${path}'`) && /router\.(get|post|put|delete)\(/.test(l));
+      assert.ok(lines.length > 0 && lines.every((l) => l.includes('requireAccountOwner')), `${file} ${path} keeps requireAccountOwner`);
+    }
+    {
+      const pay = readFileSync(join(__dirname, '..', 'src/routes/payment.routes.ts'), 'utf8');
+      assert.ok((pay.match(/requireAccountOwner/g) ?? []).length >= 3, 'payments: coupon validation and start stay owner-only');
     }
     // ── README part 181: the day-to-day routes added after part 154 are member routes; the owner's stay out ──
     for (const k of NEW_MEMBER_ROUTES) assert.ok(EDITOR_ROUTES.has(k), `member route (part 181): ${k}`);
-    for (const k of ['POST /api/seo/truth/manual', 'POST /api/seo/truth/landing', 'GET /api/seo/journey', 'POST /api/seo/journey/start',
-      'PUT /api/seo/journey/business', 'POST /api/seo/journey/activate', 'POST /api/seo/journey/event', 'GET /api/seo/digest/unsubscribe',
-      'POST /api/seo/digest/unsubscribe', 'POST /api/seo/businesses/:id/child-pages', 'POST /api/seo/track/:businessId',
-      'POST /api/seo/places/autocomplete', 'GET /api/seo/gbp/oauth/callback', 'POST /api/seo/subscription/start', 'POST /api/seo/subscription/cancel'])
-      assert.ok(!EDITOR_ROUTES.has(k), `${k} stays owner-only`);
+    // public by nature (signed links, Google's redirect, the tracking snippet): never behind the account header
+    for (const k of ['GET /api/seo/digest/unsubscribe', 'POST /api/seo/digest/unsubscribe', 'POST /api/seo/track/:businessId', 'GET /api/seo/gbp/oauth/callback'])
+      assert.ok(!EDITOR_ROUTES.has(k), `${k} is public, not a member route`);
     // ...and over HTTP: the new member routes pass the account gate (no 'no_account_access'), the excluded ones do not.
     for (const k of NEW_MEMBER_ROUTES) {
       const [m, p] = k.split(' ');
+      if (k === 'DELETE /api/landing/:id') continue;   // probed above on a real page
       r = await call(m, p.replace(/:[A-Za-z]+/g, 'zz'), MEMBER, { account: OWNER, body: m === 'GET' ? undefined : {} });
-      assert.notEqual(r.json?.code, 'no_account_access', `member reaches ${k} (answered ${r.status})`);
+      assert.ok(!['no_account_access', 'owner_only'].includes(r.json?.code), `member reaches ${k} (answered ${r.status} ${r.json?.code ?? ''})`);
     }
-    for (const [m, p] of [['POST', '/api/seo/truth/manual'], ['POST', '/api/seo/truth/landing'], ['GET', '/api/seo/subscription'], ['POST', '/api/seo/gbp/disconnect'], ['GET', '/api/seo/journey']] as const) {
-      r = await call(m, p, MEMBER, { account: OWNER, body: m === 'GET' ? undefined : {} });
-      assert.ok(r.status === 403 || r.status === 429, `member still refused: ${m} ${p} (${r.status})`);
+    for (const k of MEMBER_NEVER) {
+      const [m, p] = k.split(' ');
+      r = await call(m, p.replace(/:[A-Za-z]+/g, 'zz'), MEMBER, { account: OWNER, body: m === 'GET' ? undefined : {} });
+      assert.ok(r.status === 403 || r.status === 429, `member still refused: ${k} (${r.status})`);
     }
 
     // ── guard: every promotion/page call the v4 dashboard makes is a member route or an owner-only route ON PURPOSE ──
-    const routePaths = [...allRoutes, 'GET /api/landing/:slug'];
-    const known = new Set<string>([...EDITOR_ROUTES, ...OWNER_ONLY_EXPECTED]);
+    const routePaths = [...allRoutes];
+    const known = new Set<string>([...EDITOR_ROUTES, ...OWNER_ONLY_EXPECTED, ...PUBLIC_EXPECTED]);
+    for (const k of PUBLIC_EXPECTED) assert.ok(routePaths.includes(k), `PUBLIC_EXPECTED names a real route: ${k}`);
     for (const k of OWNER_ONLY_EXPECTED) assert.ok(routePaths.includes(k), `OWNER_ONLY_EXPECTED names a real route: ${k}`);
     for (const k of OWNER_ONLY_EXPECTED) assert.ok(!EDITOR_ROUTES.has(k), `${k} is either a member route or owner-only, not both`);
     const dashPaths = v4DashboardPaths();

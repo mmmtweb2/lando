@@ -12,10 +12,15 @@
 // change. `req.actorEmail` keeps the real person, for the audit log and the owner-only checks.
 //
 // DEFAULT DENY: a member reaches only the routes in EDITOR_ROUTES below. Any other route asked for with
-// the header answers 403, whatever it is (billing, account deletion, member management, coupons, Google
-// connect/disconnect, admin, and every route added later until someone adds it here on purpose). The
-// owner-only routes ALSO carry requireAccountOwner, so they stay owner-only even if this list is edited
-// by mistake.
+// the header answers 403, whatever it is (billing, account deletion, member management, coupons, admin,
+// and every route added later until someone adds it here on purpose). The owner-only routes ALSO carry
+// requireAccountOwner, so they stay owner-only even if this list is edited by mistake.
+//
+// README part 181 (the owner's decision): a member may do everything in the account EXCEPT billing and
+// payments (subscription, credits, coupons, renewal), deleting the account, managing the team, the personal
+// email settings, and admin. That includes pages (create, publish, keep, hide, delete) and the Google
+// connection; the OAuth state then names both the account and the member, and the callback re-checks the
+// membership (controllers/gbp.controller.ts).
 
 import type { NextFunction, Request, Response } from 'express';
 import { audit, isActiveMember, normEmail, type MemberRole } from '../services/teamAccess.service';
@@ -63,6 +68,18 @@ export const EDITOR_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/landing/:id/google-photos',
   'POST /api/landing/:id/refresh-from-card',
   'POST /api/landing/:id/refresh-from-card/apply',
+  // README part 181: the whole page lifecycle and the editor helpers (never the renewal opt-out: billing)
+  'POST /api/landing',
+  'POST /api/landing/suggest-questions',
+  'GET /api/landing/prefill-from-google/:businessId',
+  'GET /api/landing/:id/included',
+  'POST /api/landing/:id/keep',
+  'POST /api/landing/:id/publish',
+  'POST /api/landing/:id/pause',
+  'POST /api/landing/:id/business-page',
+  'POST /api/landing/:id/logo-colors',
+  'POST /api/landing/:id/faq-more',
+  'DELETE /api/landing/:id',
   // ── other directories (README part 170) ──
   'GET /api/seo/listings',
   'PUT /api/seo/listings/:directory',
@@ -131,8 +148,27 @@ export const EDITOR_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/seo/truth/phrases',                   // a search page under the existing landing page
   'POST /api/seo/posts/promo',                     // part 177: a post about a promotion or news
   'POST /api/seo/posts/promo/draft',
-  // Deliberately NOT here (owner only): POST /api/seo/truth/manual (requireAccountOwner, part 177) and
-  // POST /api/seo/truth/landing (creates the account's landing page; creating pages is the owner's).
+  'POST /api/seo/truth/manual',
+  'POST /api/seo/truth/landing',
+  // ── README part 181: setup, saved businesses, search pages, the Google connection ──
+  'GET /api/seo/journey',
+  'POST /api/seo/journey/start',
+  'PUT /api/seo/journey/business',
+  'PUT /api/seo/journey/profile-pending',
+  'POST /api/seo/journey/setup-complete',
+  'POST /api/seo/journey/activate',
+  'POST /api/seo/journey/event',
+  'POST /api/seo/places/autocomplete',
+  'POST /api/seo/businesses',
+  'DELETE /api/seo/businesses/:id',
+  'POST /api/seo/businesses/:id/child-pages',
+  'DELETE /api/seo/businesses/:id/child-pages/:pageId',
+  'GET /api/seo/gbp/oauth/start',                  // the callback is public: it trusts the signed state only
+  'POST /api/seo/gbp/disconnect',
+  'PUT /api/seo/gbp/location',
+  'POST /api/seo/gbp/use-connected',
+  // ── the account's status (read only). Email settings stay personal: /api/me/email-prefs is not here. ──
+  'GET /api/me/status',
 ]);
 
 /** The matched route as `METHOD /mount/path`, or null outside a route (router.use middleware). */

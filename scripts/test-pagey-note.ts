@@ -31,7 +31,7 @@ const pages = (o: Partial<PagesNoteInput> = {}): PagesNoteInput => ({
 });
 const text = (note: PageyNote | null) => (note ? [note.lead, ...note.done, note.ask?.text ?? '', note.ask?.cta ?? '', note.tail ?? ''].join(' ') : '');
 const CLAIMS = /פרסמתי|עניתי|הכנתי|עדכנתי|הוספתי|בניתי|כתבתי|הביא|הביאו/;
-const OWNER_ONLY = new Set(['reconnect', 'create_page', 'publish_draft']);
+const OWNER_ONLY = new Set(['create_page', 'publish_draft']);   // README part 181: connecting Google is a member's too
 
 // ── the activity lines: only what is in the records, only the last 7 days ──
 assert.deepEqual(doneLines([], NOW), [], 'no records, no lines');
@@ -71,8 +71,7 @@ assert.equal(buildPageyNote(promo({ details: 'error' })), null);
   const notConnected = buildPageyNote(promo({ details: 'pending', gbp: { enabled: true, connected: false, needsReconnect: false } }))!;
   assert.match(notConnected.ask!.text, /לחבר/);
   const memberNc = buildPageyNote(promo({ details: 'pending', member: true, gbp: { enabled: true, connected: false, needsReconnect: false } }))!;
-  assert.equal(memberNc.ask, null, 'a member cannot connect Google: no action');
-  assert.match(memberNc.tail!, /בעלי החשבון/);
+  assert.equal(memberNc.ask?.id, 'finish_setup', 'README part 181: a member connects Google too');
   assert.ok(!CLAIMS.test(text(nt)) && !CLAIMS.test(text(memberNc)), 'the hello claims nothing');
 }
 
@@ -166,12 +165,10 @@ assert.equal(buildPageyNote(promo({ details: 'error' })), null);
   assert.ok(!CLAIMS.test(text(loading)));
 }
 
-// ── promotion: a team member never gets an owner-only action ──
+// ── promotion: a team member gets the same actions (README part 181: reconnecting included) ──
 {
   const lost = buildPageyNote(promo({ member: true, gbp: { enabled: true, connected: false, needsReconnect: true }, pendingReplies: 3 }))!;
-  assert.equal(lost.ask, null, 'reconnecting is the owner\'s');
-  assert.match(lost.tail!, /רק בעלי החשבון/);
-  assert.equal(lost.mood, 'question');
+  assert.equal(lost.ask?.id, 'reconnect', 'a member reconnects Google too');
   const ok = buildPageyNote(promo({ member: true, pendingReplies: 3 }))!;
   assert.equal(ok.ask?.id, 'approve_replies', 'approving drafts is allowed to a member');
 }
@@ -187,8 +184,7 @@ assert.equal(buildPageyNote(promo({ details: 'error' })), null);
   assert.equal(buildPageyNote(legacy({ reviewRequestsThisMonth: 0 }))!.ask?.id, 'send_review_link');
   assert.equal(buildPageyNote(legacy({ gbp: { enabled: true, connected: false, needsReconnect: true } }))!.ask?.id, 'reconnect');
   const lm = buildPageyNote(legacy({ member: true, gbp: { enabled: true, connected: false, needsReconnect: true } }))!;
-  assert.equal(lm.ask, null, 'legacy member: no reconnect');
-  assert.match(lm.tail!, /בעלי החשבון/);
+  assert.equal(lm.ask?.id, 'reconnect', 'legacy member: reconnects too (README part 181)');
   const calm = buildPageyNote(legacy())!;
   assert.equal(calm.state, 'quiet');
   assert.equal(calm.ask, null);

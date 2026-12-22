@@ -246,8 +246,8 @@ export default function DashboardV4(props: V4Props) {
   const product: Product = kind === 'pages' ? 'pages' : 'seo';
   const [route, goRaw, replace] = useRoute();
   const leads = useLeads(preview());
-  // /api/me/* never carries the team header: a member would read their OWN account, so they skip it
-  const me = useMeStatus(!props.member);
+  // GET /api/me/status carries the team header (README part 181): a member reads the OWNER's account status
+  const me = useMeStatus(true);
   const [large, setLargeState] = useState(() => readLarge(email));
   const setLarge = useCallback((on: boolean) => { setLargeState(on); writeLarge(email, on); }, [email]);
   // Default sizes on the page itself (17px / 19px in "תצוגה גדולה"): the cards this dashboard reuses size in rem.
