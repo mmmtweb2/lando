@@ -227,8 +227,8 @@ const C = '33333333-3333-4333-8333-333333333333';
 
   // ── 6. colours from the dashboard = the editor's colours ──────────────────────────────────────────────────
   const content = { design_system: { primary_color: '#112233', font_style: 'serif' }, color_palette: { secondary_accent: '#445566', surface_bg: '#fafafa' } };
-  assert.deepEqual(currentColors(content), { primary: '#112233', accent: '#445566' });
-  assert.deepEqual(currentColors({}), { primary: FALLBACK_PRIMARY, accent: FALLBACK_PRIMARY });
+  assert.deepEqual(currentColors(content), { primary: '#112233', accent: '#445566', surface: null });
+  assert.deepEqual(currentColors({}), { primary: FALLBACK_PRIMARY, accent: FALLBACK_PRIMARY, surface: null });
   const next = withColors(content, { primary: '#1e3a8a', accent: '#f59e0b' });
   assert.equal(next.design_system?.primary_color, '#1e3a8a');
   assert.equal(next.design_system?.secondary_color, '#1e3a8a', 'one coherent primary');

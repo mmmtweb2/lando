@@ -4,6 +4,7 @@
 // Never blocks and never throws: no key, a slow call or an unusable answer all end in the plain
 // contextual sentence from landingImages.fallbackAlt().
 import Anthropic from '@anthropic-ai/sdk';
+import { aiClient } from './aiErrors';
 import { fallbackAlt, sanitizeAlt } from './landingImages';
 
 export const ALT_MODEL = 'claude-haiku-4-5';
@@ -27,7 +28,7 @@ export async function generatePhotoAlt(
   let client: Client | null | undefined = deps.client;
   if (client === undefined) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
-    client = apiKey ? (new Anthropic({ apiKey }) as unknown as Client) : null;
+    client = apiKey ? (aiClient({ apiKey }) as unknown as Client) : null;
   }
   if (!client) return fallback;
 

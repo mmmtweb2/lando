@@ -7,6 +7,7 @@
 // at most MODEL_DAILY times a day per account and only adds what its guard lets through. Before migration
 // 064 runs, the cache lives in memory only, and dismissals are not kept.
 import Anthropic from '@anthropic-ai/sdk';
+import { aiClient } from './aiErrors';
 import { supabase } from '../config/supabase';
 import { emptyCard, type TruthCard } from './businessTruth';
 import { accountKey, parseModelJson } from './businessPolish';
@@ -61,7 +62,7 @@ function takeModel(email: string, now: Date): boolean {
 export const realBreakdownDeps = (): BreakdownDeps => {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   return {
-    client: apiKey ? (new Anthropic({ apiKey }) as unknown as Client) : null,
+    client: apiKey ? (aiClient({ apiKey }) as unknown as Client) : null,
     async card(email) {
       const { data, error } = await supabase.from('business_truth').select('card').eq('owner_email', email).maybeSingle();
       if (error) { if (missingTable(error.message, error.code)) return null; throw new Error(error.message); }

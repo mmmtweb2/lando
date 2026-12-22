@@ -32,19 +32,23 @@ const ANSWER_MAX = 600;
  * NOT the page's headline, about text, benefits or FAQ answers: those are written copy, not facts.
  */
 export function factsFromPage(page: Record<string, any>, cardFacts = ''): FaqFacts {
-  const content = (page.ai_content ?? {}) as Record<string, any>;
+  // README part 183: a stored row is not trusted to hold strings (a number phone, an object, null): one odd
+  // value used to throw inside the prompt builder and answer 500.
+  const str = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+  const content = (page.ai_content && typeof page.ai_content === 'object' ? page.ai_content : {}) as Record<string, any>;
+  const contact = (content.contact && typeof content.contact === 'object' ? content.contact : {}) as Record<string, unknown>;
   const services = (content.services_or_benefits ?? content.services ?? []) as unknown[];
   return {
-    businessName: String(page.business_name ?? ''),
+    businessName: str(page.business_name),
     ownerText: [page.about_business, page.user_provided_text].filter((s) => typeof s === 'string' && s.trim()).join('\n'),
     services: (Array.isArray(services) ? services : []).map((s) => {
       const o = (s ?? {}) as Record<string, unknown>;
       return { title: typeof o.title === 'string' ? o.title : '', description: typeof o.description === 'string' ? o.description : '' };
     }),
-    phone: content.contact?.phone || page.phone_number || '',
-    address: content.contact?.address || page.address || '',
-    hours: content.contact?.business_hours || '',
-    cardFacts,
+    phone: str(contact.phone) || str(page.phone_number),
+    address: str(contact.address) || str(page.address),
+    hours: str(contact.business_hours),
+    cardFacts: str(cardFacts),
   };
 }
 

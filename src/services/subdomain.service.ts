@@ -12,7 +12,7 @@
 // /p/<slug> keeps working for every page, forever — the subdomain is additive.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import Anthropic from '@anthropic-ai/sdk';
+import { aiClient } from './aiErrors';
 import { supabase } from '../config/supabase';
 
 export const ROOT_DOMAIN = (process.env.ROOT_DOMAIN || 'pagey.co.il').toLowerCase();
@@ -101,7 +101,7 @@ async function aiBase(businessName: string): Promise<string | null> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return null;
   try {
-    const client = new Anthropic({ apiKey });
+    const client = aiClient({ apiKey });
     const r = await client.messages.create(
       {
         model: 'claude-haiku-4-5',

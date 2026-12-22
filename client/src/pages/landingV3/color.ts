@@ -56,8 +56,10 @@ export interface V3Palette {
   bandAccent: string; rule: string; muted: string;
 }
 
-export function buildPalette(primary: string, accent: string, tint?: string): V3Palette {
-  const paper = tint && /^#?[0-9a-fA-F]{3,6}$/.test(tint) ? mix(tint.startsWith('#') ? tint : `#${tint}`, '#ffffff', 0.4) : '#faf6ee';
+export function buildPalette(primary: string, accent: string, tint?: string, surface?: string): V3Palette {
+  // README part 183: the owner's surface is the paper itself (the ink, accents and muted text are checked on it below).
+  const paper = surface && /^#[0-9a-fA-F]{6}$/.test(surface) ? surface
+    : tint && /^#?[0-9a-fA-F]{3,6}$/.test(tint) ? mix(tint.startsWith('#') ? tint : `#${tint}`, '#ffffff', 0.4) : '#faf6ee';
   const ink = mix(primary, '#000000', 0.78);
   const accentInk = ensureContrast(accent, paper, 4.5);
   const rgba = (c: string, a: number) => {

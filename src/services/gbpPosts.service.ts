@@ -13,7 +13,7 @@
 //     429, the post stays scheduled and the sweep tries again later without counting an attempt.
 //   • UNVERIFIED against live Google until that access exists: covered by tests with fake responses.
 
-import Anthropic from '@anthropic-ai/sdk';
+import { aiClient } from './aiErrors';
 import { supabase } from '../config/supabase';
 import { GbpError, createLocalPost, listLocations } from './gbpGoogle';
 import { getConnection, markNeedsReconnect } from './gbpStore';
@@ -218,7 +218,7 @@ async function sendToGoogle(email: string, row: PostRow, website: string): Promi
 async function modelWrite(_card: TruthCard, system: string, prompt: string): Promise<string | null> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return null;
-  const r = await new Anthropic({ apiKey }).messages.create({ model: 'claude-sonnet-4-6', max_tokens: 700, system, messages: [{ role: 'user', content: prompt }] });
+  const r = await aiClient({ apiKey }).messages.create({ model: 'claude-sonnet-4-6', max_tokens: 700, system, messages: [{ role: 'user', content: prompt }] });
   return r.content[0]?.type === 'text' ? r.content[0].text : null;
 }
 

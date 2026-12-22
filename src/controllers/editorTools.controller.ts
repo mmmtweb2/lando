@@ -2,7 +2,6 @@
 // Both are behind requireAuth + requireOwnPage (src/routes/landing.routes.ts) and change nothing on the page:
 // they return a suggestion that the editor applies as an unsaved change, saved with "שמור שינויים".
 import { Request, Response } from 'express';
-import Anthropic from '@anthropic-ai/sdk';
 import sharp from 'sharp';
 import { supabase } from '../config/supabase';
 import { ASSETS_BUCKET } from '../services/storage.service';
@@ -14,7 +13,10 @@ import { checkAndDeductCredits, refundCredits } from '../services/credits.servic
 import { CREDIT_COSTS } from '../config/credits';
 import { getTruth } from '../services/businessTruth.service';
 import { factsText } from '../services/businessTruth';
-import { serverError } from '../utils/httpErrors';
+import { GENERIC_SERVER_ERROR, serverError } from '../utils/httpErrors';
+import { AI_FAILED_MESSAGE, aiClient, classifyAiError, type AiFailure } from '../services/aiErrors';
+
+export { AI_BUSY_MESSAGE, AI_DOWN_MESSAGE, AI_KEY_MESSAGE, classifyAiError } from '../services/aiErrors';
 
 const LOGO_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -79,79 +81,157 @@ export async function logoColorsOf(buf: Buffer) {
   return analyzeLogo(new Uint8Array(data), info.width, info.height, 3);
 }
 
+// README part 183: 2000 tokens (900 could cut 3 Hebrew items short), and the SDK's own retries off: the handler
+// retries an overloaded model once itself, so a failure is logged with its reason and never retried twice over.
+export const FAQ_MODEL = 'claude-sonnet-4-6';
+export const FAQ_MAX_TOKENS = 2000;
 const claude: ModelCall = async (system, user) => {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return '{"faq":[]}';
-  const r = await new Anthropic({ apiKey }).messages.create({
-    model: 'claude-sonnet-4-6', max_tokens: 900, system, messages: [{ role: 'user', content: user }],
+  const r = await aiClient({ apiKey, maxRetries: 0, timeout: 60_000 }).messages.create({
+    model: FAQ_MODEL, max_tokens: FAQ_MAX_TOKENS, system, messages: [{ role: 'user', content: user }],
   });
-  return r.content[0]?.type === 'text' ? r.content[0].text : '';
+  if (r.stop_reason === 'max_tokens') console.warn('[FAQ-MORE] model: answer cut at max_tokens', FAQ_MAX_TOKENS);
+  const block = r.content.find((c) => c.type === 'text');
+  return block && block.type === 'text' ? block.text : '';
 };
 
 /** The FAQ the editor holds now (may include unsaved changes): only for counting and not repeating. */
 function existingFrom(body: unknown): FaqItem[] | null {
   const list = (body as { existing?: unknown } | null)?.existing ?? [];
   if (faqListError(list, FAQ_MAX) || !Array.isArray(list) || list.length > FAQ_MAX) return null;
-  return (list as FaqItem[]).map((f) => ({ question: f.question.slice(0, 300), answer: f.answer.slice(0, 1000) }));
+  return (list as FaqItem[]).map((f) => ({ question: String(f?.question ?? '').slice(0, 300), answer: String(f?.answer ?? '').slice(0, 1000) }));
 }
+
+/** Everything handleMoreFaq reaches outside itself, injectable so the tests never touch the network or the database. */
+export interface MoreFaqDeps {
+  call: ModelCall;
+  loadPage: (id: string) => Promise<Record<string, any> | null>;
+  cardFacts: (owner: string) => Promise<string>;
+  charge: (owner: string, price: number) => Promise<number>;
+  refund: (owner: string, price: number) => Promise<void>;
+  /** Wait before the single retry of an overloaded model. */
+  retryDelayMs: number;
+  log: (line: string) => void;
+}
+
+export const defaultMoreFaqDeps: MoreFaqDeps = {
+  call: claude,
+  loadPage: async (id) => {
+    const { data, error } = await supabase.from('landing_pages')
+      .select('owner_email, business_name, about_business, user_provided_text, phone_number, address, ai_content')
+      .eq('id', id).single();
+    if (error && error.code !== 'PGRST116') throw new Error(`landing_pages: ${error.message}`);
+    return (data as Record<string, any> | null) ?? null;
+  },
+  cardFacts: async (owner) => {
+    const truth = await getTruth(owner);
+    return truth?.approvedAt ? factsText(truth.card) : '';
+  },
+  charge: checkAndDeductCredits,
+  refund: refundCredits,
+  retryDelayMs: 2000,
+  log: (line) => console.error(line),
+};
+
+const errLine = (err: unknown): string => {
+  const name = err instanceof Error ? err.constructor.name : typeof err;
+  return `${name}: ${err instanceof Error ? err.message : String(err)}`.slice(0, 400);
+};
 
 /**
  * POST /api/landing/:id/faq-more { existing, cost } → { faq: FaqItem[], credits }.
  * Priced like a single-section rewrite (CREDIT_COSTS.TEXT_SECTION, derived here, never from the body),
- * refunded when nothing usable came back.
+ * refunded when nothing usable came back. The PAGE OWNER's credits are charged and refunded, also when a team
+ * member does it from the owner's account (requireOwnPage lets a member in; the owner comes from the page row).
+ *
+ * README part 183: fully wrapped. Every failure answers JSON with a Hebrew message and logs ONE line:
+ * `[FAQ-MORE] <step>: <error class/status/message>`. An Anthropic failure (overloaded, rate limit, key or
+ * credit balance) answers 503 with a friendly message; an overloaded model is retried once.
  */
-export async function handleMoreFaq(req: Request, res: Response, call: ModelCall): Promise<void> {
-  const existing = existingFrom(req.body);
-  if (!existing) { res.status(400).json({ error: FAQ_MESSAGES.badShape, code: 'bad_input' }); return; }
-  if (!moreFaqCount(existing)) { res.status(400).json({ error: FAQ_MESSAGES.tooMany, code: 'faq_full' }); return; }
-  const price = CREDIT_COSTS.TEXT_SECTION;
-  const shown = (req.body as { cost?: unknown }).cost;
-  if (typeof shown === 'number' && Math.round(shown) !== price) {
-    res.status(409).json({ error: 'המחיר בעמוד אינו מעודכן. יש לרענן את הדף ולנסות שוב.' });
-    return;
-  }
-
-  const { data: row, error } = await supabase.from('landing_pages')
-    .select('owner_email, business_name, about_business, user_provided_text, phone_number, address, ai_content')
-    .eq('id', req.params.id).single();
-  if (error || !row) { res.status(404).json({ error: 'הדף לא נמצא.' }); return; }
-  const page = row as Record<string, any>;
-  const owner = (page.owner_email as string | null | undefined)?.trim().toLowerCase();
-  if (!owner) { res.status(403).json({ error: 'לדף אין בעלים.' }); return; }
-
-  let cardFacts = '';
+export async function handleMoreFaq(req: Request, res: Response, deps: Partial<MoreFaqDeps> | ModelCall = {}): Promise<void> {
+  const d: MoreFaqDeps = { ...defaultMoreFaqDeps, ...(typeof deps === 'function' ? { call: deps } : deps) };
+  let step = 'input';
+  let charged: { owner: string; price: number } | null = null;
+  let wasCharged = false;
+  const refundOnce = async () => {
+    if (!charged) return;
+    const c = charged; charged = null;
+    try { await d.refund(c.owner, c.price); } catch (err) { d.log(`[FAQ-MORE] refund: ${errLine(err)}`); }
+  };
   try {
-    const truth = await getTruth(owner);
-    if (truth?.approvedAt) cardFacts = factsText(truth.card);
-  } catch { /* no card: the page's own facts are enough */ }
-  const facts = factsFromPage(page, cardFacts);
-  if (!enoughFacts(facts)) {
-    res.status(422).json({
-      error: 'אין לנו מספיק פרטים על העסק כדי לכתוב שאלות בלי להמציא. הוסיפו שאלה בעצמכם, או כתבו עוד על העסק בכרטיס העסק.',
-      code: 'not_enough_facts',
-    });
-    return;
-  }
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as { existing?: unknown; cost?: unknown };
+    const existing = existingFrom(body);
+    if (!existing) { res.status(400).json({ error: FAQ_MESSAGES.badShape, code: 'bad_input' }); return; }
+    if (!moreFaqCount(existing)) { res.status(400).json({ error: FAQ_MESSAGES.tooMany, code: 'faq_full' }); return; }
+    const price = CREDIT_COSTS.TEXT_SECTION;
+    if (typeof body.cost === 'number' && Math.round(body.cost) !== price) {
+      res.status(409).json({ error: 'המחיר בעמוד אינו מעודכן. יש לרענן את הדף ולנסות שוב.' });
+      return;
+    }
 
-  let credits: number;
-  try { credits = await checkAndDeductCredits(owner, price); } catch (err) {
-    res.status(402).json({ error: err instanceof Error ? err.message : 'אין מספיק קרדיטים.' });
-    return;
-  }
-  try {
-    const faq = await writeMoreFaq(facts, existing, call);
+    step = 'page';
+    const page = await d.loadPage(String(req.params.id));
+    if (!page) { res.status(404).json({ error: 'הדף לא נמצא.' }); return; }
+    const owner = (typeof page.owner_email === 'string' ? page.owner_email : '').trim().toLowerCase();
+    if (!owner) { res.status(403).json({ error: 'לדף אין בעלים.' }); return; }
+
+    step = 'card';
+    let cardFacts = '';
+    try { cardFacts = await d.cardFacts(owner); } catch (err) { d.log(`[FAQ-MORE] card (ignored): ${errLine(err)}`); }
+    step = 'facts';
+    const facts = factsFromPage(page, cardFacts);
+    if (!enoughFacts(facts)) {
+      res.status(422).json({
+        error: 'אין לנו מספיק פרטים על העסק כדי לכתוב שאלות בלי להמציא. הוסיפו שאלה בעצמכם, או כתבו עוד על העסק בכרטיס העסק.',
+        code: 'not_enough_facts',
+      });
+      return;
+    }
+
+    step = 'charge';
+    let credits: number;
+    try { credits = await d.charge(owner, price); } catch (err) {
+      if (err instanceof Error && /insufficient credits/i.test(err.message)) {
+        res.status(402).json({ error: `אין מספיק קרדיטים בחשבון (נדרשים ${price}). אפשר להוסיף קרדיטים ולנסות שוב.`, code: 'no_credits' });
+        return;
+      }
+      throw err;
+    }
+    charged = { owner, price };
+    wasCharged = true;
+
+    step = 'model';
+    let faq: FaqItem[];
+    try {
+      faq = await writeMoreFaq(facts, existing, d.call);
+    } catch (err) {
+      const first = classifyAiError(err);
+      if (!first.retry) throw Object.assign(new Error(first.reason), { aiFailure: first });
+      d.log(`[FAQ-MORE] model (retrying once): ${first.reason}`);
+      await new Promise((r) => setTimeout(r, d.retryDelayMs));
+      try { faq = await writeMoreFaq(facts, existing, d.call); } catch (err2) {
+        throw Object.assign(new Error(classifyAiError(err2).reason), { aiFailure: classifyAiError(err2) });
+      }
+    }
+    step = 'result';
     if (!faq.length) {
-      await refundCredits(owner, price);
+      await refundOnce();
       res.status(422).json({ error: 'לא מצאנו עוד שאלות שאפשר לענות עליהן רק מהפרטים שלכם. הקרדיטים לא נוצלו.', code: 'nothing_new' });
       return;
     }
+    charged = null;
     res.json({ faq, credits });
   } catch (err) {
-    console.error('[FAQ-MORE] AI call failed:', err);
-    await refundCredits(owner, price);
-    res.status(500).json({ error: 'הכתיבה נכשלה. הקרדיטים לא נוצלו והוחזרו ליתרה.' });
+    const ai = (err as { aiFailure?: AiFailure } | null)?.aiFailure;
+    d.log(`[FAQ-MORE] ${step}: ${ai ? ai.reason : errLine(err)}`);
+    await refundOnce();
+    if (res.headersSent) return;
+    if (ai) { res.status(ai.status).json({ error: ai.message, code: ai.status === 503 ? 'ai_unavailable' : 'ai_failed' }); return; }
+    // After the charge the owner is told the credits came back; before it nothing was taken.
+    res.status(500).json({ error: wasCharged ? AI_FAILED_MESSAGE : GENERIC_SERVER_ERROR, code: 'server_error' });
   }
 }
 
 /** The route handler (Express passes `next` as a third argument, so the model is bound here). */
-export const postMoreFaq = (req: Request, res: Response): Promise<void> => handleMoreFaq(req, res, claude);
+export const postMoreFaq = (req: Request, res: Response): Promise<void> => handleMoreFaq(req, res, defaultMoreFaqDeps);

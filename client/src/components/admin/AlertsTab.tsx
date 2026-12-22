@@ -9,7 +9,7 @@ interface Alerts { alerts: AlertRow[]; notMigrated: boolean }
 const TONE: Record<string, string> = {
   payment_failed: 'bg-red-50 text-red-700', payment_mismatch: 'bg-red-50 text-red-700', renewal_failed: 'bg-red-50 text-red-700',
   google_disconnected: 'bg-amber-50 text-amber-800', post_failed: 'bg-amber-50 text-amber-800', review_reply_failed: 'bg-amber-50 text-amber-800',
-  page_publish_failed: 'bg-amber-50 text-amber-800', server_errors: 'bg-slate-800 text-white',
+  page_publish_failed: 'bg-amber-50 text-amber-800', server_errors: 'bg-slate-800 text-white', ai_key_failed: 'bg-red-100 text-red-800',
 };
 const when = (iso: string) => new Date(iso).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 

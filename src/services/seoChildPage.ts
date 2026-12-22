@@ -5,7 +5,7 @@
 // Same guarantees as the external kit: the model only sees the parent's own copy plus what the
 // customer typed, and any sentence with a number that is not already in those sources is dropped.
 
-import Anthropic from '@anthropic-ai/sdk';
+import { aiClient } from './aiErrors';
 import { NO_FABRICATION_RULE, parseJsonLoose } from './ai.service';
 import { stripUnsupportedNumbers } from './seoContent';
 import { ungroundedClaims } from './businessPolish';
@@ -188,7 +188,7 @@ export interface ChildDeps {
 }
 
 const anthropicCall = (apiKey: string): ModelCall => async (system, user) => {
-  const client = new Anthropic({ apiKey });
+  const client = aiClient({ apiKey });
   const response = await client.messages.create({ model: 'claude-sonnet-4-6', max_tokens: 1800, system, messages: [{ role: 'user', content: user }] });
   return response.content[0]?.type === 'text' ? response.content[0].text : '';
 };

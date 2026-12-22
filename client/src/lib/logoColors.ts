@@ -10,7 +10,7 @@ export interface LogoColors {
   backgroundIsBrand?: boolean;
   /** The logo itself is black or grey only. */
   monochrome?: boolean;
-  suggestion: { primary: string; accent: string; adjusted: boolean; from?: 'logo' | 'background' | 'mono' };
+  suggestion: { primary: string; accent: string; adjusted: boolean; from?: 'logo' | 'background' | 'mono'; surface?: string };
   /** A black logo with nothing to take a colour from: ready pairs that go with it. */
   options?: Array<{ id: string; name: string; primary: string; accent: string }>;
 }

@@ -93,6 +93,8 @@ export const FAILURE_KINDS = {
   renewal_failed: { title: 'בעיה בהוראת הקבע', action: 'בדקו את הוראת הקבע של הלקוח בממשק SUMIT (יצירה או עצירה לא הצליחו).' },
   page_publish_failed: { title: 'פרסום דף נכשל', action: 'אם נוכה קרדיט, הוא הוחזר. בדקו את הדף בניהול ונסו לפרסם שוב.' },
   server_errors: { title: 'קפיצה בשגיאות שרת', action: 'בדקו את הלוגים בשרת ואת לשונית "בריאות מערכת".' },
+  // README part 183: the AI provider rejected the key: every AI feature (pages, FAQ, posts, replies) is down.
+  ai_key_failed: { title: 'מפתח ה-AI נדחה', action: 'החליפו את ANTHROPIC_API_KEY בשרת (Coolify) ופרסו מחדש. עד אז כל הכתיבה האוטומטית לא עובדת.' },
 } as const;
 export type FailureKind = keyof typeof FAILURE_KINDS;
 export const isFailureKind = (v: unknown): v is FailureKind => typeof v === 'string' && Object.prototype.hasOwnProperty.call(FAILURE_KINDS, v);

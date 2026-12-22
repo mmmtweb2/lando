@@ -45,9 +45,10 @@ import { dashboardReturnHref, FOCUS_SECTION, parseEditorLink, withoutEditorLink 
 import type { EditorFocus } from '../dashboard/v4/routing';
 import { creditsInWords } from '../lib/creditWords';
 import { withColors } from '../lib/siteColors';
+import { surfaceShades, usableSurface } from '../lib/brandColors';
 import DesignPanel, { type LogoColors } from '../components/DesignPanel';
 import { FaqItemTools, FaqListTools, type FaqEditApi } from '../components/FaqEditTools';
-import { addFaq, cleanFaq, moveFaq, removeFaq, type FaqItem } from '../lib/faqEdit';
+import { addFaq, cleanFaq, faqMoreFallback, moveFaq, removeFaq, type FaqItem } from '../lib/faqEdit';
 import type { SaveOutcome } from '../components/ContactEditPanel';
 import { buildWhatsAppUrl, contactErrorsFromServer, contactLinks, isContactEditPath, isCtaMethod, type ContactDraft, type ContactErrors } from '../lib/pageContact';
 
@@ -103,6 +104,8 @@ interface AiContent {
     secondary_color?: string;
     accent_color?: string;
     bg_light_tint?: string;
+    /** README part 183: the page background tint the owner applied with the colours ('#rrggbb'). */
+    surface_color?: string;
     font_style?: FontStyle;
     image_keywords?: string[];
   };
@@ -1027,6 +1030,13 @@ function AccentedHeroTitle({
 
 // ─── applyEdits — merge flat edit paths back into a deep AiContent clone ─────
 
+// README part 183: with a surface, the white / slate-50 cards and panels inside the page take its shades
+// (form fields stay white). Scoped to the page's own content, never the editor's panels.
+const SURFACE_CSS = [
+  '.lp-sf main .bg-white:not(input):not(textarea):not(select),.lp-sf main .bg-white\\/80,.lp-sf main .bg-white\\/90,.lp-sf main .bg-white\\/95,.lp-sf main .bg-white\\/60{background-color:var(--sf-card)}',
+  '.lp-sf main .bg-slate-50,.lp-sf main .bg-gray-50,.lp-sf main .bg-slate-50\\/60,.lp-sf main .bg-slate-50\\/80{background-color:var(--sf-alt)}',
+].join('');
+
 function applyEdits(content: AiContent, changes: Record<string, string>): AiContent {
   const next = JSON.parse(JSON.stringify(content)) as AiContent;
   for (const [path, value] of Object.entries(changes)) {
@@ -1216,7 +1226,9 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
   const [credits, setCredits] = useState<number>(0);
   const [creditsRefreshKey, setCreditsRefreshKey] = useState<number>(0);
   const [rewriteStatus, setRewriteStatus] = useState<'idle' | 'rewriting'>('idle');
-  const [colorOverrides, setColorOverrides] = useState<{ primary?: string; accent?: string }>({});
+  const [colorOverrides, setColorOverrides] = useState<{ primary?: string; accent?: string; surface?: string | null }>({});
+  // README part 183: a changed background tint is a pending colour change too (null = back to the default).
+  const colorsPending = !!colorOverrides.primary || !!colorOverrides.accent || colorOverrides.surface !== undefined;
   // Starts closed: this panel used to render permanently at a fixed
   // top/left position and had no close control, which collided with the
   // draft banner's publish button occupying the same corner (bug report,
@@ -1538,14 +1550,16 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         body: JSON.stringify({ existing, cost: CREDIT_COSTS.TEXT_SECTION }),
       });
       const b = await r.json().catch(() => ({})) as { faq?: FaqItem[]; credits?: number; error?: string };
-      if (!r.ok || !b.faq) throw new Error(b.error ?? 'הכתיבה נכשלה. נסו שוב.');
+      // README part 183: the server's own message; a status-based one only when the answer was not ours (a proxy page).
+      if (!r.ok || !b.faq) throw new Error(b.error || faqMoreFallback(r.status));
       const added = b.faq;
       changeFaq((list) => added.reduce((l, f) => addFaq(l, f), list));
-      setFaqNote({ kind: 'ok', text: `נוספו ${added.length} שאלות בסוף הרשימה. קראו אותן, תקנו אם צריך, ושמרו.` });
+      setFaqNote({ kind: 'ok', text: added.length === 1 ? 'נוספה שאלה אחת בסוף הרשימה. קראו אותה, תקנו אם צריך, ושמרו.' : `נוספו ${added.length} שאלות בסוף הרשימה. קראו אותן, תקנו אם צריך, ושמרו.` });
       if (typeof b.credits === 'number') setCredits(b.credits);
       setCreditsRefreshKey((k) => k + 1);
     } catch (e) {
-      setFaqNote({ kind: 'error', text: e instanceof Error ? e.message : 'הכתיבה נכשלה. נסו שוב.' });
+      const text = e instanceof TypeError ? 'אין חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב.' : e instanceof Error ? e.message : 'הכתיבה נכשלה. נסו שוב.';
+      setFaqNote({ kind: 'error', text });
     } finally {
       setFaqBusy(false);
     }
@@ -1775,7 +1789,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     const keepPending = () => { if (extra && Object.keys(extra).length) setEdits((prev) => ({ ...prev, ...extra })); };
     // Images, sections, languages and colours already applied are saved on the spot: with nothing
     // pending, the button just confirms (fix 01.12: it used to stay disabled and confuse owners).
-    if (Object.keys(pending).length === 0 && !colorOverrides.primary && !colorOverrides.accent && !faqDraft) {
+    if (Object.keys(pending).length === 0 && !colorsPending && !faqDraft) {
       setSaveStatus('saved');
       setTimeout(() => setSaveStatus('idle'), 2500);
       return { ok: true };
@@ -1796,7 +1810,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         const d = await r.json() as { translations: PageTranslation[] };
         setPage((prev) => prev ? { ...prev, translations: d.translations } : prev);
         setEdits(contactEdits);
-        if (!colorOverrides.primary && !colorOverrides.accent && !faqDraft && !Object.keys(contactEdits).length) {
+        if (!colorsPending && !faqDraft && !Object.keys(contactEdits).length) {
           setSaveStatus('saved');
           if (!opts.keepEditing) setIsEditingMode(false);
           setTimeout(() => setSaveStatus('idle'), 2500);
@@ -2085,10 +2099,24 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     sectionBgAlt = addDots(sectionBgAlt);
   }
 
-  const isDark = !bgLightTint && bgColors[0] ? textOnColor(bgColors[0]) === '#ffffff' : false;
-  const clrHead  = isDark ? '#f1f5f9' : '#1e293b';
-  const clrBody  = isDark ? '#cbd5e1' : '#475569';
-  const clrMuted = isDark ? '#94a3b8' : '#64748b';
+  // README part 183: the owner's background tint ("surface", design_system.surface_color) replaces the look's
+  // generic backgrounds: the page, the bands (plain = surface, alternate = a touch darker), the cards (a touch
+  // lighter) and the scrolled header. Text colours are checked against the darker band. No surface = as before.
+  const surface = usableSurface(colorOverrides.surface !== undefined ? colorOverrides.surface : ds?.surface_color);
+  const shades = surface ? surfaceShades(surface) : null;
+  if (shades) {
+    const tex = backgroundEffect === 'textured' ? { backgroundImage: `radial-gradient(circle, ${primary}20 1px, transparent 0)`, backgroundSize: '22px 22px' } : {};
+    sectionBg = { backgroundColor: shades.page, ...tex };
+    sectionBgAlt = { backgroundColor: shades.alt, ...tex };
+  }
+  const isDark = !shades && !bgLightTint && bgColors[0] ? textOnColor(bgColors[0]) === '#ffffff' : false;
+  const clrHead  = shades ? shades.text.head : isDark ? '#f1f5f9' : '#1e293b';
+  const clrBody  = shades ? shades.text.body : isDark ? '#cbd5e1' : '#475569';
+  const clrMuted = shades ? shades.text.muted : isDark ? '#94a3b8' : '#64748b';
+  // Cards and panels written as bg-white / bg-slate-50 in the looks follow the surface through these variables.
+  const surfaceVars = shades
+    ? ({ '--sf': shades.page, '--sf-alt': shades.alt, '--sf-card': shades.card } as React.CSSProperties)
+    : undefined;
 
   const typographyPairing = ai_content.typography_pairing ?? 'modern_clean';
   const FONT_PAIRS = {
@@ -4586,7 +4614,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         subline: ai_content.cta_banner_subline || '',
         waMessage: !useExternalLink && waUrl ? waMessage : null,
       },
-      primary, secondary, accent, bgTint: bgLightTint,
+      primary, secondary, accent, bgTint: bgLightTint, surface: surface ?? undefined,
       headingFont, bodyFont, vibe,
       isEditing: isEditingMode && !!canEdit, canEdit: !!canEdit,
       reduceMotion: !!reduceMotion, topPad: isDraft ? 112 : 64,
@@ -4658,7 +4686,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
   const fabBottom = toolbarVisible ? 'bottom-20' : 'bottom-6';
 
   // ── README part 176: the editor's named tools ("כלים"), the deep links' focus, and "לשפר ניסוח" ──
-  const pendingCount = Object.keys(edits).length + (colorOverrides.primary || colorOverrides.accent ? 1 : 0) + (faqDraft ? 1 : 0);
+  const pendingCount = Object.keys(edits).length + (colorsPending ? 1 : 0) + (faqDraft ? 1 : 0);
   const backHref = dashboardReturnHref(page);
   const langToolOn = multilingual && !!page.translations_ready;
   const FOCUS_HINT: Partial<Record<EditorFocus, string>> = {
@@ -4749,14 +4777,15 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
 
   return (
     <ImageInfoCtx.Provider value={{ meta: imgMeta, business: business_name, decorative: page.image_source === 'ai' }}>
-    <div dir="rtl" className={`lp-root min-h-screen bg-white ${fontClass}`} style={{ fontFamily: `${bodyFont}, system-ui, sans-serif` }}>
+    <div dir="rtl" className={`lp-root min-h-screen bg-white ${fontClass}${shades ? ' lp-sf' : ''}`}
+      style={{ fontFamily: `${bodyFont}, system-ui, sans-serif`, ...(shades ? { ...surfaceVars, backgroundColor: shades.page } : {}) }}>
       {/* README part 150: keyboard and screen-reader visitors jump past the header straight to the content. */}
       <a href="#page-content" className="lp-skip" dir={viewDir}>{T.skipToContent}</a>
       <Helmet>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700;900&family=Assistant:wght@300;400;600;700&family=Heebo:wght@300;400;500;700;800;900&family=Rubik:wght@300;400;500;700;800&display=swap" rel="stylesheet" />
-        <style>{`.lp-root h1,.lp-root h2,.lp-root h3{font-family:${headingFont},system-ui,sans-serif}.lp-skip{position:fixed;top:8px;inset-inline-start:8px;z-index:200;padding:10px 16px;border-radius:10px;background:#fff;color:#0f172a;font-weight:700;font-size:15px;box-shadow:0 4px 18px rgba(15,23,42,.25);outline:3px solid #2563eb;outline-offset:2px;transform:translateY(-160%);transition:transform .15s}.lp-skip:focus,.lp-skip:focus-visible{transform:none}#page-content:focus{outline:none}`}</style>
+        <style>{`.lp-root h1,.lp-root h2,.lp-root h3{font-family:${headingFont},system-ui,sans-serif}.lp-skip{position:fixed;top:8px;inset-inline-start:8px;z-index:200;padding:10px 16px;border-radius:10px;background:#fff;color:#0f172a;font-weight:700;font-size:15px;box-shadow:0 4px 18px rgba(15,23,42,.25);outline:3px solid #2563eb;outline-offset:2px;transform:translateY(-160%);transition:transform .15s}.lp-skip:focus,.lp-skip:focus-visible{transform:none}#page-content:focus{outline:none}${SURFACE_CSS}`}</style>
         {/* White-label is a PAID perk (the 10-page bundle's bonus, previously
             the agency plan's): when it's on, the "| Pagey" suffix
             must be gone here too. The server-rendered <title> in
@@ -4785,7 +4814,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       <header className={`fixed top-0 inset-x-0 z-50 h-16 transition-all duration-300 ${
         designV2 && heroV2On() && !scrolled
           ? 'bg-transparent border-b border-transparent'
-          : 'backdrop-blur-md bg-white/80 border-b border-slate-100/60 shadow-sm'}`}>
+          : `backdrop-blur-md ${shades ? '' : 'bg-white/80 '}border-b border-slate-100/60 shadow-sm`}`}
+        style={shades && !(designV2 && heroV2On() && !scrolled) ? { backgroundColor: `${shades.page}e6` } : undefined}>
         <div className="max-w-5xl mx-auto h-full flex items-center justify-between px-4">
           <a href={primaryCtaHref} target="_blank" rel="noopener noreferrer" onClick={() => handleCtaClick()}
             className="flex-shrink-0 max-w-[60%] truncate text-sm font-semibold px-4 py-2 transition hover:opacity-90 active:scale-95"
@@ -4847,7 +4877,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       )}
 
       {designV3 ? (
-        <React.Suspense fallback={<div className="min-h-screen" style={{ backgroundColor: '#faf6ee' }} />}>
+        <React.Suspense fallback={<div className="min-h-screen" style={{ backgroundColor: surface ?? '#faf6ee' }} />}>
           <LandingV3 ctx={buildV3Ctx()} />
         </React.Suspense>
       ) : (
@@ -4928,7 +4958,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
 
       {/* Viral credit line — hidden for owners who paid for white-label (the 10-page bundle) */}
       {!whiteLabel && (
-        <div className={`bg-white py-4 text-center ${toolbarVisible ? 'pb-20' : ''}`}>
+        <div className={`${shades ? '' : 'bg-white '}py-4 text-center ${toolbarVisible ? 'pb-20' : ''}`} style={shades ? { backgroundColor: shades.page } : undefined}>
           <a href={CREDIT_URL} className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-700 transition-colors">
             <LandoMark size={16} />
             נוצר באמצעות Pagey
@@ -5358,7 +5388,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           locked={{ phone: contactCard.phone, address: contactCard.address, business_hours: contactCard.business_hours }}
           lockedNote={<>מגיע מהכרטיס בגוגל ומשתנה איתו. <a href={`${backHref}&sheet=contact`}>שינוי בדשבורד</a></>}
           otherLanguage={!!activeTr}
-          otherPending={Object.keys(edits).some((k) => !isContactEditPath(k)) || !!colorOverrides.primary || !!colorOverrides.accent || !!faqDraft}
+          otherPending={Object.keys(edits).some((k) => !isContactEditPath(k)) || colorsPending || !!faqDraft}
           saveSite={async (changes) => { const r = await save(changes, { keepEditing: true }); return r.ok ? { ok: true } : { ok: false, fieldErrors: r.fieldErrors }; }}
           onSaved={() => { setContactErrors({}); setContactOpen(false); }} />
       )}
@@ -5371,7 +5401,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           primary={primary}
           accent={secondaryAccent}
           logoUrl={logo_url}
-          pending={!!colorOverrides.primary || !!colorOverrides.accent}
+          pending={colorsPending}
+          surface={surface}
           startWithLogo={designFromLogo && !!logo_url}
           onColors={(c) => setColorOverrides((prev) => ({ ...prev, ...c }))}
           onClose={() => { setPaletteOpen(false); setDesignFromLogo(false); }}

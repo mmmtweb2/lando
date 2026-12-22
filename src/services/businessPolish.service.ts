@@ -3,6 +3,7 @@
 // Nothing is saved here: the owner accepts in the dashboard and the normal save path (PUT /gbp/profile/:field)
 // takes it from there. No credits are used and nothing about the business is logged.
 import Anthropic from '@anthropic-ai/sdk';
+import { aiClient } from './aiErrors';
 import { para, type TruthCard, emptyCard, MAX_SERVICES } from './businessTruth';
 import { readState } from './gbpSync';
 import {
@@ -82,7 +83,7 @@ async function loadCard(email: string): Promise<{ card: TruthCard; googleService
 export function realPolishDeps(): PolishDeps {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   return {
-    client: apiKey ? (new Anthropic({ apiKey }) as unknown as Client) : null, card: loadCard, counter: sharedCounter,
+    client: apiKey ? (aiClient({ apiKey }) as unknown as Client) : null, card: loadCard, counter: sharedCounter,
     breakdown: async (email, card) => {
       const { getBreakdown } = await import('./serviceBreakdown.service');   // lazy, like loadCard
       return getBreakdown(email, { card }).catch(() => null);

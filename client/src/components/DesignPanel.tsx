@@ -4,7 +4,7 @@
 // Colours are a pending change, saved with "שמור שינויים", like every other text edit.
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Camera, Check, ImageIcon, Loader2, Palette, X } from 'lucide-react';
-import { PRESET_PALETTES, contrastRatio, normalizeHex, primaryTooLight, readablePrimary, AA_CONTRAST } from '../lib/brandColors';
+import { PRESET_PALETTES, contrastRatio, normalizeHex, primaryTooLight, readablePrimary, tintSurface, AA_CONTRAST } from '../lib/brandColors';
 import { foundSwatches, monoNote, type LogoColors } from '../lib/logoColors';
 
 export type { LogoColors } from '../lib/logoColors';
@@ -16,16 +16,19 @@ type LogoState =
   | { kind: 'error'; text: string };
 
 export default function DesignPanel({
-  primary, accent, logoUrl, pending, startWithLogo, onColors, onClose, onReplaceHero, onOpenLogo, loadLogoColors,
+  primary, accent, surface = null, logoUrl, pending, startWithLogo, onColors, onClose, onReplaceHero, onOpenLogo, loadLogoColors,
 }: {
   primary: string;
   accent: string;
+  /** README part 183: the page's background tint now (null = the look's own default). */
+  surface?: string | null;
   logoUrl: string | null;
   /** Colours changed and not saved yet. */
   pending: boolean;
   /** Opened from "צבעים מהלוגו": ask for the logo's colours right away. */
   startWithLogo: boolean;
-  onColors: (c: { primary?: string; accent?: string }) => void;
+  /** surface: a new background tint, null = back to the default, absent = unchanged (the own-colour pickers). */
+  onColors: (c: { primary?: string; accent?: string; surface?: string | null }) => void;
   onClose: () => void;
   onReplaceHero: () => void;
   onOpenLogo: () => void;
@@ -92,11 +95,17 @@ export default function DesignPanel({
             <div className="flex items-center gap-3 text-[15px] text-slate-600">
               <span className="flex items-center gap-1.5"><span className="h-5 w-5 rounded-md border border-slate-200" style={{ backgroundColor: logo.data.suggestion.primary }} /> ראשי</span>
               <span className="flex items-center gap-1.5"><span className="h-5 w-5 rounded-md border border-slate-200" style={{ backgroundColor: logo.data.suggestion.accent }} /> הדגשה</span>
+              {logo.data.suggestion.surface && (
+                <span className="flex items-center gap-1.5" data-suggest-surface><span className="h-5 w-5 rounded-md border border-slate-300" style={{ backgroundColor: logo.data.suggestion.surface }} /> רקע</span>
+              )}
             </div>
+            {logo.data.suggestion.from === 'background' && logo.data.suggestion.surface && (
+              <p className="text-[14px] text-slate-600 leading-snug">גם הרקעים של האתר יקבלו את גוון הרקע של הלוגו.</p>
+            )}
             {!!logo.data.options?.length && (
               <div className="grid grid-cols-3 gap-2" data-mono-options>
                 {logo.data.options.map((o) => (
-                  <button key={o.id} type="button" onClick={() => { onColors({ primary: o.primary, accent: o.accent }); setLogo({ kind: 'idle' }); }}
+                  <button key={o.id} type="button" onClick={() => { onColors({ primary: o.primary, accent: o.accent, surface: logo.data.suggestion.from === 'background' ? logo.data.suggestion.surface ?? null : tintSurface(o.primary, o.accent) }); setLogo({ kind: 'idle' }); }}
                     className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white p-2 text-[13px] font-semibold hover:bg-slate-50">
                     <span className="flex h-6 w-full overflow-hidden rounded-md"><span className="flex-[2]" style={{ backgroundColor: o.primary }} /><span className="flex-1" style={{ backgroundColor: o.accent }} /></span>
                     {o.name}
@@ -107,7 +116,7 @@ export default function DesignPanel({
             {logo.data.suggestion.adjusted && <p className="text-[14px] text-slate-500 leading-snug">הכהינו מעט את הצבע הראשי כדי שטקסט לבן עליו יהיה קריא.</p>}
             <div className="flex gap-2">
               <button type="button" data-logo-apply
-                onClick={() => { onColors({ primary: logo.data.suggestion.primary, accent: logo.data.suggestion.accent }); setLogo({ kind: 'idle' }); }}
+                onClick={() => { onColors({ primary: logo.data.suggestion.primary, accent: logo.data.suggestion.accent, surface: logo.data.suggestion.surface ?? null }); setLogo({ kind: 'idle' }); }}
                 className="flex-1 min-h-[40px] rounded-lg bg-slate-900 text-[16px] font-bold text-white hover:bg-slate-800">החלה</button>
               <button type="button" onClick={() => setLogo({ kind: 'idle' })}
                 className="min-h-[40px] rounded-lg px-3 text-[16px] font-semibold text-slate-500 hover:bg-slate-100">לא עכשיו</button>
@@ -123,8 +132,9 @@ export default function DesignPanel({
           {PRESET_PALETTES.map((p) => {
             const on = isCurrent(p.primary, p.accent);
             return (
-              <button key={p.id} type="button" role="radio" aria-checked={on} onClick={() => onColors({ primary: p.primary, accent: p.accent })}
-                className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[14px] font-semibold transition ${on ? 'border-slate-800 bg-slate-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+              <button key={p.id} type="button" role="radio" aria-checked={on} onClick={() => onColors({ primary: p.primary, accent: p.accent, surface: tintSurface(p.primary, p.accent) })}
+                style={{ backgroundColor: tintSurface(p.primary, p.accent) ?? undefined }}
+                className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[14px] font-semibold transition ${on ? 'border-slate-800' : 'border-slate-200 hover:brightness-95'}`}>
                 <span className="relative flex h-7 w-full overflow-hidden rounded-md">
                   <span className="flex-[2]" style={{ backgroundColor: p.primary }} />
                   <span className="flex-1" style={{ backgroundColor: p.accent }} />
@@ -135,6 +145,18 @@ export default function DesignPanel({
             );
           })}
         </div>
+      </section>
+
+      {/* README part 183: the page's background tint, chosen with the colours above */}
+      <section className="flex items-center justify-between gap-2 text-[15px]" data-surface-row>
+        <span className="flex items-center gap-2 font-bold text-slate-600">
+          <span className="h-6 w-6 rounded-md border border-slate-300" style={{ backgroundColor: surface ?? '#ffffff' }} aria-hidden />
+          רקע האתר: {surface ? 'בגוון הצבעים' : 'רגיל'}
+        </span>
+        {surface && (
+          <button type="button" onClick={() => onColors({ surface: null })} data-surface-reset
+            className="min-h-[40px] rounded-lg px-3 font-semibold text-slate-600 hover:bg-slate-100">רקע רגיל</button>
+        )}
       </section>
 
       {/* The owner's own colours */}

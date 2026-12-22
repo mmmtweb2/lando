@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { aiClient } from './aiErrors';
 import { CATEGORY_CONFIG, extractCity, healthSubtype, stockKeywordsFor, templateFor, type CategoryId } from './pageCategory';
 import { applyHealthTemplate, softenHealthCopy, healthCtaLabel, HEALTH_HEADINGS, type DoctorExtraction } from './healthCopy';
 import { PRODUCT_DETAILS_RULE, SPELLING_RULE, enforceFaqGate, faqRule, lintScripts } from './pageHonesty';
@@ -1017,7 +1017,7 @@ ${schema}${healthTone}`;
     `\nReturn ONLY the JSON.`,
   ];
 
-  const client = new Anthropic({ apiKey });
+  const client = aiClient({ apiKey });
 
   try {
     const response = await client.messages.create({
@@ -1054,7 +1054,7 @@ export async function checkBusinessCoherence(businessName?: string, description?
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return true;
 
-  const client = new Anthropic({ apiKey });
+  const client = aiClient({ apiKey });
   const payload = `Business name: ${businessName || '(empty)'}\nDescription: ${description || '(empty)'}`;
 
   try {
@@ -1146,7 +1146,7 @@ async function generateRaw(input: GenerateInput, opts: GenerateOptions = {}): Pr
     return { content: getMockContent(input), isMock: true };
   }
 
-  const client = new Anthropic(opts.timeoutMs ? { apiKey, timeout: opts.timeoutMs, maxRetries: 1 } : { apiKey });
+  const client = aiClient(opts.timeoutMs ? { apiKey, timeout: opts.timeoutMs, maxRetries: 1 } : { apiKey });
 
   try {
     // ── Build Call A message content (may include logo image for vision) ──────
@@ -1318,7 +1318,7 @@ EXAMPLES (style and specificity — never copy verbatim unless the niche truly m
     `Return ONLY a JSON array of 3-4 Hebrew question strings.`,
   ].join('\n');
 
-  const client = new Anthropic({ apiKey });
+  const client = aiClient({ apiKey });
 
   try {
     const r = await client.messages.create({
