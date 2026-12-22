@@ -8,7 +8,7 @@ import { CATCHUP } from '../autopilotCopy';
 // published here. The drafts appear in the list below, where the owner approves them.
 
 type Fetcher = typeof authFetch;
-interface Status { available: boolean; count: number; old: number; reason?: 'no_location' | 'location_missing' }
+interface Status { available: boolean; count: number; old: number; reason?: 'no_location' | 'location_missing'; failed?: boolean }
 
 export default function ReviewCatchupCard({ fetcher = authFetch, onDrafted, onChooseBusiness }: { fetcher?: Fetcher; onDrafted: () => void; onChooseBusiness?: () => void }) {
   const [s, setS] = useState<Status | null>(null);
@@ -19,9 +19,12 @@ export default function ReviewCatchupCard({ fetcher = authFetch, onDrafted, onCh
 
   useEffect(() => {
     let live = true;
-    fetcher('/api/seo/review-catchup').then((r) => (r.ok ? r.json() : null))
-      .then((b: Status | null) => { if (live) setS(b); })
-      .catch(() => { if (live) setS(null); });
+    // README part 174: a check that failed (network, server, Google) shows a visible error with a retry,
+    // instead of the card vanishing as if there were nothing to answer.
+    const failed: Status = { available: false, count: 0, old: 0, failed: true };
+    fetcher('/api/seo/review-catchup').then((r) => (r.ok ? r.json() : failed))
+      .then((b: Status | null) => { if (live) setS(b ?? failed); })
+      .catch(() => { if (live) setS(failed); });
     return () => { live = false; };
   }, [fetcher, tick]);
 
@@ -38,6 +41,17 @@ export default function ReviewCatchupCard({ fetcher = authFetch, onDrafted, onCh
   }
 
   const show = !!s?.available && s.old > 0;
+  if (s?.failed && !done) {
+    return (
+      <section className="dv4-card dv4-catchup" aria-labelledby="dv4-catchup">
+        <div className="dv4-card-head">
+          <h3 id="dv4-catchup"><span className="dv4-icon" aria-hidden><MessageSquareReply size={20} /></span>{CATCHUP.title}</h3>
+        </div>
+        <p className="dv4-lead" role="status">{CATCHUP.loadFailed}</p>
+        <div><button type="button" className="dv3-btn dv3-btn-ghost" onClick={() => { setS(null); setTick((n) => n + 1); }}>{CATCHUP.retry}</button></div>
+      </section>
+    );
+  }
   // README part 172: Google is connected but no business is chosen (or the chosen one is gone): say so.
   if (!show && !done && s?.reason && onChooseBusiness) {
     return (

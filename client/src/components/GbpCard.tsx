@@ -53,7 +53,8 @@ const NO_BIZ = {
   rechoose: 'בחירת העסק מחדש',
 };
 
-export default function GbpCard({ onChosen }: { onChosen?: () => void } = {}) {
+/** onChosen: a listing was chosen. `needsApproval` (README part 175, GX-13): the approved details described another business, so they wait for approval again. */
+export default function GbpCard({ onChosen }: { onChosen?: (r: { needsApproval: boolean }) => void } = {}) {
   const [status, setStatus] = useState<{ enabled: boolean; connected: boolean; needsReconnect: boolean } | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,10 +125,11 @@ export default function GbpCard({ onChosen }: { onChosen?: () => void } = {}) {
     setBusy(true); setErr('');
     try {
       const r = await authFetch('/api/seo/gbp/location', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: name }) });
+      const b = await r.json().catch(() => ({})) as { needsApproval?: boolean };
       if (!r.ok) { setErr('משהו השתבש. נסו שוב.'); return; }
       setRechoosing(false);
       await loadStats();
-      onChosen?.();
+      onChosen?.({ needsApproval: b.needsApproval === true });
     } catch { setErr('משהו השתבש. נסו שוב.'); } finally { setBusy(false); }
   }
 

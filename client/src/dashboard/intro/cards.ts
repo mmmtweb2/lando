@@ -193,6 +193,8 @@ export interface DeckInput {
   product: PromoProduct;
   /** a team member working in someone else's account (README part 154): no credits, settings is only an explanation */
   shared?: boolean;
+  /** README part 175 (GX-16): the server sends the monthly summary (MONTHLY_DIGEST_ENABLED). Promised only when true. */
+  monthlyDigest?: boolean;
 }
 
 /** The sidebar entries of the account in its full menu, in order ("עוד" opened into its three screens). */
@@ -246,7 +248,11 @@ export function deckCards(input: DeckInput): IntroCard[] {
       default: break;
     }
   }
-  const summary = kind === 'pages' ? SUMMARY_PAGES : product === 'auto' ? SUMMARY_PROMO_AUTO : SUMMARY_PROMO_LEGACY;
+  const base = kind === 'pages' ? SUMMARY_PAGES : product === 'auto' ? SUMMARY_PROMO_AUTO : SUMMARY_PROMO_LEGACY;
+  // No monthly summary is promised while the server does not send one (GX-16). Unknown (undefined) = as before.
+  const noDigest = input.monthlyDigest === false;
+  const summary: SummaryCard = noDigest ? { ...base, we: base.we.filter((l) => !l.includes('סיכום חודשי')) } : base;
+  if (noDigest) for (const c of out) if (c.we?.includes('סיכום חודשי')) c.we = 'סופרים את הפניות שהגיעו.';
   // the first card is Pagey saying hello (redesign phase 2)
   if (out[0]) {
     const first = out[0];

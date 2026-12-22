@@ -11,7 +11,11 @@ export interface TeamMember {
   acceptedAt: string | null;
   expired: boolean;
 }
-export interface SharedAccount { ownerEmail: string; business: string; role: 'editor'; hasSeo: boolean }
+export interface SharedAccount {
+  ownerEmail: string; business: string; role: 'editor'; hasSeo: boolean;
+  /** README part 175 (GX-17): this member also gets the account's inquiry and "waiting" emails */
+  notifyEmails?: boolean;
+}
 export interface InviteInfo { ownerEmail: string; business: string; role: 'editor' }
 
 const GENERIC = 'משהו השתבש. נסו שוב בעוד רגע.';
@@ -37,6 +41,8 @@ export const teamApi = {
   invite: (email: string) => call<{ member: TeamMember; emailSent: boolean }>('/api/team/members', { method: 'POST', body: JSON.stringify({ email }) }),
   revoke: (id: string) => call<void>(`/api/team/members/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   accounts: () => call<{ accounts: SharedAccount[] }>('/api/team/accounts'),
+  /** the member, for themselves: get this account's emails too (GX-17) */
+  setNotify: (owner: string, on: boolean) => call<{ ok: true; notifyEmails: boolean }>(`/api/team/accounts/${encodeURIComponent(owner)}/notify`, { method: 'PUT', body: JSON.stringify({ on }) }),
   preview: (token: string) => call<InviteInfo>('/api/team/invite/preview', { method: 'POST', body: JSON.stringify({ token }) }),
   accept: (token: string) => call<InviteInfo>('/api/team/invite/accept', { method: 'POST', body: JSON.stringify({ token }) }),
 };

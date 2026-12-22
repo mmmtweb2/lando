@@ -182,6 +182,9 @@ function Business({ b, onSent, fetcher, plain, editor }: { b: Saved; onSent?: ()
   );
 }
 
+/** README part 174 (GX-01): the business is connected, but its record for the review tools is not ready yet. */
+export const NO_BUSINESS = 'הכרטיס בגוגל מחובר, אבל העסק עוד לא נרשם אצלנו לכלי הביקורות (בקשה אישית, שלט וקוד לאתר). זה בדרך כלל מסתדר לבד תוך כמה דקות. אפשר לבדוק שוב, ואם זה נשאר כך, כתבו לנו בעזרה.';
+
 /**
  * Stage 7: the owner's list of customers to ask for a Google review. The message leaves from the owner's own WhatsApp.
  * `embedded`: the same list as the second part of the automatic product's review kit (ReviewKit.tsx):
@@ -189,11 +192,22 @@ function Business({ b, onSent, fetcher, plain, editor }: { b: Saved; onSent?: ()
  */
 export default function ReviewRequestsCard({ onSent, fetcher = authFetch, embedded }: { onSent?: () => void; fetcher?: Fetcher; embedded?: { title: string; lead: string; hasEditor?: boolean } } = {}) {
   const [list, setList] = useState<Saved[] | null>(null);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     fetcher('/api/seo/businesses').then((r) => (r.ok ? r.json() : { businesses: [] }))
       .then((b: { businesses?: Saved[] }) => setList((b.businesses ?? []).filter((x) => !!x.google_place_id)))
       .catch(() => setList([]));
-  }, [fetcher]);
+  }, [fetcher, tick]);
+  // README part 174 (GX-01): inside the kit, a missing business record is said with a way forward, not hidden.
+  if (embedded && list && list.length === 0) {
+    return (
+      <div className="dv4-kit-requests">
+        <h4>{embedded.title}</h4>
+        <p className="dv4-quiet" role="status">{NO_BUSINESS}</p>
+        <button type="button" className="dv3-btn dv3-btn-ghost dv3-a-small" onClick={() => { setList(null); setTick((t) => t + 1); }}>בדיקה חוזרת</button>
+      </div>
+    );
+  }
   if (!list || list.length === 0) return null;
   if (embedded) {
     return (

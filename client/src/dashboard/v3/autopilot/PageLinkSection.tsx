@@ -72,8 +72,8 @@ export function samplePageLinkApi(): PageLinkApi {
 }
 
 const MODE_LABEL: Record<'website' | 'photos', Record<Mode, string>> = {
-  website: { auto: 'אוטומטי', ask: 'לשאול אותי', off: 'כבוי' },
-  photos: { auto: 'אוטומטי', ask: 'לשאול אותי', off: 'כבוי' },
+  website: { auto: 'כן, אוטומטית', ask: 'לשאול אותי קודם', off: 'לא' },
+  photos: { auto: 'כן, אוטומטית', ask: 'לשאול אותי קודם', off: 'לא' },
 };
 
 function ModeSelect({ id, label, value, disabled, onPick, kind }: { id: string; label: string; value: Mode; disabled: boolean; onPick: (m: Mode) => void; kind: 'website' | 'photos' }) {
@@ -129,29 +129,29 @@ export function PageLinkSection({ preview }: { preview: boolean }) {
 
   const reviewsLine = (() => {
     const r = d.reviews;
-    if (r.state === 'shown') return `מוצגות בדף: ${fmt(r.rating ?? 0)} מתוך 5, ${(r.count ?? 0).toLocaleString('he-IL')} ביקורות. אפשר להסתיר אותן בעריכת הדף.`;
-    if (r.state === 'hidden') return 'הסתרתם אותן בדף. אפשר להחזיר אותן בעריכת הדף.';
-    if (r.state === 'below') return `יופיעו בדף מ-${r.minCount} ביקורות ודירוג ${fmt(r.minRating)} ומעלה.`;
-    if (r.state === 'waiting') return 'קוראים את הביקורות מגוגל. הן יופיעו בדף בקרוב.';
-    return d.ready ? 'יופיעו בדף אחרי שהכרטיס בגוגל יהיה מחובר.' : 'יופעל בקרוב.';
+    if (r.state === 'shown') return `מוצגות באתר: ${fmt(r.rating ?? 0)} מתוך 5, ${(r.count ?? 0).toLocaleString('he-IL')} ביקורות. אפשר להסתיר אותן בעריכת האתר.`;
+    if (r.state === 'hidden') return 'הסתרתם אותן באתר. אפשר להחזיר אותן בעריכת האתר.';
+    if (r.state === 'below') return `יופיעו באתר מ-${r.minCount} ביקורות ודירוג ${fmt(r.minRating)} ומעלה.`;
+    if (r.state === 'waiting') return 'קוראים את הביקורות מגוגל. הן יופיעו באתר בקרוב.';
+    return d.ready ? 'יופיעו באתר אחרי שהכרטיס בגוגל יהיה מחובר.' : 'יופעל בקרוב.';
   })();
   const photosLine = d.photosMode === 'off'
-    ? 'תמונות חדשות בדף לא נשלחות לגוגל.'
-    : `${d.photos.sent ? `${d.photos.sent} תמונות מהדף נוספו לכרטיס. ` : ''}${d.photosMode === 'auto' && d.syncEnabled ? 'תמונה חדשה שתעלו לדף תתווסף גם לכרטיס.' : 'תמונה חדשה שתעלו לדף תחכה כאן לאישור שלכם.'}${d.photos.fromGoogle ? ` ${d.photos.fromGoogle} תמונות מהכרטיס כבר בדף.` : ''}`;
+    ? 'תמונות חדשות באתר לא נשלחות לגוגל.'
+    : `${d.photos.sent ? `${d.photos.sent} תמונות מהאתר נוספו לכרטיס. ` : ''}${d.photosMode === 'auto' && d.syncEnabled ? 'תמונה חדשה שתעלו לאתר תתווסף גם לכרטיס.' : 'תמונה חדשה שתעלו לאתר תחכה כאן לאישור שלכם.'}${d.photos.fromGoogle ? ` ${d.photos.fromGoogle} תמונות מהכרטיס כבר באתר.` : ''}`;
 
   return (
     <section className="dv4-card dv3-pl" aria-labelledby="dv3-pl-title">
-      <div className="dv4-card-head"><h3 id="dv3-pl-title"><Link2 size={18} aria-hidden /> מחובר לדף שלכם</h3></div>
+      <div className="dv4-card-head"><h3 id="dv3-pl-title"><Link2 size={18} aria-hidden /> האתר מ-Pagey והכרטיס בגוגל</h3></div>
       {!d.linked ? (
-        <p className="dv3-a-hint">הדף שלכם יתחבר לכרטיס בגוגל ברגע שהכרטיס יהיה מחובר: האתר, התמונות והביקורות יעברו ביניהם לבד.</p>
+        <p className="dv3-a-hint">האתר שלכם יתחבר לכרטיס בגוגל ברגע שהכרטיס יהיה מחובר: הקישור, התמונות והביקורות יעברו ביניהם לבד.</p>
       ) : (
         <ul className="dv3-pl-list">
           <li>
             <Globe size={18} aria-hidden />
             <div>
               <strong>אתר</strong>
-              <p>{d.website.onListing ? 'הדף מופיע כאתר בכרטיס שלכם בגוגל.' : d.websiteMode === 'off' ? 'הדף לא נשלח לגוגל כאתר.' : 'הדף יופיע כאתר בכרטיס כשהוא יתפרסם.'}</p>
-              <ModeSelect id="dv3-pl-web" kind="website" label="קישור הדף בכרטיס" value={d.websiteMode} disabled={busy} onPick={(m) => void setMode({ websiteMode: m })} />
+              <p>{d.website.onListing ? 'האתר מ-Pagey מופיע בכפתור "אתר" בכרטיס בגוגל.' : d.websiteMode === 'off' ? 'האתר מ-Pagey לא נשלח לגוגל.' : 'האתר מ-Pagey יופיע בכפתור "אתר" כשהוא יתפרסם.'}</p>
+              <ModeSelect id="dv3-pl-web" kind="website" label='להציג את האתר מ-Pagey בכפתור "אתר" בגוגל?' value={d.websiteMode} disabled={busy} onPick={(m) => void setMode({ websiteMode: m })} />
             </div>
           </li>
           <li>
@@ -159,16 +159,16 @@ export function PageLinkSection({ preview }: { preview: boolean }) {
             <div>
               <strong>תמונות</strong>
               <p>{photosLine}</p>
-              <p className="dv3-a-hint">תמונות מהכרטיס מוסיפים לדף בעריכת הדף, בכפתור "תמונות מהכרטיס בגוגל".</p>
+              <p className="dv3-a-hint">תמונות מהכרטיס מוסיפים לאתר בעריכת האתר, בכפתור "תמונות מהכרטיס בגוגל".</p>
               {d.photos.pending.length > 0 && d.photosMode !== 'off' && (
                 <div className="dv3-pl-pending">
-                  <ul aria-label="תמונות מהדף שעוד לא בכרטיס">{d.photos.pending.slice(0, 6).map((p) => <li key={p.url}><img src={p.thumb} alt="" loading="lazy" /></li>)}</ul>
+                  <ul aria-label="תמונות מהאתר שעוד לא בכרטיס">{d.photos.pending.slice(0, 6).map((p) => <li key={p.url}><img src={p.thumb} alt="" loading="lazy" /></li>)}</ul>
                   {d.syncEnabled
                     ? <button type="button" className="dv3-btn" disabled={busy} onClick={() => void send()}>{d.photos.pending.length === 1 ? 'הוספת התמונה לכרטיס' : `הוספת ${d.photos.pending.length} התמונות לכרטיס`}</button>
-                    : <p className="dv3-a-hint">התמונות יתווספו לכרטיס כשההעברה האוטומטית לגוגל תופעל.</p>}
+                    : <p className="dv3-a-hint">התמונות יתווספו לכרטיס כשהמעבר לגוגל ייפתח.</p>}
                 </div>
               )}
-              <ModeSelect id="dv3-pl-photos" kind="photos" label="תמונות חדשות מהדף לכרטיס" value={d.photosMode} disabled={busy || !d.ready} onPick={(m) => void setMode({ photosMode: m })} />
+              <ModeSelect id="dv3-pl-photos" kind="photos" label="להעביר תמונות חדשות מהאתר לכרטיס בגוגל?" value={d.photosMode} disabled={busy || !d.ready} onPick={(m) => void setMode({ photosMode: m })} />
             </div>
           </li>
           <li>

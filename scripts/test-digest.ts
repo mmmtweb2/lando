@@ -8,6 +8,7 @@ import {
   type DigestStats, type Mail, type SweepDeps,
 } from '../src/services/digest.service';
 import { supabase } from '../src/config/supabase';
+import { verifyTypeUnsub } from '../src/services/emailPrefs';
 
 process.env.DIGEST_SECRET = 'test-secret-123';
 
@@ -30,7 +31,8 @@ assert.equal(verifyUnsub(tok), 'a@x.co');
 assert.equal(verifyUnsub(tok.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'))), null, 'tampered mac');
 assert.equal(verifyUnsub(signUnsub('b@x.co').split('.')[0] + '.' + tok.split('.')[1]), null, 'mac of another email');
 assert.equal(verifyUnsub(tok, 'other-secret'), null); assert.equal(verifyUnsub(undefined), null); assert.equal(verifyUnsub('x'), null);
-assert.ok(unsubUrl('a@x.co').includes('/api/seo/digest/unsubscribe?t='));
+// README part 175: the summary's own link stops the summary only (one kind per link).
+assert.ok(unsubUrl('a@x.co').includes('/api/me/email-prefs/unsubscribe?type=monthly_digest&t='));
 
 // ── content ──
 const st = (o: Partial<DigestStats> = {}): DigestStats => ({ businessName: 'קפה <נעמי>', prevLabel: 'נובמבר', inquiries: 7, inquiriesBefore: 4, reviewAsks: 3, ...o });
@@ -79,7 +81,7 @@ assert.ok(buildDigest(st({ inquiries: 0, inquiriesBefore: 0 }), 'u').html.includ
   failFor = 'b@x.co';
   assert.deepEqual(await sweepDigests(inWindow, deps), { sent: 2, skipped: 0, failed: 1 });
   assert.deepEqual(sent.map((s) => s.to), ['a@x.co', 'c@x.co']);
-  assert.ok(sent.every((s) => verifyUnsub(new URL(s.unsub).searchParams.get('t')) === s.to), 'each mail has its own valid unsubscribe link');
+  assert.ok(sent.every((s) => verifyTypeUnsub(new URL(s.unsub).searchParams.get('t'), 'monthly_digest') === s.to), 'each mail has its own valid unsubscribe link');
   failFor = null;
   assert.deepEqual(await sweepDigests(inWindow, deps), { sent: 1, skipped: 2, failed: 0 }, 'only the failed one is retried; nobody gets two');
   assert.deepEqual(await sweepDigests(inWindow, deps), { sent: 0, skipped: 3, failed: 0 });
@@ -87,14 +89,19 @@ assert.ok(buildDigest(st({ inquiries: 0, inquiriesBefore: 0 }), 'u').html.includ
 
   // ── unsubscribe endpoints ──
   const prefs: any[] = [];
-  (supabase as any).from = (t: string) => { assert.equal(t, 'seo_email_prefs'); return { upsert: (r: any) => { prefs.push(r); return Promise.resolve({ error: null }); } }; };
+  (supabase as any).from = (t: string) => {
+    assert.equal(t, 'seo_email_prefs');
+    return { upsert: (r: any) => { prefs.push(r); return Promise.resolve({ error: null }); }, select: () => ({ in: () => Promise.resolve({ data: [], error: null }) }) };
+  };
   const res = () => { const r: any = { code: 200, body: '', headers: {} }; r.status = (c: number) => { r.code = c; return r; }; r.send = (b: string) => { r.body = b; return r; }; r.setHeader = (k: string, v: string) => { r.headers[k] = v; }; return r; };
   let r = res(); unsubscribePage({ query: { t: 'garbage' } } as any, r); assert.equal(r.code, 400);
   r = res(); unsubscribePage({ query: { t: signUnsub('a@x.co') } } as any, r); assert.equal(r.code, 200); assert.ok(r.body.includes('<form method="post"'));
   assert.equal(prefs.length, 0, 'opening the link changes nothing');
   r = res(); await unsubscribeApply({ query: { t: 'garbage' } } as any, r); assert.equal(r.code, 400); assert.equal(prefs.length, 0);
   r = res(); await unsubscribeApply({ query: { t: signUnsub('a@x.co') } } as any, r); assert.equal(r.code, 200);
-  assert.deepEqual([prefs[0].email, prefs[0].monthly_digest], ['a@x.co', false]);
+  // A link from an email sent before part 175 keeps its promise ("סיכומים והתראות"): the summary and the alerts it covered.
+  assert.deepEqual([prefs[0].email, prefs[0].monthly_digest, prefs[0].review_waiting, prefs[0].gbp_disconnected], ['a@x.co', false, false, false]);
+  assert.ok(r.body.includes('העבודה על העסק שלכם ממשיכה'), 'says the work goes on');
 
   console.log('digest checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

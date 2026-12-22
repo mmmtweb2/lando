@@ -4,6 +4,7 @@ import { ACTIVITY, ACTIVITY_LABEL, ACTIVITY_LABEL_OTHER } from '../autopilotCopy
 import { LoadError } from './bits';
 import PageyEmpty from '../../pagey/PageyEmpty';
 import { relTime } from './format';
+import { bidi } from '../../v4/ui';
 import type { Activity, ActivityKind, Loadable } from './types';
 
 // "מה עשינו בשבילכם": what we did, newest first. Three lines on the home, the whole list on its own screen.
@@ -32,7 +33,7 @@ export function ActivityLines({ activity, limit, onRetry, empty }: { activity: L
         return (
           <li key={it.id}>
             <span className="dv4-icon dv4-icon-sm" aria-hidden><Icon size={16} /></span>
-            <p>{it.title} <time dateTime={it.createdAt}>{relTime(it.createdAt)}</time></p>
+            <p>{bidi(it.title)} <time dateTime={it.createdAt}>{relTime(it.createdAt)}</time></p>
           </li>
         );
       })}
@@ -62,8 +63,8 @@ export default function ActivityFeed({ activity, onRetry, onAutomation }: { acti
               <li key={it.id}>
                 <span className="dv4-icon" aria-hidden><Icon size={18} /></span>
                 <div>
-                  <p className="dv3-a-feed-title">{it.title}</p>
-                  {it.detail && <p className="dv3-a-feed-detail">{it.detail}</p>}
+                  <p className="dv3-a-feed-title">{bidi(it.title)}</p>
+                  {it.detail && <p className="dv3-a-feed-detail">{bidi(it.detail)}</p>}
                   <p className="dv3-a-feed-meta">
                     <span className="dv3-state">{ACTIVITY_LABEL[it.kind as ActivityKind] ?? ACTIVITY_LABEL_OTHER}</span>
                     <time dateTime={it.createdAt}>{relTime(it.createdAt)}</time>

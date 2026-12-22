@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { BetaAccessError, grantAccess, listGrants, revokeAccess } from '../services/betaAccess.service';
+import { hasProduct } from '../services/entitlements.service';
+import { sendActivatedEmail } from '../services/accountNotices';
 
 function fail(res: Response, e: unknown): void {
   if (e instanceof BetaAccessError) {
@@ -24,7 +26,13 @@ export async function adminListGrants(_req: Request, res: Response): Promise<voi
 /** POST /api/admin/beta-access {email, days?} */
 export async function adminGrant(req: Request, res: Response): Promise<void> {
   const b = (req.body ?? {}) as { email?: unknown; days?: unknown };
-  try { res.json({ grant: await grantAccess(b.email, b.days) }); } catch (e) { fail(res, e); }
+  try {
+    // README part 175 (GX-14): an account that did not have the product is told it is active now (an extension is not).
+    const before = typeof b.email === 'string' ? await hasProduct(b.email.trim().toLowerCase(), 'seo_autopilot').catch(() => true) : true;
+    const grant = await grantAccess(b.email, b.days);
+    const emailed = before ? false : await sendActivatedEmail(grant.email, grant.current_period_end);
+    res.json({ grant, emailed });
+  } catch (e) { fail(res, e); }
 }
 
 /** POST /api/admin/beta-access/revoke {email} */

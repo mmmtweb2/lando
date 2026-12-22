@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createLandingPage, getLandingPage, deleteLandingPage, getMyPages, getMyLeads, updateLandingPage, publishLandingPage, getIncludedPublish, renewalOptOut, useAiEdit, updateImageUpload, regenerateImageAi, regenerateText, updatePageCategory, suggestQuestions, trackView, trackCtaClick, trackLeadEvent, updateLogo, removeLogo, removeImage } from '../controllers/landing.controller';
+import { createLandingPage, getLandingPage, deleteLandingPage, getMyPages, keepDraftPage, getMyLeads, setLeadContacted, updateLandingPage, publishLandingPage, getIncludedPublish, renewalOptOut, useAiEdit, updateImageUpload, regenerateImageAi, regenerateText, updatePageCategory, suggestQuestions, trackView, trackCtaClick, trackLeadEvent, updateLogo, removeLogo, removeImage } from '../controllers/landing.controller';
 import { submitLead } from '../controllers/lead.controller';
 import { handleUpload, handleSingleImageUpload } from '../middleware/upload.middleware';
 import { rateLimit } from '../middleware/rateLimit';
@@ -74,6 +74,9 @@ router.post('/', requireAuth, aiLimiter, handleUpload, createLandingPage);
 router.post('/suggest-questions', requireAuth, suggestLimiter, suggestQuestions); // must be before /:slug-style params
 router.get('/my-pages', requireAuth, getMyPages);   // must be before /:slug
 router.get('/my-leads', requireAuth, getMyLeads);   // must be before /:slug
+// README part 174: "חזרתי ללקוח" on one inquiry (the owner, and a team member: actingAccount EDITOR_ROUTES)
+const followupLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: 'יותר מדי בקשות בזמן קצר. נסו שוב בעוד רגע.' });
+router.post('/leads/:kind/:id/contacted', followupLimiter, requireAuth, setLeadContacted);
 // Wizard prefill from a connected Google business (task #16). Burst limit here, per-account daily cap in the service.
 const prefillLimiter = rateLimit({ windowMs: 60 * 1000, max: 10, message: 'יותר מדי בקשות. נסו שוב בעוד דקה.' });
 router.get('/prefill-from-google/:businessId', prefillLimiter, requireAuth, prefillFromGoogle); // before /:slug
@@ -98,6 +101,8 @@ router.post('/:slug/event', trackLimiter, trackLeadEvent); // WhatsApp / call cl
 // hole where anyone with a page ID could edit/publish/delete/deface it.
 router.get('/:id/included', requireAuth, requireOwnPage, requireAccountOwner, getIncludedPublish);
 router.post('/:id/renewal-opt-out', requireAuth, requireOwnPage, requireAccountOwner, renewalOptOut);
+// "השארת האתר" (README part 175): an unpublished page about to be deleted is kept for another cycle.
+router.post('/:id/keep', requireAuth, requireOwnPage, requireAccountOwner, keepDraftPage);
 router.post('/:id/publish', requireAuth, requireOwnPage, requireAccountOwner, publishLandingPage);
 router.patch('/:id/category', requireAuth, requireOwnPage, updatePageCategory);
 router.post('/:id/regenerate-text', requireAuth, requireOwnPage, aiLimiter, regenerateText);

@@ -182,7 +182,7 @@ function PhraseRow({ page, published }: { page: PhrasePage; published: boolean }
   );
 }
 
-function PhrasesBlock({ auto, data }: { auto: Autopilot; data: Phrases }) {
+export function PhrasesBlock({ auto, data }: { auto: Autopilot; data: Phrases }) {
   const [note, setNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const busy = auto.phraseBusy;
   const create = async (idea: PhraseIdea) => {

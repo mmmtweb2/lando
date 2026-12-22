@@ -138,7 +138,7 @@ const multi = locs({
 
   // 7c) the choice is saved, and the next look shows its numbers (and the list, to choose again)
   r = res(); await gbp.chooseLocation(req({ body: { location: 'locations/41' } }), r);
-  assert.deepEqual(r.body, { ok: true }); assert.equal(conns[0].location_name, 'locations/41'); assert.equal(conns[0].last_error, null, 'a choice clears the note');
+  assert.deepEqual(r.body, { ok: true, needsApproval: false }); assert.equal(conns[0].location_name, 'locations/41'); assert.equal(conns[0].last_error, null, 'a choice clears the note');
   g.fetch = fake(TOKEN, accountsPaged, multi, (u) => (u.includes('businessprofileperformance') ? J(200, {}) : null));
   r = res(); await gbp.stats(req(), r);
   assert.equal(r.body.location.name, 'locations/41'); assert.equal(r.body.locations.length, 3, '"בחירת העסק מחדש" has the list');

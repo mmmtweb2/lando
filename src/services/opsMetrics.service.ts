@@ -80,6 +80,7 @@ export interface JobSpec { job: string; label: string; everyHours: number }
 export const JOBS: JobSpec[] = [
   { job: 'digest', label: 'סיכום חודשי במייל', everyHours: 6 },
   { job: 'setup_reminder', label: 'תזכורת הקמה במייל', everyHours: 6 },
+  { job: 'account_notices', label: 'הודעות על סוף מנוי ואישור מחדש', everyHours: 6 },
   { job: 'review_alerts', label: 'התראות ביקורות', everyHours: 6 },
   { job: 'subscriptions', label: 'מנויים (סליקה)', everyHours: 6 },
   { job: 'gbp_posts', label: 'פוסטים שבועיים לגוגל', everyHours: 3 },

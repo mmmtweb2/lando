@@ -75,11 +75,11 @@ const db: Record<string, Row[]> = {};
 
   const mail = buildReconnectEmail('אינסטלציה דני', 'https://api.test/unsub?t=x');
   assert.ok(mail.subject.includes('אינסטלציה דני') && mail.text.includes('/dashboard') && mail.text.includes('https://api.test/unsub?t=x'));
-  assert.ok(/אנחנו לא יכולים לפרסם פוסטים ולענות לביקורות/.test(mail.text) && /תחברו/.test(mail.text), 'says what stopped and what to do, plural voice');
+  assert.ok(/אני לא יכול לפרסם פוסטים ולענות לביקורות/.test(mail.text) && mail.text.includes("reconnect=1") && /תחברו/.test(mail.text), 'says what stopped and what to do, plural voice');
   assert.ok(!buildReconnectEmail('<b>x</b>', 'u').html.includes('<b>x</b>'), 'the business name is escaped');
 
   const sent: string[] = [];
-  const deps = { recipients: async () => ['a@x.co'], business: async () => 'עסק', send: async (to: string) => { sent.push(to); } };
+  const deps = { wanted: async (e: string) => e === 'a@x.co', business: async () => 'עסק', send: async (to: string) => { sent.push(to); } };
   delete process.env.DIGEST_SECRET; delete process.env.RESEND_API_KEY;
   assert.equal(await sendReconnectNotice('a@x.co', deps), false, 'no unsubscribe secret or mail key: nothing is sent');
   process.env.DIGEST_SECRET = 's'; process.env.RESEND_API_KEY = 'k';
@@ -101,6 +101,13 @@ const db: Record<string, Row[]> = {};
     { id: 'p-ended', owner_email: 'ended@x.co', status: 'draft', parent_id: null, draft_clock_at: old, slug: 'e' },
     { id: 'p-plain', owner_email: 'plain@x.co', status: 'draft', parent_id: null, draft_clock_at: old, slug: 'p' },
   ];
+  // README part 175 (GX-06): never deleted in the sweep that would warn. With no warning stamped (and no mail
+  // provider here, so the warning cannot go out) the drafts wait.
+  db.leads = [];
+  assert.equal((await runDraftSweep(NOW)).deleted, 0, 'no deletion without a warning sent 7+ days earlier');
+  assert.equal(db.landing_pages.length, 4);
+  const warned = new Date(NOW.getTime() - 8 * 86_400_000).toISOString();
+  for (const p of db.landing_pages) if (p.owner_email !== 'sub@x.co') p.draft_warning_30d_at = warned;
   db.leads = [];
   assert.deepEqual([...(await promotionAccounts(NOW))!], ['sub@x.co']);
   const swept = await runDraftSweep(NOW);

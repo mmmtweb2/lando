@@ -105,16 +105,29 @@ const rv = (id: string, rating: number, age: number, extra: Record<string, unkno
     markNotified: async (ids, now) => { for (const r of store.values()) if (ids.includes(r.id)) r.notified_at = now.toISOString(); },
   };
 
-  // Off by default.
+  // README part 175 (GX-02/GX-03): the sweep runs wherever Google connect is configured, NOT on the admin's
+  // ALERTS_ENABLED. Without Google connect there is nothing to read.
   let r0 = await sweepReviewAlerts(NOW, deps);
-  assert.deepEqual(r0, { accounts: 0, drafted: 0, emailed: 0, failed: 0 }, 'does nothing unless enabled');
-  process.env.ALERTS_ENABLED = 'true'; process.env.DIGEST_SECRET = 'secret'; process.env.RESEND_API_KEY = 're_fake';
+  assert.deepEqual(r0, { accounts: 0, drafted: 0, emailed: 0, failed: 0 }, 'no Google connect configured → nothing');
+  Object.assign(process.env, {
+    GOOGLE_OAUTH_CLIENT_ID: '347917250920-a.apps.googleusercontent.com', GOOGLE_OAUTH_CLIENT_SECRET: 'GOCSPX-abc', GBP_TOKEN_ENCRYPTION_KEY: 'cd'.repeat(32),
+    PUBLIC_API_URL: 'https://api.pagey.co.il', GBP_CONNECT_ENABLED: 'true',
+  });
+  process.env.REVIEW_ALERTS_ENABLED = 'false';
+  assert.equal((await sweepReviewAlerts(NOW, deps)).accounts, 0, 'REVIEW_ALERTS_ENABLED=false is the kill switch');
+  delete process.env.REVIEW_ALERTS_ENABLED;
   process.env.ALERTS_ENABLED = 'false';
-  assert.equal((await sweepReviewAlerts(NOW, deps)).accounts, 0, 'ALERTS_ENABLED=false → nothing');
-  process.env.ALERTS_ENABLED = 'true';
-  delete process.env.DIGEST_SECRET;
-  assert.equal((await sweepReviewAlerts(NOW, deps)).accounts, 0, 'no DIGEST_SECRET (no unsubscribe link) → nothing');
-  process.env.DIGEST_SECRET = 'secret';
+  // No mail configured: the drafts are still prepared (the work never waits for an email).
+  const dry = await sweepReviewAlerts(NOW, { ...deps, claim: async () => [], unnotified: async () => [] });
+  assert.equal(dry.accounts, 3, 'ALERTS_ENABLED=false no longer stops the sweep');
+  process.env.DIGEST_SECRET = 'secret'; process.env.RESEND_API_KEY = 're_fake';
+
+  // The customer turned this email off: drafts made, no email, and the drafts stay "not emailed".
+  const off = await sweepReviewAlerts(NOW, { ...deps, accounts: async () => ['a@x.co'], wantsEmail: async () => false });
+  assert.deepEqual([off.drafted, off.emailed], [2, 0], 'turning the email off keeps the work going');
+  assert.equal(sent.length, 0);
+  for (const r of store.values()) assert.equal(r.notified_at, null);
+  store.clear(); n = 0;
 
   const r1 = await sweepReviewAlerts(NOW, deps);
   assert.deepEqual(r1, { accounts: 3, drafted: 2, emailed: 1, failed: 1 }, 'a: 2 drafts + 1 email; quota account fails alone');
@@ -140,6 +153,25 @@ const rv = (id: string, rating: number, age: number, extra: Record<string, unkno
   reviewsFor['a@x.co'] = parseReviews({ reviews: Array.from({ length: 9 }, (_, i) => rv(`rev-many${i}1`, 5, 6 + i)) });
   const r5 = await sweepReviewAlerts(NOW, deps);
   assert.equal(r5.drafted, 5, 'capped per account');
+
+  // Posts: one waiting for approval and one dropped unapproved, each told once; team members in bcc.
+  const claimsSet = new Set<string>();
+  const claims = { claim: async (e: string, k: string) => { const x = `${e}|${k}`; if (claimsSet.has(x)) return false; claimsSet.add(x); return true; }, release: async (e: string, k: string) => { claimsSet.delete(`${e}|${k}`); } };
+  const mails: Array<{ to: string; subject: string; text: string; unsub: string | null }> = [];
+  const pdeps: SweepDeps = {
+    ...deps, accounts: async () => ['p@x.co'], fetchReviews: async () => ({ reviews: [], location: 'locations/9', business: 'קפה נעמי' }),
+    posts: async () => ({ waiting: ['post-1'], dropped: ['dropped:post-0'] }), claims, members: async () => ['team@x.co'],
+    send: async (to, m) => { mails.push({ to, subject: m.subject, text: m.text, unsub: m.unsub }); },
+  };
+  assert.equal((await sweepReviewAlerts(NOW, pdeps)).emailed, 1);
+  assert.equal((await sweepReviewAlerts(NOW, pdeps)).emailed, 0, 'the same posts are not told twice');
+  assert.deepEqual(mails.map((m) => m.to), ['p@x.co', 'team@x.co'], 'members who asked get their own copy');
+  assert.ok(mails[0].unsub && mails[1].unsub === null, "a member's copy has no one-click link to the owner's switch");
+  assert.ok(/מחכה לאישור שלכם/.test(mails[0].text) && /לא עלה לגוגל כי לא אושר/.test(mails[0].text), 'both posts are in the email');
+  assert.ok(mails[0].text.includes('area=home'), 'deep link to approve the post');
+  const only = buildAlertEmail('x', 2, null);
+  assert.ok(only.text.includes('area=reviews') && only.html.includes('אישור התשובות'), 'actions.md section 6: button and target');
+  assert.ok(!only.text.includes('הפסקת המיילים האלה'), 'no link when none given');
 
   console.log('review alert checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

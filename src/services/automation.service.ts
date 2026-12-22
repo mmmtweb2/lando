@@ -73,6 +73,8 @@ export async function setAutomation(email: string, patch: { postsMode?: PostsMod
 export type ActivityKind =
   | 'card_synced' | 'card_approved'
   | 'post_planned' | 'post_published' | 'post_skipped' | 'post_failed'
+  // README part 175 (GX-03): a post that waited for approval and was dropped or replaced unapproved.
+  | 'post_dropped'
   | 'reply_published' | 'reply_drafted'
   | 'page_created'
   // docs/gbp-sync-spec.md: what we changed in the customer's Google listing.

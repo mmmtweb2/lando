@@ -5,7 +5,7 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.middleware';
 import { requireAccountOwner } from '../middleware/actingAccount';
 import { rateLimit } from '../middleware/rateLimit';
-import { deleteMember, getAccounts, getMembers, postAccept, postMember, postPreview } from '../controllers/team.controller';
+import { deleteMember, getAccounts, getMembers, postAccept, postMember, postPreview, putNotify } from '../controllers/team.controller';
 
 const router = Router();
 
@@ -21,5 +21,7 @@ router.delete('/members/:id', teamLimiter, requireAuth, requireAccountOwner, del
 router.post('/invite/preview', tokenLimiter, requireAuth, postPreview);
 router.post('/invite/accept', tokenLimiter, requireAuth, postAccept);
 router.get('/accounts', teamLimiter, requireAuth, getAccounts);
+// README part 175 (GX-17): the member chooses, for themselves, to get that account's emails too.
+router.put('/accounts/:owner/notify', teamLimiter, requireAuth, putNotify);
 
 export default router;

@@ -1,0 +1,734 @@
+[
+ {
+  "id": "P01",
+  "feature": "חיבור הכרטיס בגוגל",
+  "today": "עובד",
+  "tab": "google",
+  "row": "google.connection",
+  "stage": 1
+ },
+ {
+  "id": "P02",
+  "feature": "חיבור מחדש אחרי ניתוק",
+  "today": "עובד (דרך מסך ישן)",
+  "tab": "google",
+  "row": "google.connection",
+  "stage": 1
+ },
+ {
+  "id": "P03",
+  "feature": "בחירת כרטיס כשיש כמה בחשבון / \"העסק שלי הוא X\"",
+  "today": "מוסתר",
+  "tab": "google",
+  "row": "google.connection",
+  "stage": 1
+ },
+ {
+  "id": "P04",
+  "feature": "ניתוק הכרטיס בגוגל",
+  "today": "מוסתר",
+  "tab": "google",
+  "row": "google.connection",
+  "stage": 1
+ },
+ {
+  "id": "P05",
+  "feature": "אין לעסק כרטיס בגוגל",
+  "today": "עובד",
+  "tab": "home",
+  "row": "home.setup",
+  "stage": 1
+ },
+ {
+  "id": "P06",
+  "feature": "אישור פרטי העסק (truth)",
+  "today": "עובד",
+  "tab": "home",
+  "row": "home.setup",
+  "stage": 1
+ },
+ {
+  "id": "P07",
+  "feature": "קריאת הפרטים מגוגל מחדש",
+  "today": "עובד (קשה למצוא)",
+  "tab": "google",
+  "row": "google.resync",
+  "stage": 1
+ },
+ {
+  "id": "P08",
+  "feature": "פרטים לכתיבת הפוסטים (הצעה קבועה, מה מיוחד)",
+  "today": "עובד",
+  "tab": "google",
+  "row": "google.postdetails",
+  "stage": 1
+ },
+ {
+  "id": "P09",
+  "feature": "עריכת שדות הכרטיס (טלפון, שעות, חגים, תיאור, שירותים, אזורים, מאפיינים, אתר)",
+  "today": "עובד / תלוי דגל",
+  "tab": "google",
+  "row": "google.hours",
+  "stage": 1
+ },
+ {
+  "id": "P10",
+  "feature": "התנגשות \"שונה בגוגל\"",
+  "today": "עובד",
+  "tab": "google",
+  "row": "google.ctx.changed",
+  "stage": 1
+ },
+ {
+  "id": "P11",
+  "feature": "חגים קרובים כיום סגור",
+  "today": "עובד",
+  "tab": "google",
+  "row": "google.hours",
+  "stage": 1
+ },
+ {
+  "id": "P12",
+  "feature": "שיפור הניסוח (תיאור, שירותים)",
+  "today": "עובד",
+  "tab": "google",
+  "row": "google.description",
+  "stage": 1
+ },
+ {
+  "id": "P13",
+  "feature": "שירותים מוצעים (\"אתם מציעים גם את אלה?\")",
+  "today": "עובד",
+  "tab": "google",
+  "row": "google.services",
+  "stage": 1
+ },
+ {
+  "id": "P14",
+  "feature": "קטגוריות נוספות",
+  "today": "עובד / תלוי דגל",
+  "tab": "google",
+  "row": "google.categories",
+  "stage": 1
+ },
+ {
+  "id": "P15",
+  "feature": "תמונות בכרטיס",
+  "today": "עובד / תלוי דגל",
+  "tab": "google",
+  "row": "google.photos",
+  "stage": 1
+ },
+ {
+  "id": "P16",
+  "feature": "האתר כקישור בכרטיס (website-from-page + מצב)",
+  "today": "עובד",
+  "tab": "google",
+  "row": "google.website",
+  "stage": 1
+ },
+ {
+  "id": "P17",
+  "feature": "תמונות מהאתר לכרטיס (מצב + שליחה)",
+  "today": "עובד / תלוי דגל",
+  "tab": "google",
+  "row": "google.sitephotos",
+  "stage": 1
+ },
+ {
+  "id": "P18",
+  "feature": "תמונות מהכרטיס לאתר",
+  "today": "עובד",
+  "tab": "site",
+  "row": "site.gallery",
+  "stage": 1
+ },
+ {
+  "id": "P19",
+  "feature": "נתוני הכרטיס (שיחות, הוראות הגעה, חשיפות)",
+  "today": "עובד (כפול)",
+  "tab": "more",
+  "row": "more.activity",
+  "stage": 1
+ },
+ {
+  "id": "P20",
+  "feature": "השוואה למתחרים (ציון 100)",
+  "today": "מוסתר",
+  "tab": "google",
+  "row": "google.competitors",
+  "stage": 1
+ },
+ {
+  "id": "P21",
+  "feature": "רישום במקומות נוספים (Waze, Apple…)",
+  "today": "עובד",
+  "tab": "google",
+  "row": "google.listings",
+  "stage": 1
+ },
+ {
+  "id": "P22",
+  "feature": "פוסט שבועי",
+  "today": "עובד (גוגל יכולה לעכב)",
+  "tab": "google",
+  "row": "google.posts",
+  "stage": 1
+ },
+ {
+  "id": "P23",
+  "feature": "מה מתפרסם לבד",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.automation",
+  "stage": 1
+ },
+ {
+  "id": "P24",
+  "feature": "טיוטות תשובה לביקורות",
+  "today": "עובד (ההסבר סותר במצב העתקה)",
+  "tab": "reviews",
+  "row": "reviews.pending",
+  "stage": 1
+ },
+ {
+  "id": "P25",
+  "feature": "תשובות לביקורות ישנות (catch-up)",
+  "today": "עובד, אבל לא ברור כשנכשל (נעלם בלי הודעה) ולא קיים במצב ישן",
+  "tab": "reviews",
+  "row": "reviews.ctx.catchup",
+  "stage": 1
+ },
+ {
+  "id": "P26",
+  "feature": "קישור לכתיבת ביקורת + הודעה מוכנה",
+  "today": "עובד",
+  "tab": "reviews",
+  "row": "reviews.whatsapp",
+  "stage": 1
+ },
+ {
+  "id": "P27",
+  "feature": "בקשה אישית ללקוח + תזכורת",
+  "today": "עובד",
+  "tab": "reviews",
+  "row": "reviews.requests",
+  "stage": 1
+ },
+ {
+  "id": "P28",
+  "feature": "שירותים בהודעת הבקשה",
+  "today": "עובד (כפילות)",
+  "status": "removed",
+  "reason": "רשימת השירותים הנפרדת של הודעת הבקשה יוצאת: ההודעה לוקחת את השירותים מהכרטיס בגוגל (actions.md 2.4). בשלב 1 היא עדיין נגישה בתוך \"שליחה בוואטסאפ › בקשה אישית\"."
+ },
+ {
+  "id": "P29",
+  "feature": "שלט ביקורות להדפסה",
+  "today": "עובד (קשה למצוא)",
+  "tab": "reviews",
+  "row": "reviews.sign",
+  "stage": 1
+ },
+ {
+  "id": "P30",
+  "feature": "קוד ביקורות לאתר אחר (embed)",
+  "today": "עובד",
+  "tab": "reviews",
+  "row": "reviews.embed",
+  "stage": 1
+ },
+ {
+  "id": "P31",
+  "feature": "ביקורות בתוך האתר מ-Pagey",
+  "today": "עובד, אין כפתור הסתרה בדשבורד",
+  "tab": "reviews",
+  "row": "reviews.onsite",
+  "stage": 1
+ },
+ {
+  "id": "P32",
+  "feature": "התראה במייל על ביקורות שמחכות",
+  "today": "עובד (הקישור נוחת בבית)",
+  "tab": "reviews",
+  "row": "reviews.pending",
+  "stage": 1
+ },
+ {
+  "id": "P33",
+  "feature": "יצירת האתר מפרטי העסק (מנוי)",
+  "today": "עובד",
+  "tab": "site",
+  "row": "site.ctx.create",
+  "stage": 1
+ },
+ {
+  "id": "P34",
+  "feature": "בדיקת \"כלול במנוי\" ופרסום",
+  "today": "עובד",
+  "tab": "site",
+  "row": "site.ctx.publish",
+  "stage": 1
+ },
+ {
+  "id": "P35",
+  "feature": "אשף יצירת אתר",
+  "today": "עובד",
+  "tab": "site",
+  "row": "site.newsite",
+  "stage": 1
+ },
+ {
+  "id": "P36",
+  "feature": "עריכת טקסטים, תמונות, גלריה",
+  "today": "עובד",
+  "tab": "site",
+  "row": "site.texts",
+  "stage": 1
+ },
+ {
+  "id": "P37",
+  "feature": "לוגו",
+  "today": "עובד, קשה למצוא",
+  "tab": "site",
+  "row": "site.logo",
+  "stage": 1
+ },
+ {
+  "id": "P38",
+  "feature": "צבעים",
+  "today": "עובד, קשה מאוד למצוא",
+  "tab": "site",
+  "row": "site.colors",
+  "stage": 1
+ },
+ {
+  "id": "P39",
+  "feature": "פרטי קשר והכפתור הראשי",
+  "today": "עובד, מפוצל",
+  "tab": "site",
+  "row": "site.contact",
+  "stage": 1
+ },
+ {
+  "id": "P40",
+  "feature": "כתיבה מחדש (כותרת / כל האתר)",
+  "today": "לא ברור למנויי קידום (קרדיטים)",
+  "tab": "site",
+  "row": "site.texts",
+  "stage": 1
+ },
+ {
+  "id": "P41",
+  "feature": "יצירת תמונה / סט תמונות",
+  "today": "עובד",
+  "tab": "site",
+  "row": "site.hero",
+  "stage": 1
+ },
+ {
+  "id": "P42",
+  "feature": "סוג העסק באתר (קטגוריה)",
+  "today": "עובד, קשה למצוא",
+  "tab": "site",
+  "row": "site.category",
+  "stage": 1
+ },
+ {
+  "id": "P43",
+  "feature": "שפות נוספות",
+  "today": "עובד, קשה למצוא",
+  "tab": "site",
+  "row": "site.languages",
+  "stage": 1
+ },
+ {
+  "id": "P44",
+  "feature": "עדכון האתר לפי פרטי העסק",
+  "today": "עובד",
+  "tab": "site",
+  "row": "site.refresh",
+  "stage": 1
+ },
+ {
+  "id": "P45",
+  "feature": "הסתרת חלקים באתר",
+  "today": "עובד",
+  "tab": "site",
+  "row": "site.sections",
+  "stage": 1
+ },
+ {
+  "id": "P46",
+  "feature": "עמודים לחיפושים (phrase pages)",
+  "today": "עובד",
+  "tab": "site",
+  "row": "site.phrases",
+  "stage": 1
+ },
+ {
+  "id": "P47",
+  "feature": "תוכנית תוכן ישנה: ביטויים, דפי ילד, ערכות תוכן לאתר חיצוני",
+  "today": "מוסתר (שני מנגנונים לאותו דבר)",
+  "tab": "site",
+  "row": "site.contentkits",
+  "stage": 1
+ },
+ {
+  "id": "P48",
+  "feature": "ספירת פניות באתר החיצוני של הלקוח",
+  "today": "מוסתר",
+  "tab": "site",
+  "row": "site.external",
+  "stage": 1
+ },
+ {
+  "id": "P49",
+  "feature": "חידוש אתר / ויתור על חידוש",
+  "today": "עובד",
+  "tab": "site",
+  "row": "site.ctx.renew",
+  "stage": 1
+ },
+ {
+  "id": "P50",
+  "feature": "מחיקת אתר",
+  "today": "עובד בדפים, אין בקידום",
+  "tab": "site",
+  "row": "site.delete",
+  "stage": 1
+ },
+ {
+  "id": "P51",
+  "feature": "שיתוף + קוד לסריקה",
+  "today": "עובד בדפים, אין בקידום",
+  "tab": "site",
+  "row": "site.share",
+  "stage": 1
+ },
+ {
+  "id": "P52",
+  "feature": "ספירת צפיות וקליקים",
+  "today": "עובד בדפים, אין בקידום",
+  "tab": "site",
+  "row": "site.header",
+  "stage": 1
+ },
+ {
+  "id": "P53",
+  "feature": "נקודת קצה ישנה use-ai-edit",
+  "today": "מת (410)",
+  "status": "removed",
+  "reason": "נקודת קצה מתה (410) בלי קריאה מהלקוח. להסרה מהשרת בשלב נפרד."
+ },
+ {
+  "id": "P54",
+  "feature": "רשימת הפניות",
+  "today": "עובד, מוסתר בקידום",
+  "tab": "more",
+  "row": "more.inquiries",
+  "stage": 1
+ },
+ {
+  "id": "P55",
+  "feature": "הורדת הפניות לקובץ",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.inquiries",
+  "stage": 1
+ },
+ {
+  "id": "P56",
+  "feature": "מייל על כל פנייה",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.inquiries",
+  "stage": 1
+ },
+ {
+  "id": "P57",
+  "feature": "מנוי קידום: הצטרפות, חידוש, עדכון כרטיס, החלפת מסלול",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.settings",
+  "stage": 1
+ },
+ {
+  "id": "P58",
+  "feature": "ביטול מנוי עם החזר",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.settings",
+  "stage": 1
+ },
+ {
+  "id": "P59",
+  "feature": "קוד הנחה",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.settings",
+  "stage": 1
+ },
+ {
+  "id": "P60",
+  "feature": "קניית קרדיטים / חבילות אתרים / הסרת מיתוג",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.credits",
+  "stage": 1
+ },
+ {
+  "id": "P61",
+  "feature": "הזמנת חברים",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.referral",
+  "stage": 1
+ },
+ {
+  "id": "P62",
+  "feature": "צוות: הזמנה, שליחה מחדש, הסרה; קבלת הזמנה; החלפת חשבון",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.team",
+  "stage": 1
+ },
+ {
+  "id": "P63",
+  "feature": "סיסמה",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.settings",
+  "stage": 1
+ },
+ {
+  "id": "P64",
+  "feature": "מחיקת חשבון",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.settings",
+  "stage": 1
+ },
+ {
+  "id": "P65",
+  "feature": "הפסקת מיילים",
+  "today": "עובד: מתג לכל סוג מייל ב\"מיילים שתקבלו\" (חלק 175)",
+  "tab": "more",
+  "row": "more.emails",
+  "stage": 1
+ },
+ {
+  "id": "P66",
+  "feature": "משוב לצוות",
+  "today": "עובד",
+  "tab": "more",
+  "row": "more.help",
+  "stage": 1
+ },
+ {
+  "id": "P67",
+  "feature": "דירוג Pagey על ידי הלקוח",
+  "today": "עובד",
+  "tab": "home",
+  "row": "home.ctx.rating",
+  "stage": 1
+ },
+ {
+  "id": "P68",
+  "feature": "מצב פרימיום (מילוי ידני)",
+  "today": "לא ברור במוצר האוטומטי",
+  "status": "removed",
+  "reason": "אין לה ממשק במוצר האוטומטי; נשארת בשרת בלבד."
+ },
+ {
+  "id": "P69",
+  "feature": "משימות חודשיות והקמה ישנה (ticks)",
+  "today": "עובד, ישן",
+  "status": "removed",
+  "reason": "המשימות החודשיות וההקמה הישנה נשארות רק בדשבורד הקודם (הגדרות › לדשבורד הקודם)."
+ },
+ {
+  "id": "GX-01",
+  "feature": "כלי ביקורות שתלויים ב'עסק שמור' (בקשה אישית, נוסח אישי, שלט להדפסה, קוד ביקורות לאתר אחר, ספירת פניות חיצונית)",
+  "today": "תוקן בשרת (חלק 175): העסק נשמר מהכרטיס המחובר",
+  "tab": "reviews",
+  "row": "reviews.whatsapp",
+  "stage": 1
+ },
+ {
+  "id": "GX-02",
+  "feature": "'הפסקת מיילים' עוצרת גם עבודה, לא רק מיילים",
+  "today": "תוקן (חלק 175): מתג לכל סוג מייל, והעבודה לא תלויה במיילים",
+  "tab": "more",
+  "row": "more.emails",
+  "stage": 1
+ },
+ {
+  "id": "GX-03",
+  "feature": "התראות 'משהו מחכה לכם' תלויות בדגל של המנהל ALERTS_ENABLED",
+  "today": "תוקן בשרת (חלק 175): לא תלוי ב-ALERTS_ENABLED",
+  "tab": "home",
+  "row": "home.task",
+  "stage": 1
+ },
+ {
+  "id": "GX-04",
+  "feature": "לקוח שחזר (מנוי שנגמר, בטא שהסתיימה ואז תשלום) נשאר בלי הסכמה לפרסום",
+  "today": "תוקן (חלק 175): needsConsent מהשרת, ואישור אחד בבית",
+  "tab": "home",
+  "row": "home.ctx.consent",
+  "stage": 1
+ },
+ {
+  "id": "GX-05",
+  "feature": "סוף מנוי או בטא: שום הודעה ללקוח",
+  "today": "תוקן (חלק 175): מיילים לפני ובסוף, והודעה בבית מ-/api/me/status",
+  "tab": "home",
+  "row": "home.ctx.ended",
+  "stage": 1
+ },
+ {
+  "id": "GX-06",
+  "feature": "מחיקה אוטומטית של טיוטה בלי אזהרה אמיתית",
+  "today": "תוקן (חלק 175): תאריך המחיקה מהשרת (delete_at) ו\"להשאיר\"",
+  "tab": "site",
+  "row": "site.ctx.draftclock",
+  "stage": 1
+ },
+ {
+  "id": "GX-07",
+  "feature": "דף קיים לא נהיה 'הדף של העסק'",
+  "today": "נופל בין הכיסאות · גבוה",
+  "tab": "site",
+  "row": "site.linkbusiness",
+  "stage": 1
+ },
+ {
+  "id": "GX-08",
+  "feature": "מנוי בלי כרטיס בגוגל: אין פרטי עסק ואין דף",
+  "today": "נופל בין הכיסאות · גבוה",
+  "tab": "home",
+  "row": "home.setup",
+  "stage": 2
+ },
+ {
+  "id": "GX-09",
+  "feature": "שילם ולא התחבר: אין תזכורת",
+  "today": "תוקן בשרת (חלק 175): תזכורת להמשך ההקמה",
+  "tab": "home",
+  "row": "home.setup",
+  "stage": 1
+ },
+ {
+  "id": "GX-10",
+  "feature": "נפילה שקטה לדשבורד הישן",
+  "today": "תוקן (חלק 175): connectBlocked נאמר בבית, בלי מעבר שקט",
+  "tab": "home",
+  "row": "home.ctx.gbperror",
+  "stage": 1
+ },
+ {
+  "id": "GX-11",
+  "feature": "חזרה מגוגל באמצע ההקמה נוחתת במסך הישן",
+  "today": "נופל בין הכיסאות · בינוני",
+  "tab": "home",
+  "row": "home.setup",
+  "stage": 1
+ },
+ {
+  "id": "GX-12",
+  "feature": "כמה עסקים בחשבון אחד",
+  "today": "נופל בין הכיסאות · בינוני",
+  "tab": "google",
+  "row": "google.connection",
+  "stage": 1
+ },
+ {
+  "id": "GX-13",
+  "feature": "החלפת כרטיס אחרי אישור עוצרת פוסטים בשקט",
+  "today": "תוקן (חלק 175): needsApproval מוביל לאישור הפרטים מחדש",
+  "tab": "google",
+  "row": "google.connection",
+  "stage": 1
+ },
+ {
+  "id": "GX-14",
+  "feature": "בקשת הפעלת בטא: אין הודעה כשההפעלה ניתנה",
+  "today": "תוקן בשרת (חלק 175): מייל \"החשבון פעיל\"",
+  "tab": "home",
+  "row": "home.setup",
+  "stage": 1
+ },
+ {
+  "id": "GX-15",
+  "feature": "עמודים לחיפושים מוצגים בעיצוב הישן",
+  "today": "נופל בין הכיסאות · בינוני",
+  "tab": "site",
+  "row": "site.phrases",
+  "stage": 2
+ },
+ {
+  "id": "GX-16",
+  "feature": "'סיכום חודשי במייל' מובטח ולא נשלח",
+  "today": "תוקן (חלק 175): סיכום חודשי מובטח רק כשהוא נשלח (monthlyDigest)",
+  "tab": "more",
+  "row": "more.emails",
+  "stage": 1
+ },
+ {
+  "id": "GX-17",
+  "feature": "צוות לא מקבל מיילים",
+  "today": "תוקן (חלק 175): חבר צוות בוחר לקבל את המיילים, ב\"עוד › צוות\"",
+  "tab": "more",
+  "row": "more.team",
+  "stage": 1
+ },
+ {
+  "id": "GX-18",
+  "feature": "תרגום שהתיישן בשקט",
+  "today": "נופל בין הכיסאות · בינוני",
+  "tab": "site",
+  "row": "site.languages",
+  "stage": 1
+ },
+ {
+  "id": "GX-19",
+  "feature": "'צרו דף מנתוני גוגל' מוצע שוב ושוב, והדף שנוצר לא מחובר",
+  "today": "נופל בין הכיסאות · נמוך",
+  "tab": "site",
+  "row": "site.ctx.create",
+  "stage": 1
+ },
+ {
+  "id": "GX-20",
+  "feature": "קטגוריות נוספות נעלמות כשאין קטגוריה ראשית",
+  "today": "נופל בין הכיסאות · נמוך",
+  "tab": "google",
+  "row": "google.categories",
+  "stage": 1
+ },
+ {
+  "id": "GX-21",
+  "feature": "מספרי השיחות והניווט מגוגל נעלמים בשקט",
+  "today": "נופל בין הכיסאות · נמוך",
+  "tab": "more",
+  "row": "more.activity",
+  "stage": 1
+ },
+ {
+  "id": "GX-22",
+  "feature": "'אתם מציעים גם את אלה?' נעלם בשגיאה, ו'לא אצלנו' לא נזכר לפני 064",
+  "today": "נופל בין הכיסאות · נמוך",
+  "tab": "google",
+  "row": "google.services",
+  "stage": 1
+ },
+ {
+  "id": "GX-23",
+  "feature": "משוב לצוות: רק למנויי קידום",
+  "today": "תוקן (חלק 175): משוב פתוח לשני המוצרים",
+  "tab": "more",
+  "row": "more.help",
+  "stage": 1
+ }
+]

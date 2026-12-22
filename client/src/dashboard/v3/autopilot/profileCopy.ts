@@ -1,26 +1,26 @@
-// The words of "הכרטיס שלכם בגוגל" (docs/gbp-sync-spec.md). Plural, plain, no technical terms.
+// The words of "הכרטיס בגוגל" (docs/gbp-sync-spec.md). Plural, plain, no technical terms.
 import type { FieldKey, FieldStatus, PhotoCategory, PhotoState } from './profileTypes';
 
 export const PROFILE = {
-  title: 'הכרטיס שלכם בגוגל',
-  hint: 'מה שתשנו כאן מתעדכן גם בכרטיס העסק שלכם בגוגל.',
+  title: 'הכרטיס בגוגל',
+  hint: 'מה שתשנו כאן מתעדכן גם בכרטיס בגוגל.',
   /** the spec's banner wording, as is */
-  syncOff: 'השינויים נשמרים אצלנו. העברה אוטומטית לגוגל תופעל בקרוב.',
+  syncOff: 'השינויים נשמרים כאן. בקרוב הם יעברו לגוגל לבד.',
   googleDelay: 'גוגל לפעמים בודקת שינוי עד כמה ימים לפני שהוא מופיע.',
   checked: (when: string) => `בדקנו את הכרטיס בגוגל ${when}`,
-  openMaps: 'לצפייה בכרטיס בגוגל',
+  openMaps: 'צפייה בכרטיס בגוגל',
   loadError: 'לא הצלחנו לטעון את הכרטיס מגוגל כרגע.',
   edit: 'עריכה',
   editWebsiteLink: 'שינוי הקישור בגוגל',
-  editLandingPage: 'עריכת דף הנחיתה',
-  websiteIsLinkOnly: 'כאן משנים רק את הקישור שמופיע בכפתור "אתר" בכרטיס בגוגל. זה לא עורך את דף הנחיתה.',
+  editLandingPage: 'עריכה ישר על האתר',
+  websiteIsLinkOnly: 'כאן משנים רק את הקישור שמופיע בכפתור "אתר" בכרטיס בגוגל. זה לא עורך את האתר מ-Pagey.',
   save: 'שמירה',
-  saving: 'שומרים...',
+  saving: 'שומרים…',
   cancel: 'ביטול',
   empty: 'עדיין לא מולא',
   saved: 'נשמר ונשלח לגוגל.',
   kept: 'עדכנו אצלנו לפי מה שבגוגל.',
-  savedLocal: 'השינוי נשמר אצלנו. הוא יעבור לגוגל כשההעברה האוטומטית תופעל.',
+  savedLocal: 'השינוי נשמר כאן. הוא יעבור לגוגל לבד כשזה ייפתח.',
   invalid: 'משהו בערך לא תקין. בדקו ונסו שוב.',
   rejected: (why: string) => (why ? `גוגל לא קיבלה את השינוי: ${why}` : 'גוגל לא קיבלה את השינוי.'),
   googleSaid: (why: string) => why,
@@ -32,7 +32,7 @@ export const PROFILE = {
   googleLabel: 'בגוגל עכשיו',
   keepGoogle: 'להשאיר את מה שבגוגל',
   keepOurs: 'להחזיר את שלנו',
-  moreDetails: 'אזורי שירות, הצעה קבועה ופרטים נוספים לכתיבת הפוסטים',
+  moreDetails: 'פרטים לכתיבת הפוסטים',
   moreDetailsSub: 'הם לא מוצגים בכרטיס בגוגל, אבל עוזרים לנו לכתוב עליכם נכון.',
   back: 'חזרה לכרטיס בגוגל',
 };
@@ -41,11 +41,11 @@ export const FIELD_LABEL: Record<FieldKey, string> = {
   website: 'אתר',
   description: 'תיאור העסק',
   phone: 'טלפון',
-  hours: 'שעות פעילות',
+  hours: 'שעות פתיחה',
   specialHours: 'חגים וימים מיוחדים',
   services: 'שירותים',
   serviceArea: 'אזורי שירות',
-  attributes: 'מאפיינים',
+  attributes: 'מה יש אצלכם',
 };
 
 export const FIELD_HINT: Record<FieldKey, string> = {
@@ -60,10 +60,10 @@ export const FIELD_HINT: Record<FieldKey, string> = {
 };
 
 export const STATUS_LABEL: Record<FieldStatus, string> = {
-  live: 'מופיע בגוגל',
+  live: 'בגוגל',
   pending: 'ממתין לאישור גוגל',
   google_changed: 'שונה בגוגל',
-  local_only: 'נשמר אצלנו בלבד',
+  local_only: 'נשמר כאן בלבד',
 };
 
 export const PHONE = {
@@ -107,20 +107,21 @@ export const AREA = {
 export const ATTRS = {
   yes: 'כן',
   no: 'לא',
-  none: 'עוד לא סימנתם מאפיינים. לחצו על "עריכה" ובחרו מה נכון אצלכם.',
-  noneOffered: 'גוגל עוד לא הציעה מאפיינים לעסק שלכם.',
+  none: 'עוד לא סימנתם כלום. לחצו על "עריכה" ובחרו מה נכון אצלכם.',
+  noneOffered: 'גוגל עוד לא הציעה פרטים כאלה לעסק שלכם.',
   other: 'כללי',
   setYes: 'יש',
   setNo: 'אין',
   toggle: (label: string) => label,
-  keepNote: 'מאפיין שמבטלים בו את הסימון יופיע בגוגל כ"לא".',
+  keepNote: 'פרט שמבטלים בו את הסימון יופיע בגוגל כ"לא".',
 };
 
 export const HOLIDAYS = {
   title: 'חגים קרובים',
   hint: 'אפשר להוסיף חג כיום סגור ולערוך אותו לפני השמירה. שום דבר לא נשמר בלי שתלחצו "שמירה".',
-  add: 'הוספה כסגור',
-  addLabel: (name: string) => `הוספת ${name} כיום סגור`,
+  add: 'סגור ב',
+  /** the visible text and the accessible name are the same words (WCAG 2.5.3) */
+  addLabel: (name: string) => `סגור ב${name}`,
   addAll: 'הוספת כל החגים',
   usuallyClosed: 'בדרך כלל סגורים ביום הזה',
   added: (n: number) => (n === 1 ? 'נוסף יום אחד לרשימה. לחצו "שמירה" כדי לשלוח לגוגל.' : `נוספו ${n} ימים לרשימה. לחצו "שמירה" כדי לשלוח לגוגל.`),
@@ -138,9 +139,9 @@ export const PHOTOS = {
   title: 'תמונות בכרטיס',
   hint: 'תמונות עדכניות של העסק, העבודה והצוות עוזרות ללקוחות לבחור בכם. תמונה חדשה מופיעה בגוגל אחרי עיבוד קצר.',
   add: 'הוספת תמונות',
-  fromPage: 'מדף הנחיתה',
-  fromPageTitle: 'בחרו תמונות מדף הנחיתה שלכם (אפשר כמה)',
-  fromPageNone: 'לא מצאנו תמונות בדף הנחיתה.',
+  fromPage: 'מהאתר',
+  fromPageTitle: 'בחרו תמונות מהאתר שלכם (אפשר כמה)',
+  fromPageNone: 'לא מצאנו תמונות באתר.',
   pick: 'בחירת קובץ',
   category: 'סוג התמונה',
   upload: 'העלאה לגוגל',
@@ -170,7 +171,7 @@ export const PHOTOS = {
   removed: 'התמונה נמחקה.',
   uploadFailed: 'לא הצלחנו להעלות את התמונה. נסו שוב.',
   photoAlt: (cat: string) => `תמונה מסוג ${cat}`,
-  syncOff: 'הוספה ומחיקה של תמונות יפעלו כשההעברה האוטומטית לגוגל תופעל.',
+  syncOff: 'הוספה ומחיקה של תמונות ייפתחו בקרוב. עד אז הן לא עוברות לגוגל.',
 };
 
 export const PHOTO_CATEGORY: Record<PhotoCategory, string> = {
@@ -190,17 +191,17 @@ export const PHOTO_STATE: Record<PhotoState, string | null> = {
 };
 
 export const WEBSITE = {
-  title: 'להציג בגוגל את דף הנחיתה שלכם?',
-  subNone: 'בכרטיס בגוגל עדיין אין אתר. אפשר להוסיף את הדף בלחיצה.',
+  title: 'הצגת האתר בכרטיס בגוגל',
+  subNone: 'בכרטיס בגוגל עדיין אין אתר. אפשר להוסיף את האתר מ-Pagey בלחיצה.',
   subReplaceBefore: 'בכרטיס בגוגל מופיע עכשיו',
-  subReplaceAfter: 'אפשר להציג במקומו את דף הנחיתה.',
-  cta: 'כן, להציג',
-  done: 'הדף נוסף כאתר בכרטיס בגוגל.',
+  subReplaceAfter: 'אפשר להציג במקומו את האתר מ-Pagey.',
+  cta: 'הצגת האתר בגוגל',
+  done: 'האתר מ-Pagey נוסף לכפתור "אתר" בכרטיס בגוגל.',
 };
 
 export const WEBSITE_OPTIONS: { value: 'auto' | 'ask' | 'off'; label: string; hint: string }[] = [
-  { value: 'auto', label: 'אוטומטי', hint: 'כשדף הנחיתה מתפרסם ובכרטיס אין אתר, נוסיף אותו בעצמנו. אתר קיים לא נדרס.' },
-  { value: 'ask', label: 'לשאול אותי', hint: 'נציע לכם בדף הבית, ונעדכן רק אחרי שתאשרו.' },
-  { value: 'off', label: 'כבוי', hint: 'לא נוגעים בקישור האתר בכרטיס.' },
+  { value: 'auto', label: 'כן, אוטומטית', hint: 'כשהאתר מתפרסם ובכרטיס אין אתר, נוסיף אותו בעצמנו. אתר קיים לא נדרס.' },
+  { value: 'ask', label: 'לשאול אותי קודם', hint: 'נציע לכם בבית, ונעדכן רק אחרי שתאשרו.' },
+  { value: 'off', label: 'לא', hint: 'לא נוגעים בקישור האתר בכרטיס.' },
 ];
-export const WEBSITE_LEGEND = 'קישור הדף בכרטיס בגוגל';
+export const WEBSITE_LEGEND = 'להציג את האתר מ-Pagey בכפתור "אתר" בגוגל?';

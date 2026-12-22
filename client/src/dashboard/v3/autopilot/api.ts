@@ -14,7 +14,7 @@ export class ApiError extends Error {
 }
 
 export interface AutopilotApi {
-  truth(): Promise<{ truth: Truth | null; notReady: boolean }>;
+  truth(): Promise<{ truth: Truth | null; notReady: boolean; needsConsent: boolean }>;
   gbp(): Promise<GbpStatus>;
   sync(): Promise<Truth>;
   save(patch: TruthPatch): Promise<Truth>;
@@ -56,10 +56,17 @@ const HEBREW = /[\u0590-\u05FF]/;
 const postUrl = (id: string, tail = '') => `/api/seo/posts/${encodeURIComponent(id)}${tail}`;
 
 export const serverApi: AutopilotApi = {
-  truth: async () => { const b = await call<{ truth: Truth | null; notReady?: boolean }>('/api/seo/truth'); return { truth: b.truth ?? null, notReady: b.notReady === true }; },
+  truth: async () => {
+    const b = await call<{ truth: Truth | null; notReady?: boolean; needsConsent?: boolean }>('/api/seo/truth');
+    return { truth: b.truth ?? null, notReady: b.notReady === true, needsConsent: b.needsConsent === true };
+  },
   gbp: async () => {
-    try { const b = await call<Partial<GbpStatus>>('/api/seo/gbp/status'); return { enabled: b.enabled === true, connected: b.connected === true, needsReconnect: b.needsReconnect === true }; }
-    catch { return { enabled: false, connected: false, needsReconnect: false }; }
+    try {
+      const b = await call<Partial<GbpStatus>>('/api/seo/gbp/status');
+      // connectBlocked (README part 175): Google connect is on, but GBP_CONNECT_ALLOWED_EMAILS leaves this account out
+      return { enabled: b.enabled === true, connected: b.connected === true, needsReconnect: b.needsReconnect === true, ...(b.connectBlocked === true ? { connectBlocked: true } : {}) };
+    }
+    catch { return { enabled: false, connected: false, needsReconnect: false, failed: true }; }
   },
   sync: async () => (await call<{ truth: Truth }>('/api/seo/truth/sync', 'POST')).truth,
   save: async (patch) => (await call<{ truth: Truth }>('/api/seo/truth', 'PUT', patch)).truth,
@@ -106,7 +113,7 @@ export const serverApi: AutopilotApi = {
     try {
       const b = await call<{ totals?: Partial<GoogleNumbers> }>('/api/seo/gbp/stats');
       return b.totals ? { calls: Number(b.totals.calls) || 0, directions: Number(b.totals.directions) || 0, impressions: Number(b.totals.impressions) || 0 } : null;
-    } catch { return null; }
+    } catch { throw new ApiError(GENERIC_ERROR); }
   },
 };
 
@@ -122,7 +129,7 @@ export function sampleApi(): AutopilotApi {
   };
   const copy = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
   return {
-    truth: async () => ({ truth: s.read ? copy(s.truth) : null, notReady: false }),
+    truth: async () => ({ truth: s.read ? copy(s.truth) : null, notReady: false, needsConsent: !!s.truth.approvedAt && !s.automation.consentAt }),
     gbp: async () => s.gbp,
     sync: async () => { s.truth.fetchedAt = now(); return copy(s.truth); },
     save: async (patch) => {

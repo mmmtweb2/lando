@@ -13,6 +13,7 @@ import { TruthError, approve, getTruth, saveEdit, syncFromGoogle, writeBackToGoo
 import { PHOTOS_MODES, POSTS_MODES, REPLIES_MODES, WEBSITE_MODES, autopilotEnabled, getAutomation, listActivity, setAutomation } from '../services/automation.service';
 import { PostError, editPost, listPosts, planPostFor, publishNow, skipPost } from '../services/gbpPosts.service';
 import { EDIT_WINDOW_HOURS } from '../services/gbpPosts';
+import { needsConsentOf } from '../services/accountNotices';
 import { dismissCandidates, getBreakdown } from '../services/serviceBreakdown.service';
 import type { ServiceBreakdown } from '../services/serviceBreakdown';
 import type { TruthCard } from '../services/businessTruth';
@@ -63,7 +64,13 @@ function fail(res: Response, e: unknown): void {
 /** GET /api/seo/truth — the card, or `card: null` before the first read from Google. Never 404s the page. */
 export async function getCard(req: Request, res: Response): Promise<void> {
   if (!req.authEmail) return needAuth(res);
-  try { res.json({ truth: await getTruth(req.authEmail) }); } catch (e) {
+  try {
+    const truth = await getTruth(req.authEmail);
+    // needsConsent (README part 175, GX-04): approved before, but the consent to publish was cleared when the
+    // product ended. "אשרו שוב שנפרסם בשמכם": approving again (POST /truth/approve) restores it; the server never does.
+    const needsConsent = truth?.approvedAt ? needsConsentOf(truth.approvedAt, (await getAutomation(req.authEmail)).consentAt) : false;
+    res.json({ truth, needsConsent });
+  } catch (e) {
     if (e instanceof TruthError && e.code === 'not_migrated') { res.json({ truth: null, notReady: true }); return; }
     fail(res, e);
   }

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { setDraftReminders, verifyDraftUnsub } from '../services/draftOptOut';
 import { buildDigest, digestEnabled, gatherStats, realDeps, setDigestPref, unsubUrl, verifyUnsub } from '../services/digest.service';
+import { EmailPrefsError, PREFS_PAGE_URL, setPrefs } from '../services/emailPrefs';
 
 const page = (title: string, body: string) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
 <style>body{font-family:Heebo,Arial,sans-serif;background:#f8fafc;color:#1e293b;display:flex;justify-content:center;padding:48px 16px}main{max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:28px;text-align:center}button{background:#2E63F6;color:#fff;border:0;border-radius:8px;padding:12px 20px;font-size:16px;font-weight:600;cursor:pointer}a{color:#2E63F6}</style></head><body><main>${body}</main></body></html>`;
@@ -14,13 +15,22 @@ export function unsubscribePage(req: Request, res: Response): void {
   res.send(page('הפסקת סיכומים והתראות', `<h2>להפסיק לקבל סיכומים והתראות במייל?</h2><form method="post" action="/api/seo/digest/unsubscribe?t=${encodeURIComponent(t)}"><button type="submit">כן, להפסיק</button></form>`));
 }
 
-/** POST /api/seo/digest/unsubscribe?t=… — the button above, and mail clients' one-click unsubscribe. */
+/**
+ * POST /api/seo/digest/unsubscribe?t=… — the button above, and mail clients' one-click unsubscribe.
+ * Links of this kind are in emails sent BEFORE README part 175, which promised "סיכומים והתראות": they keep
+ * that promise and turn off the summary and the four alert kinds it covered. New emails link to
+ * /api/me/email-prefs/unsubscribe, one kind each.
+ */
 export async function unsubscribeApply(req: Request, res: Response): Promise<void> {
   const email = verifyUnsub(typeof req.query.t === 'string' ? req.query.t : '');
   if (!email) { res.status(400).send(page('קישור לא תקין', '<h2>הקישור לא תקין</h2>')); return; }
   try {
-    await setDigestPref(email, false);
-    res.send(page('בוטל', `<h2>בוצע</h2><p>לא נשלח אליכם עוד סיכום חודשי.</p><p><a href="${APP}/dashboard">לדשבורד</a></p>`));
+    try {
+      await setPrefs(email, { monthly_digest: false, review_waiting: false, gbp_disconnected: false, listings_reminder: false, setup_reminder: false });
+    } catch (e) {
+      if (e instanceof EmailPrefsError && e.code === 'not_migrated') await setDigestPref(email, false); else throw e;
+    }
+    res.send(page('בוטל', `<h2>בוצע</h2><p>לא נשלחו אליכם עוד סיכומים והתראות במייל. העבודה על העסק שלכם ממשיכה כרגיל.</p><p><a href="${PREFS_PAGE_URL}">בחירת המיילים שתקבלו</a></p>`));
   } catch (e) {
     console.error('[DIGEST] unsubscribe failed:', e instanceof Error ? e.message : e);
     res.status(503).send(page('שגיאה', '<h2>לא הצלחנו לעדכן כרגע</h2><p>נסו שוב בעוד כמה דקות.</p>'));

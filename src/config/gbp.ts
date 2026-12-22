@@ -187,6 +187,22 @@ export function gbpOAuthConfig(env: Env = process.env): GbpOAuthCfg | null {
  * (comma separated Pagey account emails) limits who is offered the feature; empty = everyone.
  */
 export function gbpAllowedFor(email: string, env: Env = process.env): boolean {
-  const list = (env.GBP_CONNECT_ALLOWED_EMAILS ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const list = gbpAllowList(env);
   return list.length === 0 || list.includes(email.trim().toLowerCase());
+}
+
+/** The GBP_CONNECT_ALLOWED_EMAILS list (lower case). Non-empty = Google connect is limited to these accounts. */
+export function gbpAllowList(env: Env = process.env): string[] {
+  return (env.GBP_CONNECT_ALLOWED_EMAILS ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+}
+
+/**
+ * README part 175: a forgotten allow-list in production silently sent every other paying customer to the
+ * old dashboard. Logged at startup and shown in the admin health tab; customers get `connectBlocked`.
+ */
+export function warnIfGbpAllowList(env: Env = process.env): void {
+  const n = gbpAllowList(env).length;
+  if (n > 0 && env.GBP_CONNECT_ENABLED === 'true') {
+    console.warn(`[GBP] WARNING: Google connect is limited to ${n} account(s) by GBP_CONNECT_ALLOWED_EMAILS. Every other customer cannot connect. Clear it when sales are open.`);
+  }
 }

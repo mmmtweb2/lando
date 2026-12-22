@@ -177,6 +177,25 @@ export async function accountsFor(actorRaw: string): Promise<Array<{ ownerEmail:
     .map((r) => ({ ownerEmail: r.owner_email, role: 'editor' as const }));
 }
 
+/**
+ * GX-17 (README part 175): an active member asks, for themselves, to get this account's lead and "waiting
+ * for you" emails too (default off). Returns false when they are not an active member. not_migrated before 065.
+ */
+export async function setMemberNotify(ownerRaw: string, actorRaw: string, on: boolean): Promise<boolean> {
+  const { data, error } = await supabase.from('account_members').update({ notify_emails: on })
+    .eq('owner_email', normEmail(ownerRaw)).eq('member_email', normEmail(actorRaw)).eq('status', 'active').select('id');
+  if (error) throw /notify_emails/.test(error.message ?? '') ? new TeamError('not_migrated') : dbError(error);
+  return ((data ?? []) as unknown[]).length > 0;
+}
+
+/** The accounts where `actor` asked for the emails (GX-17). Empty before migration 065. */
+export async function notifyingAccounts(actorRaw: string): Promise<Set<string>> {
+  const { data, error } = await supabase.from('account_members').select('owner_email')
+    .eq('member_email', normEmail(actorRaw)).eq('status', 'active').eq('notify_emails', true);
+  if (error) return new Set();
+  return new Set(((data ?? []) as Array<{ owner_email: string }>).map((r) => r.owner_email));
+}
+
 /** A member deleted their own Pagey account: their memberships go with it. Best effort. */
 export async function removeMemberships(actorRaw: string): Promise<void> {
   try { await supabase.from('account_members').delete().eq('member_email', normEmail(actorRaw)); } catch { /* best effort */ }

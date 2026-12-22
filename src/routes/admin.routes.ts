@@ -12,6 +12,7 @@ import { adminListGrants, adminGrant, adminRevoke } from '../controllers/betaAcc
 import { adminListFeedback, adminMarkSeen } from '../controllers/feedback.controller';
 import { adminSeoOverview, adminSeoFunnel, adminSeoUsers, adminSeoRevenue, adminSeoHealth, adminSeoFeedback, adminSetManualPremium, adminGbpDiagnose, adminListRefunds, adminMarkRefund } from '../controllers/adminSeo.controller';
 import { adminPreview, adminTest } from '../controllers/digest.controller';
+import { adminBackfillBusinesses } from '../controllers/adminBackfill.controller';
 import { requireAuth, requireAdmin } from '../middleware/auth.middleware';
 import { requireAdminPanelPassword } from '../middleware/adminPassword.middleware';
 import { adminList as ratingsAdminList, adminReview as ratingsAdminReview } from '../controllers/ratings.controller';
@@ -75,6 +76,8 @@ router.post('/feedback/:id/seen', adminMarkSeen);
 
 // Admin tabs of the Google-promotion product (task #10, migration 040).
 router.get('/seo/overview', adminSeoOverview);
+// README part 175 (GX-01): one-off, dry run by default.
+router.post('/seo/backfill-businesses', adminBackfillBusinesses);
 router.get('/seo/funnel', adminSeoFunnel);
 router.get('/seo/users', adminSeoUsers);
 router.get('/seo/revenue', adminSeoRevenue);

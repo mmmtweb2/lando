@@ -6,7 +6,7 @@
 import type { Request, Response } from 'express';
 import {
   MEMBER_LIMIT, TeamError, acceptInvite, accountsFor, audit, businessNameOf, createInvite, inviteExpired,
-  listMembers, previewInvite, revokeMember, type MemberRow,
+  listMembers, notifyingAccounts, previewInvite, revokeMember, setMemberNotify, type MemberRow,
 } from '../services/teamAccess.service';
 import { sendInviteEmail } from '../services/teamInvite.mailer';
 import { getEntitlements } from '../services/entitlements.service';
@@ -94,10 +94,24 @@ export async function postAccept(req: Request, res: Response): Promise<void> {
 export async function getAccounts(req: Request, res: Response): Promise<void> {
   try {
     const list = await accountsFor(req.authEmail!);
+    const notify = await notifyingAccounts(req.authEmail!);
     const accounts = await Promise.all(list.map(async (a) => {
       const [business, ent] = await Promise.all([businessNameOf(a.ownerEmail), getEntitlements(a.ownerEmail).catch(() => null)]);
-      return { ownerEmail: a.ownerEmail, business, role: a.role, hasSeo: ent?.seo_autopilot === true };
+      // notifyEmails (README part 175, GX-17): this member also gets the account's lead and "waiting" emails.
+      return { ownerEmail: a.ownerEmail, business, role: a.role, hasSeo: ent?.seo_autopilot === true, notifyEmails: notify.has(a.ownerEmail) };
     }));
     res.json({ accounts });
   } catch (e) { serverError(res, e, '[TEAM]'); }
+}
+
+/** PUT /api/team/accounts/:owner/notify { on: boolean } (signed in, the member for themselves): GX-17. */
+export async function putNotify(req: Request, res: Response): Promise<void> {
+  const on = (req.body as { on?: unknown } | undefined)?.on;
+  if (typeof on !== 'boolean') { res.status(400).json({ error: 'בקשה לא תקינה.' }); return; }
+  try {
+    const owner = decodeURIComponent(String(req.params.owner ?? ''));
+    if (!(await setMemberNotify(owner, req.authEmail!, on))) { res.status(404).json({ error: MSG.not_found.error, code: 'not_found' }); return; }
+    void audit(owner, req.authEmail!, on ? 'team.notify_on' : 'team.notify_off', req.authEmail!);
+    res.json({ ok: true, notifyEmails: on });
+  } catch (e) { fail(res, e); }
 }

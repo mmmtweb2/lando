@@ -55,14 +55,14 @@ function Connect({ auto }: { auto: Autopilot }) {
   );
 }
 
-function Finish({ auto, page, onHome, onBusiness, onPlan }: { auto: Autopilot; page: IncludedPage | null; onHome: () => void; onBusiness: () => void; onPlan: () => void }) {
+function Finish({ auto, page, onHome, onBusiness, onPlan, monthlyDigest }: { auto: Autopilot; page: IncludedPage | null; onHome: () => void; onBusiness: () => void; onPlan: () => void; monthlyDigest?: boolean }) {
   const live = auto.automation.status !== 'ok' || auto.automation.data.live;
   return (
     <>
       <NextPostCard auto={auto} approved title={SETUP3.firstPost} />
       <section className="dv4-card" aria-labelledby="dv4-setup-now">
         <div className="dv4-card-head"><h3 id="dv4-setup-now">{SETUP3.nowTitle}</h3></div>
-        <ul className="dv4-bullets">{SETUP3.now.map((t) => <li key={t}>{t}</li>)}</ul>
+        <ul className="dv4-bullets">{SETUP3.now.filter((t) => monthlyDigest !== false || !t.includes('סיכום')).map((t) => <li key={t}>{t}</li>)}</ul>
         {!live && <Notice kind="info">{SETUP3.nowNotLive}</Notice>}
       </section>
       <IncludedCard auto={auto} page={page} onBusiness={onBusiness} onPlan={onPlan} />
@@ -82,9 +82,11 @@ interface Props {
   onSettings: () => void;
   onBusiness: () => void;
   onPlan: () => void;
+  /** README part 175 (GX-16): the monthly summary is promised only while the server sends it. Unknown = as before. */
+  monthlyDigest?: boolean;
 }
 
-export default function ShortSetup({ auto, step, page, onHome, onSettings, onBusiness, onPlan }: Props) {
+export default function ShortSetup({ auto, step, page, onHome, onSettings, onBusiness, onPlan, monthlyDigest }: Props) {
   const headRef = useRef<HTMLHeadingElement>(null);
   const shownStep = useRef(step);
   // A new step is announced by moving focus to its heading (not on the first render).
@@ -125,7 +127,7 @@ export default function ShortSetup({ auto, step, page, onHome, onSettings, onBus
       {truth.status === 'error' && <LoadError text={CARD.loadError} onRetry={auto.reload} />}
       {truth.status === 'ok' && step === 1 && <Connect auto={auto} />}
       {truth.status === 'ok' && step === 2 && <BusinessCardScreen bare auto={auto} onSettings={onSettings} onProfile={onBusiness} />}
-      {truth.status === 'ok' && step === 3 && <Finish auto={auto} page={shown} onHome={onHome} onBusiness={onBusiness} onPlan={onPlan} />}
+      {truth.status === 'ok' && step === 3 && <Finish auto={auto} page={shown} onHome={onHome} onBusiness={onBusiness} onPlan={onPlan} monthlyDigest={monthlyDigest} />}
     </section>
   );
 }

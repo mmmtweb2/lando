@@ -31,6 +31,9 @@ import { businessPageId } from './seoPageAddon.service';
 import { shareUrl } from './subdomain.service';
 
 const HOUR = 3_600_000;
+export const DROPPED_TITLE = 'הפוסט לא עלה כי לא אושר';
+const DROPPED_STALE = 'הפוסט חיכה לאישור שלכם ולא אושר בזמן, אז לא פרסמתי אותו.';
+const DROPPED_REPLACED = 'הפוסט חיכה לאישור שלכם ולא אושר, ובמקומו כתבתי את הפוסט של השבוע הזה.';
 const SWEEP_EVERY_MS = 3 * HOUR;
 const MAX_ACCOUNTS_PER_SWEEP = 100;
 
@@ -285,8 +288,15 @@ const realDeps: SweepDeps = {
     await run('stuck', supabase.from('gbp_posts').update({ status: 'failed', last_error: 'interrupted while publishing', updated_at: iso })
       .eq('owner_email', email).eq('status', 'publishing').lt('updated_at', new Date(now.getTime() - HOUR / 2).toISOString()));
     await run('location', mine().neq('location_name', location));
-    await run('stale', mine().eq('approved', false).lt('created_at', new Date(now.getTime() - STALE_DAYS * 24 * HOUR).toISOString()));
-    if (keepId) await run('superseded', mine().eq('approved', false).neq('id', keepId).lt('created_at', new Date(now.getTime() - EDIT_WINDOW_HOURS * HOUR).toISOString()));
+    // README part 175 (GX-03): a post dropped because nobody approved it is written in the log (and the
+    // next "waiting for you" email says so), instead of disappearing without a word.
+    const dropped = async (label: string, q: PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>) => {
+      const { data, error } = await q;
+      if (error) { if (!missing(error)) console.error(`[POSTS] tidy ${label} failed:`, error.message.slice(0, 120)); return; }
+      for (const r of (data ?? []) as { id: string }[]) await logActivity(email, 'post_dropped', DROPPED_TITLE, label === 'stale' ? DROPPED_STALE : DROPPED_REPLACED, `dropped:${r.id}`);
+    };
+    await dropped('stale', mine().eq('approved', false).lt('created_at', new Date(now.getTime() - STALE_DAYS * 24 * HOUR).toISOString()).select('id'));
+    if (keepId) await dropped('superseded', mine().eq('approved', false).neq('id', keepId).lt('created_at', new Date(now.getTime() - EDIT_WINDOW_HOURS * HOUR).toISOString()).select('id'));
   },
   log: logActivity,
 };
