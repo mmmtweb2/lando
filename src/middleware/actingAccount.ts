@@ -115,6 +115,24 @@ export const EDITOR_ROUTES: ReadonlySet<string> = new Set([
   'DELETE /api/seo/gbp/photos/:id',
   'GET /api/seo/gbp/page-link',
   'POST /api/seo/gbp/page-link/photos',
+  // ── day-to-day routes added after part 154 (README part 181) ──
+  'GET /api/seo/review-catchup',                   // part 180: "בדיקת ביקורות" row in the reviews area
+  'POST /api/seo/review-catchup',
+  'GET /api/seo/review-drafts/recent',
+  'POST /api/seo/review-drafts/:id/approve',
+  'POST /api/seo/review-drafts/approve-positive',
+  'GET /api/seo/businesses/:id/review-message',
+  'PUT /api/seo/businesses/:id/review-message',
+  'GET /api/seo/gbp/categories',                   // part 169: additional Google categories
+  'POST /api/seo/gbp/categories',
+  'DELETE /api/seo/gbp/categories/:id',
+  'GET /api/seo/truth/subservices',                // part 173: the service breakdown
+  'POST /api/seo/truth/subservices/dismiss',
+  'POST /api/seo/truth/phrases',                   // a search page under the existing landing page
+  'POST /api/seo/posts/promo',                     // part 177: a post about a promotion or news
+  'POST /api/seo/posts/promo/draft',
+  // Deliberately NOT here (owner only): POST /api/seo/truth/manual (requireAccountOwner, part 177) and
+  // POST /api/seo/truth/landing (creates the account's landing page; creating pages is the owner's).
 ]);
 
 /** The matched route as `METHOD /mount/path`, or null outside a route (router.use middleware). */

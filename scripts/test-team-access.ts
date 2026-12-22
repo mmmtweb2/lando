@@ -12,7 +12,88 @@ import { supabase } from '../src/config/supabase';
 import { EDITOR_ROUTES } from '../src/middleware/actingAccount';
 import { INVITE_TTL_MS, hashToken, maskEmail, newInviteToken, tokenShape } from '../src/services/teamAccess.service';
 import { buildInviteEmail, setInviteSender } from '../src/services/teamInvite.mailer';
-import { accountHeaderFor } from '../client/src/lib/actingAccount';
+import { accountHeaderFor, isMemberDenied } from '../client/src/lib/actingAccount';
+import { loadCatchupStatus } from '../client/src/dashboard/v3/autopilot/catchupStatus';
+import { readdirSync, statSync, existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+
+// README part 181: member routes added after part 154 (the day-to-day business dashboard).
+const NEW_MEMBER_ROUTES = [
+  'GET /api/seo/review-catchup', 'POST /api/seo/review-catchup', 'GET /api/seo/review-drafts/recent',
+  'POST /api/seo/review-drafts/:id/approve', 'POST /api/seo/review-drafts/approve-positive',
+  'GET /api/seo/businesses/:id/review-message', 'PUT /api/seo/businesses/:id/review-message',
+  'GET /api/seo/gbp/categories', 'POST /api/seo/gbp/categories', 'DELETE /api/seo/gbp/categories/:id',
+  'GET /api/seo/truth/subservices', 'POST /api/seo/truth/subservices/dismiss', 'POST /api/seo/truth/phrases',
+  'POST /api/seo/posts/promo', 'POST /api/seo/posts/promo/draft',
+];
+// Routes the v4 dashboard calls (with the account header) that a member is deliberately refused. A new dashboard
+// call must land either in EDITOR_ROUTES or here, on purpose: the guard below fails otherwise.
+const OWNER_ONLY_EXPECTED = [
+  'GET /api/seo/subscription', 'POST /api/seo/subscription/start', 'POST /api/seo/subscription/cancel',
+  'GET /api/seo/gbp/oauth/start', 'POST /api/seo/gbp/disconnect', 'POST /api/seo/gbp/use-connected', 'PUT /api/seo/gbp/location',
+  'POST /api/seo/journey/event', 'POST /api/seo/places/autocomplete',
+  'POST /api/seo/businesses', 'DELETE /api/seo/businesses/:id',
+  'POST /api/seo/businesses/:id/child-pages', 'DELETE /api/seo/businesses/:id/child-pages/:pageId',
+  'POST /api/seo/truth/manual', 'POST /api/seo/truth/landing',
+  'GET /api/landing/:id/included', 'POST /api/landing/:id/publish', 'POST /api/landing/:id/keep',
+  'POST /api/landing/:id/pause', 'POST /api/landing/:id/business-page',
+  'GET /api/landing/:slug',               // optionalAuth: the page viewer checks the membership itself
+  // TODO (README part 181, for the owner's decision): a member editing the site's colors is refused today.
+  'POST /api/landing/:id/logo-colors',
+];
+
+/** Every `/api/landing/...` and `/api/seo/...` path in the v4 dashboard and the local modules it imports. */
+function v4DashboardPaths(): Map<string, string> {
+  const root = join(__dirname, '..');
+  const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = resolve(d, f); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : []; });
+  const resolveImport = (from: string, spec: string): string | null => {
+    if (!spec.startsWith('.')) return null;
+    const b = resolve(dirname(from), spec);
+    for (const c of [b, `${b}.ts`, `${b}.tsx`, `${b}/index.ts`, `${b}/index.tsx`]) if (existsSync(c) && statSync(c).isFile()) return c;
+    return null;
+  };
+  const seen = new Set<string>();
+  const queue = walk(join(root, 'client/src/dashboard/v4'));
+  while (queue.length) {
+    const f = queue.pop()!;
+    if (seen.has(f)) continue;
+    seen.add(f);
+    for (const m of readFileSync(f, 'utf8').matchAll(/(?:import|export)[^'"]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+      const r = resolveImport(f, m[1] ?? m[2]); if (r) queue.push(r);
+    }
+  }
+  const out = new Map<string, string>();
+  for (const f of seen) {
+    if (f.endsWith('lib/actingAccount.ts')) continue;   // the prefixes themselves, not calls
+    const src = readFileSync(f, 'utf8');
+    for (const m of src.matchAll(/([`'"])\/api\/(?:landing|seo)\//g)) {
+      // Read the literal to its closing quote; each `${...}` (braces balanced) becomes \u0000.
+      const q = m[1];
+      let i = m.index! + 1, lit = '';
+      while (i < src.length && src[i] !== q && src[i] !== '\n') {
+        if (q === '`' && src.startsWith('${', i)) {
+          let depth = 0;
+          for (; i < src.length; i++) { if (src[i] === '{') depth++; else if (src[i] === '}' && --depth === 0) { i++; break; } }
+          lit += '\u0000';
+        } else lit += src[i++];
+      }
+      // A segment that is only `${...}` is a parameter (':p'); `start${q}` is a query string or suffix.
+      const p = lit.split('?')[0].split('/').map((seg) => (seg.startsWith('\u0000') ? ':p' : seg.split('\u0000')[0])).join('/').replace(/\/$/, '');
+      if (p === '/api/landing' || p === '/api/seo') continue;
+      if (!out.has(p)) out.set(p, f.slice(root.length + 1));
+    }
+  }
+  return out;
+}
+/** A client path (':p' = anything) against a server route path (':name' = any one segment). */
+const pathMatches = (client: string, server: string): boolean => {
+  const a = client.split('/'), b = server.split('/');
+  if (a.length !== b.length) {
+    // `/posts/${id}${tail}` and `/gbp/profile/${k}${tail}`: the tail adds a segment on the server side.
+    if (!(b.length === a.length + 1 && a[a.length - 1] === ':p')) return false;
+  }
+  return a.every((s, i) => s === ':p' || b[i].startsWith(':') || s === b[i]);
+};
 
 type Row = Record<string, any>;
 const db: Record<string, Row[]> = {};
@@ -299,6 +380,52 @@ const lastToken = (): string => /token=([A-Za-z0-9_-]{43})/.exec(sent[sent.lengt
       'GET /api/team/members', 'POST /api/team/members', 'DELETE /api/team/members/:id']) {
       assert.ok(!EDITOR_ROUTES.has(ownerOnly), `${ownerOnly} is not a member route`);
     }
+    // ── README part 181: the day-to-day routes added after part 154 are member routes; the owner's stay out ──
+    for (const k of NEW_MEMBER_ROUTES) assert.ok(EDITOR_ROUTES.has(k), `member route (part 181): ${k}`);
+    for (const k of ['POST /api/seo/truth/manual', 'POST /api/seo/truth/landing', 'GET /api/seo/journey', 'POST /api/seo/journey/start',
+      'PUT /api/seo/journey/business', 'POST /api/seo/journey/activate', 'POST /api/seo/journey/event', 'GET /api/seo/digest/unsubscribe',
+      'POST /api/seo/digest/unsubscribe', 'POST /api/seo/businesses/:id/child-pages', 'POST /api/seo/track/:businessId',
+      'POST /api/seo/places/autocomplete', 'GET /api/seo/gbp/oauth/callback', 'POST /api/seo/subscription/start', 'POST /api/seo/subscription/cancel'])
+      assert.ok(!EDITOR_ROUTES.has(k), `${k} stays owner-only`);
+    // ...and over HTTP: the new member routes pass the account gate (no 'no_account_access'), the excluded ones do not.
+    for (const k of NEW_MEMBER_ROUTES) {
+      const [m, p] = k.split(' ');
+      r = await call(m, p.replace(/:[A-Za-z]+/g, 'zz'), MEMBER, { account: OWNER, body: m === 'GET' ? undefined : {} });
+      assert.notEqual(r.json?.code, 'no_account_access', `member reaches ${k} (answered ${r.status})`);
+    }
+    for (const [m, p] of [['POST', '/api/seo/truth/manual'], ['POST', '/api/seo/truth/landing'], ['GET', '/api/seo/subscription'], ['POST', '/api/seo/gbp/disconnect'], ['GET', '/api/seo/journey']] as const) {
+      r = await call(m, p, MEMBER, { account: OWNER, body: m === 'GET' ? undefined : {} });
+      assert.ok(r.status === 403 || r.status === 429, `member still refused: ${m} ${p} (${r.status})`);
+    }
+
+    // ── guard: every promotion/page call the v4 dashboard makes is a member route or an owner-only route ON PURPOSE ──
+    const routePaths = [...allRoutes, 'GET /api/landing/:slug'];
+    const known = new Set<string>([...EDITOR_ROUTES, ...OWNER_ONLY_EXPECTED]);
+    for (const k of OWNER_ONLY_EXPECTED) assert.ok(routePaths.includes(k), `OWNER_ONLY_EXPECTED names a real route: ${k}`);
+    for (const k of OWNER_ONLY_EXPECTED) assert.ok(!EDITOR_ROUTES.has(k), `${k} is either a member route or owner-only, not both`);
+    const dashPaths = v4DashboardPaths();
+    assert.ok(dashPaths.size > 40, `found ${dashPaths.size} dashboard paths`);
+    for (const [p, file] of dashPaths) {
+      const matching = routePaths.filter((k) => pathMatches(p, k.split(' ')[1]));
+      assert.ok(matching.length > 0, `${p} (${file}) is a real route`);
+      assert.ok(matching.some((k) => known.has(k)),
+        `${p} (${file}) is called by the dashboard but is neither in EDITOR_ROUTES nor in OWNER_ONLY_EXPECTED: members get 403 there`);
+    }
+
+    // ── client: a member refusal is said as such, and the catch-up check does not retry it ──
+    assert.ok(isMemberDenied(403, { code: 'no_account_access' }) && isMemberDenied(403, { code: 'owner_only' }));
+    assert.ok(!isMemberDenied(403, { code: 'other' }) && !isMemberDenied(500, { code: 'no_account_access' }) && !isMemberDenied(403, null));
+    let hits = 0;
+    const denied = await loadCatchupStatus(async () => { hits++; return new Response(JSON.stringify({ code: 'no_account_access' }), { status: 403 }); }, () => true, 1, async () => undefined);
+    assert.equal(denied.denied, true); assert.equal(hits, 1, 'a member refusal is not retried');
+    for (const [file, needles] of [
+      ['client/src/dashboard/v4/areas/Reviews.tsx', ['s.denied', 'MEMBER_DENIED', 'isMemberDenied(r.status, b)']],
+      ['client/src/dashboard/v4/screens/PromoPost.tsx', ['isMemberDenied(r.status, b)']],
+    ] as Array<[string, string[]]>) {
+      const src = readFileSync(join(__dirname, '..', file), 'utf8');
+      for (const n of needles) assert.ok(src.includes(n), `${file} says a member refusal plainly (${n})`);
+    }
+
     // an unknown route with the header is not a way in either
     r = await call('GET', '/api/seo/no-such-route', MEMBER, { account: OWNER });
     assert.ok(r.status === 404 || r.status === 403);

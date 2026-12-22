@@ -2217,6 +2217,16 @@ quota cap there.
 
 **לשלב 2–3:** "הסתרת האתר מלקוחות", "זה האתר של העסק" (נתיב בשרת), ערכות צבעים בגיליון ולא בעורך, גיליון פרטי קשר אחד לגוגל ולאתר, כלים בעורך עם שמות, קבלות וחשבוניות, שינוי מייל, הפסקה זמנית של Pagey, מיילים לחברי צוות, הסרת המסכים הישנים.
 
+## חלק 181 – חברי צוות: מסלולי הדשבורד שנוספו אחרי חלק 154
+
+**הבעיה.** חבר צוות (חלק 154) מקבל רק את המסלולים שב-`EDITOR_ROUTES` (`src/middleware/actingAccount.ts`, ברירת מחדל: חסום). מסלולים שנוספו אחר כך לא נכנסו לרשימה, ולכן חבר צוות קיבל 403 `no_account_access`, למשל ב-`GET /api/seo/review-catchup`, ואזור הביקורות הציג "לא הצלחנו לבדוק...".
+
+- **נוספו לחברי צוות** (ניהול העסק היומיומי): `review-catchup` (GET/POST), `review-drafts/recent`, `review-drafts/:id/approve`, `review-drafts/approve-positive`, `businesses/:id/review-message` (GET/PUT), `gbp/categories` (GET/POST/DELETE), `truth/subservices` ו-`truth/subservices/dismiss`, `POST truth/phrases`, `posts/promo` ו-`posts/promo/draft`.
+- **נשארו לבעלים בלבד:** `POST truth/manual` (עם `requireAccountOwner`, חלק 177) ו-`POST truth/landing` (יצירת דף הנחיתה של החשבון), וכמו קודם: מנוי, חיבור/ניתוק גוגל, בחירת מיקום, journey, digest, יצירת/מחיקת עסק ודפי משנה, track, places/autocomplete.
+- **במסך:** 403 עם `no_account_access` או `owner_only` מוצג כ"הפעולה הזו זמינה רק לבעלי החשבון." (`isMemberDenied` ב-`client/src/lib/actingAccount.ts`): בשורת בדיקת הביקורות (בלי ניסיון חוזר) ובפוסט המבצע.
+- **בדיקות** (`scripts/test-team-access.ts`): המסלולים החדשים עוברים את שער החשבון, המסלולים של הבעלים עדיין חסומים, ובדיקת שמירה: כל כתובת `/api/landing/...` או `/api/seo/...` שהדשבורד v4 (והקבצים שהוא מייבא) קורא לה נמצאת ב-`EDITOR_ROUTES` או ברשימה מפורשת `OWNER_ONLY_EXPECTED`. מסלול חדש בדשבורד שלא הוחלט עליו מכשיל את הבדיקה. הבדיקה לפי נתיב, לא לפי שיטה (GET/POST).
+- **פתוח להחלטה:** `POST /api/landing/:id/logo-colors` (צבעים מהלוגו) חסום לחברי צוות היום, ונמצא ב-`OWNER_ONLY_EXPECTED` עד שיוחלט.
+
 ## חלק 180 – "לא הצלחנו לבדוק ביקורות ישנות": פחות קריאות לגוגל, ניסיון חוזר, הסיבה בלוג
 
 **הבעיה.** בחשבון אמיתי אזור הביקורות הציג את האזהרה על ביקורות ישנות. אזור הביקורות פותח כמה קריאות לגוגל בבת אחת, וכל אחת עברה מחדש על כל חשבונות הגוגל (Account Management API, מכסה נמוכה מאוד): כנראה 429.

@@ -58,6 +58,16 @@ export function isMemberView(): boolean {
   return getActingAccount() !== null && window.location.pathname.startsWith('/dashboard');
 }
 
+/** README part 181: what a member sees when the server refuses a call in the owner's account. */
+export const MEMBER_DENIED = 'הפעולה הזו זמינה רק לבעלי החשבון.';
+
+/** Did the server refuse this call because the person is a member, not the owner (403 no_account_access / owner_only)? */
+export function isMemberDenied(status: number, body: unknown): boolean {
+  if (status !== 403 || !body || typeof body !== 'object') return false;
+  const code = (body as { code?: unknown }).code;
+  return code === 'no_account_access' || code === 'owner_only';
+}
+
 /** The short notes shown where an owner-only button would be. */
 export const OWNER_ONLY = {
   connectGoogle: 'רק בעלי החשבון יכולים לחבר את כרטיס העסק בגוגל או לנתק אותו.',
