@@ -7,6 +7,7 @@
 // (src/shared/pageInput.ts); any other changed text is only length-bounded.
 import { FIELD_LABELS, fieldError, type FieldErrors, type PageInputField } from '../shared/pageInput';
 import { faqListError } from '../shared/faqEdit';
+import { servicesListError } from '../shared/servicesEdit';
 
 /** The longest single text the editor may store (an about paragraph is ~600 characters). */
 export const EDIT_TEXT_MAX = 5000;
@@ -64,6 +65,13 @@ export function validateContentEdit(prev: unknown, next: unknown): EditErrors {
   if (JSON.stringify(next.faq ?? null) !== JSON.stringify(isObj(prev) ? prev.faq ?? null : null)) {
     const e = faqListError(next.faq, prevFaq.length);
     if (e) errors.faq = e;
+  }
+  // README part 176: the "שירותים באתר" sheet adds, removes and reorders services; at most SERVICES_MAX.
+  for (const key of ['services_or_benefits', 'services'] as const) {
+    const before = isObj(prev) ? prev[key] : undefined;
+    if (next[key] === undefined || JSON.stringify(next[key]) === JSON.stringify(before ?? null)) continue;
+    const e = servicesListError(next[key], Array.isArray(before) ? before.length : 0);
+    if (e) errors[key] = e;
   }
   const changed: Array<[string, string]> = [];
   changedStrings(prev, next, '', changed);

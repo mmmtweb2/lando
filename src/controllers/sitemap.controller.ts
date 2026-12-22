@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { canonicalUrl } from '../services/subdomain.service';
 import { supabase } from '../config/supabase';
+import { pausedIds } from '../services/sitePause.service';
 
 const SITE_URL = 'https://pagey.co.il';
 
@@ -43,7 +44,10 @@ export async function serveSitemap(_req: Request, res: Response): Promise<void> 
     return `  <url>\n    <loc>${escapeXml(loc)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
   };
 
-  const parents = (pages ?? []) as { id: string; slug: string; subdomain: string | null; published_at: string | null; created_at: string | null }[];
+  // README part 176: a site its owner hid from customers is left out, with its search pages
+  const hidden = await pausedIds();
+  const parents = ((pages ?? []) as { id: string; slug: string; subdomain: string | null; published_at: string | null; created_at: string | null }[])
+    .filter((p) => !hidden.has(p.id));
   for (const page of parents) {
     urls.push(entry(canonicalUrl({ slug: page.slug, subdomain: page.subdomain }), page.published_at ?? page.created_at, '0.8'));
   }

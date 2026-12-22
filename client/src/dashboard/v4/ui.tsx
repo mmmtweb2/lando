@@ -104,7 +104,8 @@ export function Sheet({ open, title, onClose, children, foot, peek = false, wide
 
   if (!open) return null;
   return createPortal(
-    <div className="v4 v4-sheetwrap" dir="rtl">
+    // data-solo: opened from the site editor (no html.v4-root there): sheets.css scales it to the same 17px base
+    <div className="v4 v4-sheetwrap" dir="rtl" data-solo={document.documentElement.classList.contains('v4-root') ? undefined : ''}>
       <div className="v4-scrim" data-peek={peek ? 'true' : undefined} onClick={onClose} aria-hidden />
       <div ref={box} className="v4-sheet" data-peek={peek ? 'true' : undefined} data-wide={wideBody ? 'true' : undefined} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="v4-sh-head">

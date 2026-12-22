@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { CREDIT_URL, shareUrl, subdomainPageSlug } from '../lib/pageUrl';
 import { isDesignV3 } from '../lib/designChoice';
 import { PRICING, perPage } from '../config/pricing';
 import { Helmet } from 'react-helmet-async';
 import { motion, AnimatePresence, useScroll, useSpring, useReducedMotion, useTransform, useInView } from 'framer-motion';
-import { Loader2, MapPin, Mail, Phone, Pencil, Check, ChevronDown, ExternalLink as ExternalLinkIcon, Camera, Upload, Sparkles, EyeOff, Eye, LayoutDashboard, Clock, Share2, Star, Zap, Gem, Award, Target, Layers, Compass, ChevronLeft, X, Plus, Tag, ImagePlus, MoreHorizontal, Palette } from 'lucide-react';
+import { Loader2, MapPin, Mail, Phone, Pencil, Check, ChevronDown, ExternalLink as ExternalLinkIcon, Camera, Upload, Sparkles, EyeOff, Eye, LayoutDashboard, Clock, Share2, Star, Zap, Gem, Award, Target, Layers, Compass, ChevronLeft, X, Plus, Tag, ImagePlus, Palette, Languages, RefreshCw, Save, Shapes, Type } from 'lucide-react';
 import { useUser } from '../context/UserContext';
 import WalletBadge from '../components/WalletBadge';
 import { authFetch } from '../lib/api';
@@ -34,10 +35,16 @@ import { readImgMeta, promoteLegacyHero, altFor, buildSrcSet, focalPosition, int
 import { REVIEWS_SECTION_ID, practicalDetails, readPageGoogle } from '../lib/pageGoogle';
 import { GoogleReviews } from './landingV3/GoogleReviews';
 import { GooglePhotosPicker, serverGooglePhotos } from './landingV3/GooglePhotosPicker';
-import { PageRefreshButton } from '../components/PageRefreshDialog';
-import { REFRESH, type RefreshApplied } from '../lib/pageRefresh';
+import { PageRefreshDialog } from '../components/PageRefreshDialog';
+import { REFRESH, serverRefreshApi, type RefreshApplied } from '../lib/pageRefresh';
 import { includedPageCopy, type BillingAccess } from '../lib/billingState';
-import ContactEditPanel from '../components/ContactEditPanel';
+// README part 176: the editor's named tools, its panels as sheets, and the ONE contact sheet (shared with the dashboard)
+import { EditorBar, EditorPanel, FocusHint, ToolsSheet, type EditorTool } from './editor/EditorTools';
+import ContactSheet from '../dashboard/v4/sheets/ContactSheet';
+import { dashboardReturnHref, FOCUS_SECTION, parseEditorLink, withoutEditorLink } from '../dashboard/v4/editorLink';
+import type { EditorFocus } from '../dashboard/v4/routing';
+import { creditsInWords } from '../lib/creditWords';
+import { withColors } from '../lib/siteColors';
 import DesignPanel, { type LogoColors } from '../components/DesignPanel';
 import { FaqItemTools, FaqListTools, type FaqEditApi } from '../components/FaqEditTools';
 import { addFaq, cleanFaq, moveFaq, removeFaq, type FaqItem } from '../lib/faqEdit';
@@ -196,6 +203,8 @@ interface LandingPage {
   translations?: PageTranslation[];
   /** Owner only: false = migration 054 has not run, the languages feature is hidden. */
   translations_ready?: boolean;
+  /** README part 176 (migration 067, owner only): the owner hid the site from customers */
+  paused_at?: string | null;
   /** README part 143: the business card's practical details and the Google reviews (the business's own page, listing connected). */
   google?: unknown;
   /** README part 146, owner only: a business card stands behind the page ("עדכון הדף לפי פרטי העסק"). */
@@ -874,18 +883,21 @@ function SectionEditorWrapper({
   isHidden,
   label,
   onToggleHide,
+  anchor,
 }: {
   children: React.ReactNode;
   isEditing: boolean;
   isHidden: boolean;
   label: string;
   onToggleHide: () => void;
+  /** README part 176: the editor's deep links scroll to [data-v3-sec] */
+  anchor?: string;
 }) {
   if (!isEditing && isHidden) return null;
 
   if (isHidden) {
     return (
-      <div className="mx-4 my-1 px-5 py-3 flex items-center justify-between rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/80">
+      <div data-v3-sec={anchor} className="mx-4 my-1 px-5 py-3 flex items-center justify-between rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/80">
         <span className="text-sm text-slate-400">
           מוסתר: <span className="font-semibold text-slate-500">{label}</span>
         </span>
@@ -901,7 +913,7 @@ function SectionEditorWrapper({
   }
 
   return (
-    <div className="relative group/section">
+    <div className="relative group/section" data-v3-sec={anchor}>
       {children}
       {isEditing && (
         <button
@@ -1111,13 +1123,42 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
 
   // ── Inline editor state ──────────────────────────────────────────────────
   const [isEditingMode, setIsEditingMode] = useState(false);
-  // "?edit=1" (the "עריכת הדף" link in the Google-promotion dashboard) opens the owner straight in edit mode.
-  const editOnOpen = useRef(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('edit') === '1');
+  // "?edit=1&focus=<tool>" (README part 176): a dashboard row or a home shortcut opens the owner straight in edit
+  // mode, in the SAME tab, with the tool's panel open or its part of the page in view. Read once; the address then
+  // drops the two params, so a reload does not reopen the panel.
+  const editLink = useRef(typeof window !== 'undefined' ? parseEditorLink(window.location.search) : { edit: false, focus: null });
+  const [pendingFocus, setPendingFocus] = useState<EditorFocus | null>(null);
+  const focusRunner = useRef<((f: EditorFocus) => void) | null>(null);
+  const [focusHint, setFocusHint] = useState<string | null>(null);
   useEffect(() => {
-    if (!editOnOpen.current || !page) return;
-    editOnOpen.current = false;
-    if (page.isOwner || sessionStorage.getItem('admin_authed') === 'true') setIsEditingMode(true);
+    if (!editLink.current.edit || !page) return;
+    const { focus } = editLink.current;
+    editLink.current = { edit: false, focus: null };
+    if (page.isOwner || sessionStorage.getItem('admin_authed') === 'true') {
+      setIsEditingMode(true);
+      if (focus) setPendingFocus(focus);
+    }
+    try { window.history.replaceState(window.history.state, '', window.location.pathname + withoutEditorLink(window.location.search) + window.location.hash); } catch { /* the address keeps them */ }
   }, [page]);
+  useEffect(() => {
+    if (!pendingFocus || !isEditingMode) return;
+    const t = window.setTimeout(() => { focusRunner.current?.(pendingFocus); setPendingFocus(null); }, 300);
+    return () => window.clearTimeout(t);
+  }, [pendingFocus, isEditingMode]);
+  useEffect(() => {
+    if (!focusHint) return;
+    const t = window.setTimeout(() => setFocusHint(null), 12000);
+    return () => window.clearTimeout(t);
+  }, [focusHint]);
+  // README part 176: the "כלים" sheet, the languages panel, "לשפר ניסוח" of the services, the card refresh dialog
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const [polishOpen, setPolishOpen] = useState(false);
+  const [polishBusy, setPolishBusy] = useState<number | null>(null);
+  const [polishNote, setPolishNote] = useState<string | null>(null);
+  const [refreshOpen, setRefreshOpen] = useState(false);
+  // README part 176: the owner hid the site ("האתר בהפסקה קצרה"): what a visitor gets instead of the page
+  const [pausedInfo, setPausedInfo] = useState<{ name: string | null; phone: string | null } | null>(null);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   // A quiet, never blocking hint after a photo upload (small / blurry / looks like a logo).
@@ -1185,23 +1226,11 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
   const [paletteOpen, setPaletteOpen] = useState(false);
   // The quiet category selector (README part 141): detected category + "שינוי", only in edit mode.
   const [catOpen, setCatOpen] = useState(false);
-  // README part 160: on a phone the bottom edit bar keeps "שמור שינויים" visible; the less-used tools sit in "עוד".
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreBtnRef = useRef<HTMLButtonElement>(null);
-  const moreSheetRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!moreOpen) return;
-    moreSheetRef.current?.querySelector<HTMLElement>('a, button')?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setMoreOpen(false); moreBtnRef.current?.focus(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [moreOpen]);
-  useEffect(() => { if (!isEditingMode) setMoreOpen(false); }, [isEditingMode]);
+  // README part 176: leaving edit mode closes every tool panel
+  useEffect(() => { if (!isEditingMode) { setToolsOpen(false); setLangOpen(false); setPolishOpen(false); setFocusHint(null); } }, [isEditingMode]);
   // README part 166: the "פרטי קשר" panel, and the errors the server answered a contact change with.
   const [contactOpen, setContactOpen] = useState(false);
-  const [contactErrors, setContactErrors] = useState<ContactErrors>({});
+  const [, setContactErrors] = useState<ContactErrors>({});
   useEffect(() => { if (!isEditingMode) { setContactOpen(false); setContactErrors({}); } }, [isEditingMode]);
   const [catChoosing, setCatChoosing] = useState(false);
   const [catBusy, setCatBusy] = useState(false);
@@ -1244,7 +1273,9 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         // and name the business, so they call instead of assuming it closed —
         // a bare "not found" would lose that lead for the customer twice over.
         if (r.status === 410) {
-          const body = await r.json().catch(() => ({})) as { business_name?: string | null };
+          const body = await r.json().catch(() => ({})) as { business_name?: string | null; paused?: boolean; phone?: string | null };
+          // README part 176: the owner hid the site for a while ("האתר בהפסקה קצרה"), with the business's phone
+          if (body.paused) { setPausedInfo({ name: body.business_name ?? null, phone: body.phone ?? null }); throw new Error('__paused__'); }
           setFrozenBusiness(body.business_name ?? '');
           throw new Error('__frozen__');
         }
@@ -1330,6 +1361,22 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       <Loader2 size={36} className="animate-spin text-[#2E63F6]" />
       <p className="text-sm text-slate-500" dir="rtl">טוען את הדף...</p>
     </div>
+  );
+
+  // README part 176: the owner hid the site for a while. A friendly page with the business's phone, no upsell.
+  if (pausedInfo) return (
+    <main className="lp-paused" dir="rtl" lang="he">
+      <Helmet><title>{pausedInfo.name ? `${pausedInfo.name} · האתר בהפסקה קצרה` : 'האתר בהפסקה קצרה'}</title><meta name="robots" content="noindex" /></Helmet>
+      <p aria-hidden style={{ fontSize: 44, margin: 0 }}>☕</p>
+      <h1>האתר בהפסקה קצרה</h1>
+      <p>{pausedInfo.name ? <>האתר של <Bidi text={pausedInfo.name} /> יחזור בקרוב. </> : 'האתר יחזור בקרוב. '}בינתיים אפשר להתקשר ישירות לעסק.</p>
+      {pausedInfo.phone && (
+        <a className="lp-call" href={`tel:${pausedInfo.phone.replace(/[^\d+]/g, '')}`}>
+          <Phone size={20} aria-hidden />חיוג לעסק <bdi dir="ltr">{pausedInfo.phone}</bdi>
+        </a>
+      )}
+      <p className="lp-owner">בעלי האתר? <Link to="/dashboard?area=site">כניסה לחשבון והחזרת האתר ללקוחות</Link></p>
+    </main>
   );
 
   // Frozen page — a real business whose page simply lapsed. No "create a page"
@@ -1527,7 +1574,6 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     setPaletteOpen(true);
     setLogoOpen(false);
     setCatOpen(false);
-    setMoreOpen(false);
   };
 
   // Opens the publish flow from a "Publish" click. Always fetches a FRESH balance
@@ -1767,18 +1813,10 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     const base = faqDraft && !activeTr ? { ...page.ai_content, faq: faqDraft } : page.ai_content;
     const updated = applyEdits(base, activeTr ? contactEdits : pending);
     if (faqDraft && !activeTr) updated.faq = cleanFaq(updated.faq ?? []);
-    // Merge global palette edits (primary drives both primary+secondary for coherence).
-    if (colorOverrides.primary) {
-      updated.design_system = { ...updated.design_system, primary_color: colorOverrides.primary, secondary_color: colorOverrides.primary };
-    }
-    if (colorOverrides.accent) {
-      updated.design_system = { ...updated.design_system, accent_color: colorOverrides.accent };
-      updated.color_palette = {
-        primary: updated.color_palette?.primary ?? primary,
-        secondary_accent: colorOverrides.accent,
-        surface_bg: updated.color_palette?.surface_bg ?? '#ffffff',
-      };
-    }
+    // Merge global palette edits (primary drives both primary+secondary for coherence). README part 176: the same
+    // helper as the dashboard's "צבעים" sheet, so both write the same keys.
+    const colored = withColors(updated as unknown as Parameters<typeof withColors>[0], colorOverrides, primary) as unknown as AiContent;
+    Object.assign(updated, colored);
     let fieldErrors: ContactErrors | undefined;
     try {
       const r = await authFetch(`/api/landing/${page.id}`, {
@@ -1806,6 +1844,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       setFaqDraft(null);
       setFaqNote(null);
       setPaletteOpen(false);
+      setLogoOpen(false);
+      setCatOpen(false);
       setSaveStatus('saved');
       // Auto-exit edit mode on a successful save — previously it stayed open
       // indefinitely with no automatic way back to the normal page view.
@@ -4557,6 +4597,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       },
       onCta: (href: string) => handleCtaClick(href),
       editContact: isEditingMode && canEdit ? () => setContactOpen(true) : null,
+      // README part 176: the yellow named tags on the page ("החלפת תמונה", "צבעים", "לשפר ניסוח")
+      editTags: isEditingMode && canEdit ? { colors: () => openDesign(false), polishServices: activeTr ? null : () => setPolishOpen(true) } : null,
       getEdit, setEdit,
       openImageModal,
       removeGalleryImage: (i: number) => { void removeGalleryImage(i); },
@@ -4614,6 +4656,85 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
 
   const toolbarVisible = !!canEdit;
   const fabBottom = toolbarVisible ? 'bottom-20' : 'bottom-6';
+
+  // ── README part 176: the editor's named tools ("כלים"), the deep links' focus, and "לשפר ניסוח" ──
+  const pendingCount = Object.keys(edits).length + (colorOverrides.primary || colorOverrides.accent ? 1 : 0) + (faqDraft ? 1 : 0);
+  const backHref = dashboardReturnHref(page);
+  const langToolOn = multilingual && !!page.translations_ready;
+  const FOCUS_HINT: Partial<Record<EditorFocus, string>> = {
+    services: 'לוחצים על שירות באתר ומשנים את השם או התיאור. הוספה, הסרה וסדר: "שירותים באתר" בדשבורד.',
+    faq: 'לוחצים על שאלה או תשובה ומשנים. מתחת לשאלות: הוספה, מחיקה וסדר.',
+    gallery: 'כאן מוסיפים תמונות לגלריה ומסירים אותן.',
+    'google-photos': 'כאן מוסיפים תמונות לגלריה ומסירים אותן.',
+    texts: 'לוחצים על כל טקסט באתר ומשנים אותו במקום. ניסוח חדש לכותרת או לכל האתר: ב"כלים".',
+    sections: 'בכל חלק באתר יש כפתור "הסתר". חלק מוסתר נשמר, ואפשר להחזיר אותו בכל רגע.',
+  };
+  const scrollToPart = (key: string | undefined) => {
+    const el = key ? document.querySelector<HTMLElement>(`[data-v3-sec="${key}"]`) : null;
+    if (!el) return;
+    el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    el.setAttribute('data-ed-focus', '');
+    window.setTimeout(() => el.removeAttribute('data-ed-focus'), 4000);
+  };
+  focusRunner.current = (f: EditorFocus) => {
+    switch (f) {
+      case 'colors': openDesign(false); return;
+      case 'logo': setLogoOpen(true); return;
+      case 'contact': setContactOpen(true); return;
+      case 'category': setCatOpen(true); return;
+      case 'hero-image': openImageModal('hero'); return;
+      case 'languages':
+        if (langToolOn) setLangOpen(true); else setFocusHint('שפות נוספות זמינות באתר הראשי בעיצוב החדש.');
+        return;
+      case 'google-photos': if (pageGoogle?.linked) { setGooglePickOpen(true); return; } break;
+      case 'refresh': if (page.card_refresh && !activeTr) { setRefreshOpen(true); return; } break;
+      default: break;
+    }
+    scrollToPart(FOCUS_SECTION[f]);
+    setFocusHint(FOCUS_HINT[f] ?? null);
+  };
+  const editorTools: EditorTool[] = [
+    { id: 'save', label: 'שמירת השינויים', desc: pendingCount ? 'שומר את כל מה ששיניתם באתר' : 'אין שינויים שמחכים לשמירה', icon: Save, onClick: () => { void save(); } },
+    { id: 'back', label: 'חזרה לדשבורד', desc: pendingCount ? 'שינויים שלא נשמרו לא יישמרו' : 'חזרה ל"האתר שלי"', icon: LayoutDashboard, onClick: () => navigate(backHref) },
+    { id: 'contact', label: 'פרטי קשר', desc: 'טלפון, וואטסאפ, מייל, שעות והכפתור הראשי', icon: Phone, onClick: () => setContactOpen(true) },
+    { id: 'colors', label: 'צבעים', desc: 'ערכות מוכנות, צבעים מהלוגו או צבע משלכם', icon: Palette, onClick: () => openDesign(false) },
+    { id: 'logo', label: 'לוגו', desc: logo_url ? 'החלפה או הסרה. עדיף קובץ עם רקע שקוף' : 'העלאת לוגו. עדיף קובץ עם רקע שקוף', icon: Shapes, onClick: () => { setLogoOpen(true); setPaletteOpen(false); setCatOpen(false); } },
+    { id: 'category', label: 'סוג העסק', desc: `האתר בנוי כ${CATEGORY_NAMES[normalizeCategory(page.category)]}. הסוג קובע את סדר החלקים`, icon: Tag, onClick: () => { setCatOpen(true); setPaletteOpen(false); setLogoOpen(false); } },
+    ...(langToolOn ? [{ id: 'languages', label: 'שפות', desc: 'האתר בשפות נוספות. לכל שפה כתובת משלה', icon: Languages, onClick: () => setLangOpen(true) }] : []),
+    ...(page.card_refresh && !activeTr ? [{
+      id: 'refresh', label: 'עדכון האתר לפי פרטי העסק', desc: pendingCount ? REFRESH.saveFirst : 'Pagey כותב מחדש טקסטים שהשתנו, ואתם בוחרים',
+      icon: RefreshCw, disabled: !!pendingCount, onClick: () => setRefreshOpen(true),
+    }] : []),
+    ...(!activeTr ? [
+      {
+        id: 'rewrite-hero', label: `ניסוח חדש לכותרת (${creditsInWords(CREDIT_COSTS.TEXT_SECTION)})`, desc: 'Pagey מציע כותרת חדשה במקום הקיימת', icon: Type,
+        disabled: rewriteStatus === 'rewriting', busyText: rewriteStatus === 'rewriting' ? 'Pagey כותב…' : null, onClick: () => { void handleRewrite('hero'); },
+      },
+      {
+        id: 'rewrite-all', label: `ניסוח מחדש של כל האתר (${creditsInWords(CREDIT_COSTS.TEXT_FULL_PAGE)})`, desc: 'כל הטקסטים מוחלפים. תמונות, צבעים ופרטי קשר נשארים', icon: Sparkles,
+        disabled: rewriteStatus === 'rewriting', busyText: rewriteStatus === 'rewriting' ? 'Pagey כותב…' : null, onClick: () => { void handleRewrite('all'); },
+      },
+    ] : []),
+  ];
+
+  // "לשפר ניסוח" on the services (the yellow tag): the section rewrite of ONE service, קרדיט אחד, saved at once
+  async function polishService(i: number) {
+    if (!page || polishBusy !== null) return;
+    if (pendingCount) { setPolishNote('שמרו קודם את השינויים, ואז אפשר לשפר את הניסוח.'); return; }
+    setPolishBusy(i); setPolishNote(null);
+    try {
+      const r = await authFetch(`/api/landing/${page.id}/regenerate-text`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sectionName: `services.${i}`, cost: CREDIT_COSTS.TEXT_SECTION }),
+      });
+      const b = await r.json().catch(() => ({})) as { ai_content?: AiContent; error?: string };
+      if (!r.ok || !b.ai_content) { setPolishNote(b.error ?? 'שיפור הניסוח לא הצליח. הקרדיט לא ירד.'); return; }
+      const next = b.ai_content;
+      setPage((prev) => (prev ? { ...prev, ai_content: next } : prev));
+      setCreditsRefreshKey((k) => k + 1);
+      setPolishNote('הניסוח הוחלף באתר. אם הקודם היה טוב יותר, אפשר לכתוב אותו שוב בלחיצה על השירות.');
+    } catch { setPolishNote('שיפור הניסוח לא הצליח. בדקו את החיבור לאינטרנט ונסו שוב.'); }
+    finally { setPolishBusy(null); }
+  }
 
   // README part 150: the tab title as ONE string (src/shared/pageText.ts, the same rule as the server shell).
   // It used to be `{title}{suffix}`: react-helmet-async hands React 19 an array, React renders an EMPTY
@@ -4700,19 +4821,27 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
             <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 flex-shrink-0 text-amber-500" aria-hidden>
               <path fillRule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
             </svg>
-            <span className="truncate">הדף במצב טיוטה: גלוי לכל מי שיש לו הקישור, אך לא ניתן לשלוח דרכו פניות עד לפרסום</span>
+            <span className="truncate">האתר עוד לא פורסם. רואים אותו רק מי שיש לו הקישור, ופניות נפתחות אחרי הפרסום</span>
           </div>
           {canEdit && page.accessRole === 'editor' && (
-            <span className="flex-shrink-0 text-xs font-medium text-amber-900">רק בעלי החשבון יכולים לפרסם את הדף</span>
+            <span className="flex-shrink-0 text-xs font-medium text-amber-900">רק בעלי החשבון יכולים לפרסם את האתר</span>
           )}
           {canEdit && page.accessRole !== 'editor' && (
             <button
               onClick={openPublishFlow}
               className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white transition active:scale-95 shadow-sm whitespace-nowrap"
               style={{ backgroundColor: '#f59e0b' }}>
-              שחרר דף לאוויר ←
+              פרסום האתר
             </button>
           )}
+        </div>
+      )}
+
+      {/* README part 176: the owner hid the site: they still see it, with the way back */}
+      {canEdit && page.paused_at && !isDraft && (
+        <div className="ed-paused-banner" dir="rtl" lang="he" role="status" style={{ marginTop: designV3 ? 0 : 64 }}>
+          <span>האתר מוסתר מלקוחות. מי שנכנס רואה עכשיו "האתר בהפסקה קצרה" עם הטלפון שלכם.</span>
+          <a href={backHref}>החזרת האתר ללקוחות</a>
         </div>
       )}
 
@@ -4810,7 +4939,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       {designV2 && !designV3 && <ScrollProgress color={primary} />}
 
       {/* Primary CTA FAB — WhatsApp or external link */}
-      {!showFab ? null : designV2 ? (
+      {/* README part 176 (E-29): no floating WhatsApp button while editing: it covered the tools */}
+      {!showFab || isEditingMode ? null : designV2 ? (
         <motion.a href={primaryCtaHref} target="_blank" rel="noopener noreferrer" onClick={() => handleCtaClick()}
           aria-label={useExternalLink ? ctaText : T.waFabLabel}
           initial={reduceMotion ? false : { scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
@@ -4835,7 +4965,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       )}
 
       {/* Secondary WhatsApp FAB — only shown on external-link pages as a contact fallback, and only when a real WhatsApp number exists */}
-      {useExternalLink && waUrl && (
+      {useExternalLink && waUrl && !isEditingMode && (
         <a href={waUrl} target="_blank" rel="noopener noreferrer" onClick={() => handleCtaClick(waUrl)}
           aria-label="פתח שיחת WhatsApp"
           className={`fixed ${designV2 ? (toolbarVisible ? 'bottom-36' : 'bottom-24') : fabBottom} ${designV2 ? 'left-6' : 'left-24'} z-50 flex items-center justify-center w-12 h-12 rounded-full text-white shadow-lg transition-all duration-300`}
@@ -5188,334 +5318,126 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         onImageUpdated={handleImageUpdated}
       />
 
-      {/* ── Edit toolbar — shown only to page owner / admin ─────────────────── */}
-      {/* README part 160: on a phone (below sm) "שמור שינויים" is always on screen and fills the free width;
-          "לאזור אישי" and the AI rewrites move into the "עוד" sheet. sm and up: the full bar as before. */}
+      {/* ── Edit bar (README part 176): named actions only. Editing: "כלים", cancel, "שמירת השינויים". ── */}
       {toolbarVisible && (
-        <div data-edit-toolbar className="fixed bottom-0 inset-x-0 z-50 flex items-center justify-between gap-2 px-3 sm:px-5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:py-3 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_24px_rgba(0,0,0,0.08)]">
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Link
-              to="/dashboard"
-              className={`${isEditingMode ? 'hidden sm:flex' : 'flex'} min-h-[44px] items-center gap-2 px-4 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition active:scale-95`}>
-              <LayoutDashboard size={15} aria-hidden />
-              לאזור אישי
-            </Link>
-            <button
-              onClick={() => {
-                if (isEditingMode) { setEdits({}); setFaqDraft(null); }
-                setIsEditingMode((v) => !v);
-              }}
-              className="flex min-h-[44px] items-center gap-2 px-3 sm:px-4 rounded-xl text-sm font-semibold transition active:scale-95"
-              style={{
-                backgroundColor: isEditingMode ? '#f1f5f9' : primary,
-                color: isEditingMode ? '#475569' : textOnColor(primary),
-              }}>
-              <Pencil size={15} aria-hidden />
-              {isEditingMode ? <><span className="sm:hidden">ביטול</span><span className="hidden sm:inline">ביטול עריכה</span></> : 'עריכת דף'}
+        <EditorBar editing={isEditingMode} dashboardHref={backHref}
+          onEdit={() => setIsEditingMode(true)}
+          onCancel={() => { setEdits({}); setFaqDraft(null); setColorOverrides({}); setIsEditingMode(false); }}
+          onTools={() => setToolsOpen(true)} toolsOpen={toolsOpen}
+          onSave={() => { void save(); }} saveStatus={saveStatus} editColor={primary} editText={textOnColor(primary)} />
+      )}
+      {toolbarVisible && isEditingMode && (
+        <ToolsSheet open={toolsOpen} onClose={() => setToolsOpen(false)} tools={editorTools}
+          note={activeTr ? 'ניסוח חדש פועל על העברית. כדי להשתמש בו, חזרו לאתר בעברית.' : 'כלים שעולים קרדיטים מציינים כמה. הקרדיטים יורדים רק כשהניסוח מוכן.'} />
+      )}
+      {refreshOpen && page.card_refresh && createPortal(
+        <PageRefreshDialog pageId={page.id} api={serverRefreshApi} onClose={() => setRefreshOpen(false)} onApplied={(r) => { setRefreshOpen(false); void afterRefresh(r); }} />,
+        document.body,
+      )}
+      {focusHint && isEditingMode && <FocusHint text={focusHint} onClose={() => setFocusHint(null)} />}
+      {polishOpen && isEditingMode && (
+        <EditorPanel title="שיפור הניסוח של השירותים" onClose={() => { setPolishOpen(false); setPolishNote(null); }}>
+          <p className="ed-note">בחרו שירות, ו-Pagey ינסח מחדש את השם והתיאור שלו. כל שירות עולה {creditsInWords(CREDIT_COSTS.TEXT_SECTION)}, והניסוח נשמר באתר מיד.</p>
+          {services.map((sv, i) => (
+            <button key={i} type="button" className="ed-row-btn" disabled={polishBusy !== null} onClick={() => { void polishService(i); }}
+              aria-label={`שיפור הניסוח של ${sv.title || `שירות ${i + 1}`}, ${creditsInWords(CREDIT_COSTS.TEXT_SECTION)}`}>
+              {polishBusy === i ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Sparkles size={18} aria-hidden />}
+              {sv.title || `שירות ${i + 1}`}
             </button>
-            {isEditingMode && (
-              <button
-                ref={moreBtnRef}
-                type="button"
-                onClick={() => setMoreOpen((v) => !v)}
-                aria-haspopup="dialog"
-                aria-expanded={moreOpen}
-                aria-controls="edit-more-sheet"
-                className="sm:hidden flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 px-3 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition active:scale-95">
-                <MoreHorizontal size={17} aria-hidden />
-                עוד
-              </button>
-            )}
-          </div>
-
-          {isEditingMode && (
-            <div className="flex flex-1 sm:flex-none items-center justify-end gap-3 min-w-0">
-              {/* AI rewrite buttons. Not in another language's view: they rewrite the Hebrew. Phones: in "עוד". */}
-              <div className={`hidden ${activeTr ? '' : 'sm:flex'} items-center gap-2 flex-shrink-0`}>
-                <button
-                  onClick={() => handleRewrite('hero')}
-                  disabled={rewriteStatus === 'rewriting'}
-                  title="כתיבה מחדש של הכותרת הראשית"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition">
-                  <Sparkles size={12} />
-                  {rewriteStatus === 'rewriting' ? 'כותב...' : `כתיבה מחדש לכותרת (${CREDIT_COSTS.TEXT_SECTION} ✦)`}
-                </button>
-                <button
-                  onClick={() => handleRewrite('all')}
-                  disabled={rewriteStatus === 'rewriting'}
-                  title="כתיבה מחדש של כל תוכן הדף"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition">
-                  <Sparkles size={12} />
-                  {rewriteStatus === 'rewriting' ? 'כותב...' : `כתיבה מחדש הכל (${CREDIT_COSTS.TEXT_FULL_PAGE} ✦)`}
-                </button>
-              </div>
-              {/* README part 171: colours (ready, from the logo, own) and the opening image. Phones: in "עוד". */}
-              <button type="button" onClick={() => openDesign(false)} data-design-open
-                className="hidden sm:flex flex-shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-                <Palette size={12} aria-hidden />
-                עיצוב וצבעים
-              </button>
-              <button type="button" onClick={() => openDesign(true)} data-logo-colors-open
-                className="hidden lg:flex flex-shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-                <Camera size={12} aria-hidden />
-                צבעים מהלוגו
-              </button>
-              {/* README part 166: phone, WhatsApp, email, address, hours and the main button. Phones: in "עוד". */}
-              <button type="button" onClick={() => setContactOpen(true)} data-contact-open
-                className="hidden sm:flex flex-shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-                <Phone size={12} aria-hidden />
-                פרטי קשר
-              </button>
-              {/* README part 146: new texts from the business card, after a section-by-section review. Hebrew view only. */}
-              {page.card_refresh && canEdit && !activeTr && (
-                <PageRefreshButton
-                  pageId={page.id}
-                  short
-                  blockedReason={Object.keys(edits).length || faqDraft ? REFRESH.saveFirst : null}
-                  className="hidden sm:flex flex-shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition"
-                  onApplied={(r) => void afterRefresh(r)}
-                />
-              )}
-              {saveStatus === 'saved' && (
-                <span className="hidden sm:inline text-sm font-semibold text-emerald-600 flex-shrink-0">✓ נשמר!</span>
-              )}
-              {saveStatus === 'error' && (
-                <span className="hidden sm:inline text-sm font-semibold text-red-500 flex-shrink-0">שגיאה בשמירה</span>
-              )}
-              <span className="sr-only" role="status" aria-live="polite">
-                {saveStatus === 'saved' ? 'נשמר' : saveStatus === 'error' ? 'שגיאה בשמירה' : ''}
-              </span>
-              <button
-                onClick={() => void save()}
-                disabled={saveStatus === 'saving'}
-                className="flex flex-1 sm:flex-none min-w-0 min-h-[44px] items-center justify-center gap-2 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{
-                  backgroundColor: saveStatus === 'saving' ? '#94a3b8' : '#16a34a',
-                  color: '#fff',
-                }}>
-                {saveStatus === 'saving' ? 'שומר...' : (
-                  <>
-                    <span className="sm:hidden">{saveStatus === 'saved' ? '✓ נשמר' : saveStatus === 'error' ? 'לא נשמר. שוב' : 'שמור שינויים'}</span>
-                    <span className="hidden sm:inline">שמור שינויים</span>
-                  </>
-                )}
-              </button>
-            </div>
-          )}
-        </div>
+          ))}
+          {polishNote && <p className="ed-note" role="status">{polishNote}</p>}
+        </EditorPanel>
       )}
 
-      {/* Phone "עוד" sheet: the tools that do not fit next to "שמור שינויים". */}
-      {toolbarVisible && isEditingMode && moreOpen && (
-        <>
-          <div className="sm:hidden fixed inset-0 z-[60] bg-slate-900/30" aria-hidden onClick={() => setMoreOpen(false)} />
-          <div ref={moreSheetRef} id="edit-more-sheet" data-more-sheet role="dialog" aria-modal="true" aria-label="עוד כלים" dir="rtl"
-            className="sm:hidden fixed inset-x-0 bottom-0 z-[61] rounded-t-3xl bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_32px_rgba(0,0,0,0.15)]">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-sm font-bold text-slate-800">עוד כלים</p>
-              <button type="button" onClick={() => { setMoreOpen(false); moreBtnRef.current?.focus(); }} aria-label="סגירה"
-                className="flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X size={18} aria-hidden /></button>
-            </div>
-            <div className="flex flex-col gap-2">
-              <button type="button" data-contact-open
-                onClick={() => { setMoreOpen(false); setContactOpen(true); }}
-                className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-right text-sm font-semibold text-slate-700 hover:bg-slate-100">
-                <Phone size={16} aria-hidden />
-                פרטי קשר
-              </button>
-              <button type="button" data-design-open
-                onClick={() => openDesign(false)}
-                className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-right text-sm font-semibold text-slate-700 hover:bg-slate-100">
-                <Palette size={16} aria-hidden />
-                עיצוב וצבעים
-              </button>
-              <button type="button" data-logo-colors-open
-                onClick={() => openDesign(true)}
-                className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-right text-sm font-semibold text-slate-700 hover:bg-slate-100">
-                <Camera size={16} aria-hidden />
-                צבעים מהלוגו
-              </button>
-              {!activeTr && (
-                <>
-                  <button type="button" disabled={rewriteStatus === 'rewriting'}
-                    onClick={() => { setMoreOpen(false); void handleRewrite('hero'); }}
-                    className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-right text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
-                    <Sparkles size={16} aria-hidden />
-                    {rewriteStatus === 'rewriting' ? 'כותב...' : `כתיבה מחדש לכותרת (${CREDIT_COSTS.TEXT_SECTION} ✦)`}
-                  </button>
-                  <button type="button" disabled={rewriteStatus === 'rewriting'}
-                    onClick={() => { setMoreOpen(false); void handleRewrite('all'); }}
-                    className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-right text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
-                    <Sparkles size={16} aria-hidden />
-                    {rewriteStatus === 'rewriting' ? 'כותב...' : `כתיבה מחדש של כל הדף (${CREDIT_COSTS.TEXT_FULL_PAGE} ✦)`}
-                  </button>
-                </>
-              )}
-              <Link to="/dashboard"
-                className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">
-                <LayoutDashboard size={16} aria-hidden />
-                לאזור אישי
-              </Link>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* README part 166: the "פרטי קשר" panel. Values are the source page's (never a translation). */}
-      {toolbarVisible && isEditingMode && contactOpen && (
-        <ContactEditPanel
-          initial={contactDraft}
-          card={contactCard}
-          hasLink={!!externalLink}
-          serverErrors={contactErrors}
+      {/* README part 176: the ONE contact sheet (the dashboard's), with the editor's save. Values are the source
+          page's (never a translation); details that come from the Google card are read-only here. */}
+      {toolbarVisible && isEditingMode && (
+        <ContactSheet open={contactOpen} onClose={() => setContactOpen(false)}
+          initial={contactDraft} hasLink={!!externalLink}
+          locked={{ phone: contactCard.phone, address: contactCard.address, business_hours: contactCard.business_hours }}
+          lockedNote={<>מגיע מהכרטיס בגוגל ומשתנה איתו. <a href={`${backHref}&sheet=contact`}>שינוי בדשבורד</a></>}
           otherLanguage={!!activeTr}
-          onClose={() => setContactOpen(false)}
-          onSave={(changes) => save(changes, { keepEditing: true })}
-          onSaved={() => { setContactErrors({}); setContactOpen(false); }}
           otherPending={Object.keys(edits).some((k) => !isContactEditPath(k)) || !!colorOverrides.primary || !!colorOverrides.accent || !!faqDraft}
+          saveSite={async (changes) => { const r = await save(changes, { keepEditing: true }); return r.ok ? { ok: true } : { ok: false, fieldErrors: r.fieldErrors }; }}
+          onSaved={() => { setContactErrors({}); setContactOpen(false); }} />
+      )}
+
+      {/* README part 176: no round icon buttons any more. Each tool opens from "כלים" (or a deep link) as a panel with a
+          44px close: a bottom sheet on a phone, a side panel from 640px, never on top of another panel. */}
+      {isEditingMode && paletteOpen && (
+        <DesignPanel
+          key={designFromLogo ? 'logo' : 'design'}
+          primary={primary}
+          accent={secondaryAccent}
+          logoUrl={logo_url}
+          pending={!!colorOverrides.primary || !!colorOverrides.accent}
+          startWithLogo={designFromLogo && !!logo_url}
+          onColors={(c) => setColorOverrides((prev) => ({ ...prev, ...c }))}
+          onClose={() => { setPaletteOpen(false); setDesignFromLogo(false); }}
+          onReplaceHero={() => { setPaletteOpen(false); openImageModal('hero'); }}
+          onOpenLogo={() => { setPaletteOpen(false); setLogoOpen(true); }}
+          loadLogoColors={loadLogoColors}
         />
       )}
-
-      {/* Global palette editor — owner only, in edit mode.
-          Right side + a real open/close toggle, on purpose: the publish
-          button lives in the draft banner's top-left corner, and this panel
-          used to sit fixed on top of it (same corner, higher z-index) with no
-          way to dismiss it. Right side + closed-by-default fixes both. */}
-      {isEditingMode && (
-        <>
-          <button
-            onClick={() => { if (paletteOpen) setPaletteOpen(false); else openDesign(false); }}
-            title="עיצוב וצבעים"
-            aria-label="פתיחת עיצוב וצבעים"
-            aria-expanded={paletteOpen}
-            className="fixed top-20 right-4 z-50 w-11 h-11 rounded-full bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg flex items-center justify-center text-lg hover:scale-105 transition"
-          >
-            🎨
-          </button>
-          {paletteOpen && (
-            <DesignPanel
-              key={designFromLogo ? 'logo' : 'design'}
-              primary={primary}
-              accent={secondaryAccent}
-              logoUrl={logo_url}
-              pending={!!colorOverrides.primary || !!colorOverrides.accent}
-              startWithLogo={designFromLogo && !!logo_url}
-              onColors={(c) => setColorOverrides((prev) => ({ ...prev, ...c }))}
-              onClose={() => { setPaletteOpen(false); setDesignFromLogo(false); }}
-              onReplaceHero={() => { setPaletteOpen(false); openImageModal('hero'); }}
-              onOpenLogo={() => { setPaletteOpen(false); setLogoOpen(true); }}
-              loadLogoColors={loadLogoColors}
-            />
+      {isEditingMode && logoOpen && (
+        <EditorPanel title="לוגו העסק" onClose={() => setLogoOpen(false)}>
+          {logo_url ? (
+            <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <img src={logo_url} alt="הלוגו הנוכחי" className="max-h-20 max-w-full object-contain" />
+            </div>
+          ) : (
+            <p className="ed-note">עדיין אין לוגו באתר. אפשר להעלות אחד עכשיו.</p>
           )}
-          <button
-            onClick={() => { setLogoOpen((v) => !v); setPaletteOpen(false); }}
-            title="לוגו"
-            aria-label="פתיחת עורך הלוגו"
-            className="fixed top-20 right-[4.25rem] z-50 w-11 h-11 rounded-full bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg flex items-center justify-center text-slate-600 hover:scale-105 transition"
-          >
-            <Camera size={18} />
+          <input ref={logoInputRef} type="file" accept="image/*" className="hidden" onChange={handleLogoFile} />
+          <button type="button" onClick={() => logoInputRef.current?.click()} disabled={logoBusy} className="ed-row-btn ed-pri">
+            {logoBusy ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Upload size={18} aria-hidden />}
+            {logo_url ? 'החלפת הלוגו' : 'העלאת לוגו'}
           </button>
-          {logoOpen && (
-            <div className="fixed top-[4.75rem] right-4 z-50 w-56 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl p-4 flex flex-col gap-3" dir="rtl">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-700">לוגו העסק</p>
-                <button onClick={() => setLogoOpen(false)} aria-label="סגירה" className="w-5 h-5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs leading-none">×</button>
-              </div>
-              {logo_url ? (
-                <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <img src={logo_url} alt="הלוגו הנוכחי" className="max-h-16 max-w-full object-contain" />
-                </div>
-              ) : (
-                <p className="text-xs text-slate-500 leading-snug">עדיין אין לוגו בדף. אפשר להעלות אחד עכשיו.</p>
-              )}
-              <input ref={logoInputRef} type="file" accept="image/*" className="hidden" onChange={handleLogoFile} />
-              <button
-                onClick={() => logoInputRef.current?.click()}
-                disabled={logoBusy}
-                className="flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-bold text-white disabled:opacity-60"
-                style={{ backgroundColor: primary }}
-              >
-                {logoBusy ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
-                {logo_url ? 'החלפת לוגו' : 'העלאת לוגו'}
+          {logo_url && (
+            <button type="button" onClick={() => openDesign(true)} data-logo-colors-open className="ed-row-btn">
+              <Palette size={18} aria-hidden /> צבעים מהלוגו
+            </button>
+          )}
+          {logo_url && (
+            <button type="button" onClick={handleLogoRemove} disabled={logoBusy} className="ed-row-btn">הסרת הלוגו</button>
+          )}
+          {logoError && <p className="ed-err" role="alert">{logoError}</p>}
+          <p className="ed-note">הלוגו נשמר מיד, בלי "שמירת השינויים". עדיף קובץ PNG עם רקע שקוף.</p>
+        </EditorPanel>
+      )}
+      {isEditingMode && catOpen && (
+        <EditorPanel title="סוג העסק באתר" onClose={() => setCatOpen(false)}>
+          <p>
+            האתר בנוי כ<b>{CATEGORY_NAMES[normalizeCategory(page.category)]}</b>
+            {page.category_source === 'manual' ? '' : ' (זוהה לפי תיאור העסק)'}.
+          </p>
+          <p className="ed-note">הסוג קובע אילו חלקים יש באתר ובאיזה סדר. הטקסטים נשארים.</p>
+          {!catChoosing ? (
+            <button type="button" onClick={() => { setCatChoosing(true); setCatOffer(false); }} className="ed-row-btn">שינוי סוג העסק</button>
+          ) : (
+            <div className="flex flex-col gap-2" role="radiogroup" aria-label="בחירת סוג העסק">
+              {IMPLEMENTED_CATEGORIES.map((id) => (
+                <button key={id} type="button" role="radio" aria-checked={normalizeCategory(page.category) === id} disabled={catBusy}
+                  onClick={() => { void changeCategory(id); }}
+                  className="ed-row-btn" style={normalizeCategory(page.category) === id ? { borderColor: '#0F172A', background: '#F1F5F9' } : undefined}>
+                  {CATEGORY_NAMES[id]}
+                  {normalizeCategory(page.category) === id && <Check size={18} aria-hidden />}
+                </button>
+              ))}
+            </div>
+          )}
+          {catError && <p className="ed-err" role="alert">{catError}</p>}
+          {catOffer && (
+            <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3">
+              <p className="ed-note">סדר החלקים באתר עודכן. הטקסטים נשארו כמו שהיו, ואפשר לנסח אותם מחדש לפי התחום.</p>
+              <button type="button" onClick={() => { setCatOffer(false); setCatOpen(false); void handleRewrite('all'); }}
+                disabled={rewriteStatus === 'rewriting'} className="ed-row-btn ed-pri">
+                ניסוח מחדש של כל האתר ({creditsInWords(CREDIT_COSTS.TEXT_FULL_PAGE)})
               </button>
-              {logo_url && (
-                <button type="button" onClick={() => openDesign(true)} data-logo-colors-open
-                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-800 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50">
-                  <Palette size={13} aria-hidden /> צבעים מהלוגו
-                </button>
-              )}
-              {logo_url && (
-                <button
-                  onClick={handleLogoRemove}
-                  disabled={logoBusy}
-                  className="rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
-                >
-                  הסרת הלוגו
-                </button>
-              )}
-              {logoError && <p className="text-[11px] text-red-500 leading-tight">{logoError}</p>}
-              <p className="text-[11px] text-slate-400 leading-tight">נשמר מיד, בלי צורך ב"שמור שינויים". מומלץ PNG שקוף.</p>
+              <button type="button" onClick={() => setCatOffer(false)} className="ed-row-btn">לא עכשיו</button>
             </div>
           )}
-          {/* README part 146 on a phone: the bottom bar has no room, so the button sits with the other round tools. */}
-          {page.card_refresh && canEdit && !activeTr && (
-            <PageRefreshButton
-              pageId={page.id}
-              iconOnly
-              blockedReason={Object.keys(edits).length || faqDraft ? REFRESH.saveFirst : null}
-              className={`sm:hidden fixed top-20 ${multilingual ? 'right-[14rem]' : 'right-[10.75rem]'} z-50 w-11 h-11 rounded-full bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg flex items-center justify-center text-slate-600 disabled:opacity-50 transition`}
-              onApplied={(r) => void afterRefresh(r)}
-            />
-          )}
-          {/* Quiet category selector: shows what the page was detected as, with "שינוי". Never part of page creation. */}
-          <button
-            onClick={() => { setCatOpen((v) => !v); setPaletteOpen(false); setLogoOpen(false); }}
-            title="קטגוריית הדף"
-            aria-label="פתיחת קטגוריית הדף"
-            className="fixed top-20 right-[7.5rem] z-50 w-11 h-11 rounded-full bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg flex items-center justify-center text-slate-600 hover:scale-105 transition"
-          >
-            <Tag size={18} />
-          </button>
-          {catOpen && (
-            <div className="fixed top-[4.75rem] right-4 z-50 w-64 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl p-4 flex flex-col gap-3" dir="rtl">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-700">קטגוריית הדף</p>
-                <button onClick={() => setCatOpen(false)} aria-label="סגירה" className="w-5 h-5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs leading-none">×</button>
-              </div>
-              <p className="text-sm text-slate-600 leading-snug">
-                הדף בנוי כ<b className="text-slate-800">{CATEGORY_NAMES[normalizeCategory(page.category)]}</b>
-                {page.category_source === 'manual' ? '' : ' (זוהה לפי תיאור העסק)'}.
-              </p>
-              {!catChoosing ? (
-                <button onClick={() => { setCatChoosing(true); setCatOffer(false); }}
-                  className="self-start text-xs font-bold text-slate-600 underline underline-offset-4 hover:text-slate-800">שינוי</button>
-              ) : (
-                <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="בחירת קטגוריה">
-                  {IMPLEMENTED_CATEGORIES.map((id) => (
-                    <button key={id} role="radio" aria-checked={normalizeCategory(page.category) === id} disabled={catBusy}
-                      onClick={() => { void changeCategory(id); }}
-                      className={`flex items-center justify-between rounded-xl border px-3 py-2 text-sm font-semibold transition disabled:opacity-60 ${normalizeCategory(page.category) === id ? 'border-slate-800 bg-slate-50 text-slate-800' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
-                      {CATEGORY_NAMES[id]}
-                      {normalizeCategory(page.category) === id && <Check size={14} />}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {catError && <p className="text-[11px] text-red-500 leading-tight">{catError}</p>}
-              {catOffer && (
-                <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3">
-                  <p className="text-xs text-slate-600 leading-snug">סדר הסעיפים בדף עודכן. הטקסטים נשארו כפי שהיו. אפשר לכתוב אותם מחדש בנימה שמתאימה לקטגוריה.</p>
-                  <button onClick={() => { setCatOffer(false); setCatOpen(false); void handleRewrite('all'); }}
-                    disabled={rewriteStatus === 'rewriting'}
-                    className="rounded-lg bg-slate-800 py-2 text-xs font-bold text-white disabled:opacity-60">
-                    כתיבה מחדש ({CREDIT_COSTS.TEXT_FULL_PAGE} ✦)
-                  </button>
-                  <button onClick={() => setCatOffer(false)} className="text-xs font-semibold text-slate-500 hover:text-slate-700">לא עכשיו</button>
-                </div>
-              )}
-            </div>
-          )}
-        </>
+        </EditorPanel>
       )}
 
       {canEdit && multilingual && (
@@ -5528,6 +5450,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           editing={isEditingMode}
           onChange={(t) => setPage((prev) => prev ? { ...prev, translations: t } : prev)}
           onGo={(l) => { navigate(langPath(langBase, l) + window.location.search); window.scrollTo(0, 0); }}
+          open={langOpen}
+          onOpenChange={setLangOpen}
         />
       )}
 

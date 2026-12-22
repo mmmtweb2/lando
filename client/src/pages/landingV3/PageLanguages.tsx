@@ -136,16 +136,33 @@ interface PanelProps {
   editing: boolean;
   onChange: (t: PageTranslation[]) => void;
   onGo: (lang: string) => void;
+  /** README part 176: opened from the editor's "כלים" (controlled; no round button of its own) */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 type Conflict = { lang: string; items: Array<{ key: string; source: string; current: string }> };
 
-export function LanguagePanel({ pageId, ready, translations, current, isHealth, editing, onChange, onGo }: PanelProps) {
-  const [open, setOpen] = useState(false);
+export function LanguagePanel({ pageId, ready, translations, current, isHealth, editing, onChange, onGo, open: openProp, onOpenChange }: PanelProps) {
+  const [openOwn, setOpenOwn] = useState(false);
+  const controlled = !!onOpenChange;
+  const open = controlled ? !!openProp : openOwn;
+  const setOpen = (v: boolean | ((o: boolean) => boolean)) => {
+    const next = typeof v === 'function' ? v(open) : v;
+    if (controlled) onOpenChange!(next); else setOpenOwn(next);
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [approve, setApprove] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
+
+  // README part 176: opened from "כלים", Escape closes it like every other panel
+  useEffect(() => {
+    if (!controlled || !open) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onOpenChange?.(false); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [controlled, open, onOpenChange]);
 
   if (!ready) return null; // migration 054 has not run: the feature is not there yet
 
@@ -223,7 +240,7 @@ export function LanguagePanel({ pageId, ready, translations, current, isHealth, 
         </div>
       )}
 
-      {editing && (
+      {editing && !controlled && (
         <button
           onClick={() => setOpen((v) => !v)}
           title="שפות הדף"
@@ -234,11 +251,13 @@ export function LanguagePanel({ pageId, ready, translations, current, isHealth, 
         </button>
       )}
       {editing && open && (
-        <div className="fixed top-[4.75rem] right-4 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl p-4 flex flex-col gap-3" dir="rtl">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-slate-700">שפות הדף</p>
-            <button onClick={() => setOpen(false)} aria-label="סגירה" className="w-5 h-5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs leading-none">×</button>
+        <div role="dialog" aria-label="שפות האתר" data-editor-panel
+          className={controlled ? 'ed-panel' : 'fixed top-[4.75rem] right-4 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl p-4 flex flex-col gap-3'} dir="rtl">
+          <div className={controlled ? 'ed-panel-head' : 'flex items-center justify-between'}>
+            {controlled ? <h2>שפות האתר</h2> : <p className="text-xs font-bold text-slate-700">שפות הדף</p>}
+            <button onClick={() => setOpen(false)} aria-label="סגירה" className={controlled ? 'ed-x' : 'w-11 h-11 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 text-lg leading-none'}>×</button>
           </div>
+          <div className={controlled ? 'ed-panel-body' : 'contents'}>
           <p className="text-xs leading-relaxed text-slate-500">כל שפה עולה לאוויר יחד עם הדף. עברו עליה ב&quot;הצגה ועריכה&quot; כמו שאתם עוברים על הדף בעברית, ותקנו ישירות בדף מה שצריך.</p>
           <ul className="flex flex-col gap-2">
             <li className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-sm">
@@ -288,6 +307,7 @@ export function LanguagePanel({ pageId, ready, translations, current, isHealth, 
             </div>
           )}
           {error && <p className="text-[11px] text-red-500 leading-tight">{error}</p>}
+          </div>
         </div>
       )}
 

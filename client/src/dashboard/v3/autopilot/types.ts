@@ -45,7 +45,7 @@ export interface Post {
   ctaUrl?: string | null;
 }
 
-export type ActivityKind = 'card_synced' | 'card_approved' | 'post_planned' | 'post_published' | 'post_skipped' | 'post_failed' | 'reply_published' | 'reply_drafted' | 'page_created'
+export type ActivityKind = 'card_synced' | 'card_approved' | 'post_planned' | 'post_published' | 'post_skipped' | 'post_failed' | 'reply_published' | 'reply_drafted' | 'page_created' | 'business_page_set'
   | 'card_field_synced' | 'photo_added' | 'photo_removed' | 'photo_to_page';
 export interface Activity { id: string; kind: ActivityKind | (string & {}); title: string; detail: string | null; createdAt: string }
 

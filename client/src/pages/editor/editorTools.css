@@ -1,0 +1,89 @@
+/* The site editor's bar, tool panels and in-page tags (README part 176). Plain CSS in px: the editor has no
+   html.v4-root, and the page's own sizes must not move. 17px text, 48px targets, AA contrast, reduced motion. */
+
+.ed-bar {
+  position: fixed; inset: auto 0 0 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .97); border-top: 1px solid #E1E6EE;
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, .08); font-family: 'Heebo', system-ui, sans-serif;
+}
+.ed-bar-start, .ed-bar-end { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ed-bar-end { flex: 1; justify-content: flex-end; }
+.ed-btn {
+  min-height: 48px; padding: 0 14px; border-radius: 14px; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font: 700 17px/1.2 'Heebo', system-ui, sans-serif; cursor: pointer; text-decoration: none; white-space: nowrap; background: #EEF2F7; color: #0F172A;
+}
+.ed-btn:focus-visible, .ed-x:focus-visible, .ed-tag:focus-visible { outline: 3px solid #2350DF; outline-offset: 2px; }
+.ed-dark { background: #0F172A; color: #fff; }
+.ed-tools { background: #FCD34D; color: #1F2937; }
+.ed-quiet { background: #EEF2F7; color: #334155; }
+.ed-save { background: #0B7A3E; color: #fff; flex: 1; max-width: 260px; }
+.ed-save:disabled { background: #64748B; }
+.ed-ok { color: #0B6B41; font: 700 15px/1 'Heebo', sans-serif; }
+.ed-bad { color: #B42318; font: 700 15px/1 'Heebo', sans-serif; }
+.ed-wide-only { display: none !important; }
+@media (min-width: 640px) {
+  .ed-wide-only { display: inline-flex !important; }
+  .ed-narrow-only { display: none; }
+  .ed-bar { padding-inline: 20px; }
+}
+
+/* a tool's panel: bottom sheet on a phone, side panel from 640px (left: the page reads from the right) */
+.ed-panel {
+  position: fixed; z-index: 72; inset: auto 0 0 0; max-height: 72dvh; overflow-y: auto; background: #fff; color: #0F172A;
+  border-radius: 24px 24px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, .22); font: 400 17px/1.5 'Heebo', system-ui, sans-serif;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (min-width: 640px) {
+  /* stops above the edit bar, so "שמירת השינויים" stays in reach while a panel is open */
+  .ed-panel { inset: 0 auto 72px 0; width: min(400px, 100%); max-height: none; border-radius: 0 24px 24px 0; box-shadow: 10px 0 30px rgba(0, 0, 0, .18); }
+}
+.ed-panel-head { position: sticky; top: 0; background: #fff; display: flex; align-items: center; gap: 10px; padding: 10px 12px 6px 20px; z-index: 1; }
+.ed-panel-head h2 { flex: 1; margin: 0; font: 800 20px/1.3 'Heebo', system-ui, sans-serif; outline: none; }
+.ed-panel-body { padding: 4px 20px 20px; display: flex; flex-direction: column; gap: 12px; }
+.ed-x { width: 44px; height: 44px; border-radius: 22px; border: 0; background: #EEF2F7; color: #334155; display: grid; place-items: center; cursor: pointer; flex: none; }
+.ed-x-sm { width: 44px; height: 44px; background: transparent; }
+.ed-panel .ed-row-btn { min-height: 48px; border-radius: 14px; font: 700 17px/1.2 'Heebo', sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid #CBD2DE; background: #fff; color: #0F172A; cursor: pointer; padding: 0 14px; }
+.ed-panel .ed-row-btn.ed-pri { background: #0F172A; color: #fff; border-color: #0F172A; }
+.ed-panel .ed-row-btn:disabled { opacity: .6; cursor: default; }
+.ed-panel p { margin: 0; }
+.ed-panel .ed-note { font-size: 15px; color: #475569; }
+.ed-panel .ed-err { font-size: 15px; color: #B42318; font-weight: 600; }
+
+/* the hint after a deep link ("focus=services") */
+.ed-hint {
+  position: fixed; z-index: 55; inset-inline: 12px; bottom: 84px; margin: 0 auto; max-width: 460px; display: flex; align-items: center; gap: 8px;
+  padding: 8px 8px 8px 16px; border-radius: 16px; background: #0F172A; color: #fff; font: 600 16px/1.45 'Heebo', system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+.ed-hint span { flex: 1; }
+.ed-hint .ed-x { color: #fff; }
+
+/* where a deep link pointed: a quiet ring for a few seconds */
+[data-ed-focus] { outline: 3px dashed #F59E0B; outline-offset: 6px; border-radius: 12px; }
+
+/* the yellow named tags on the page itself (the prototype): "החלפת תמונה", "צבעים", "לשפר ניסוח" */
+.ed-tag {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 0; cursor: pointer;
+  background: #FCD34D; color: #1F2937; font: 800 16px/1 'Heebo', system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); white-space: nowrap;
+}
+.ed-tag:hover { background: #FBBF24; }
+.ed-tags { position: absolute; z-index: 26; top: 12px; inset-inline: 12px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+.ed-tags .ed-tag { pointer-events: auto; }
+.ed-tag-inline { margin-inline-start: 12px; vertical-align: middle; }
+
+.ed-paused-banner {
+  position: relative; z-index: 45; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  padding: 10px 16px; background: #FFF3D6; border-bottom: 1px solid #F5D78E; color: #3D3420; font: 600 16px/1.4 'Heebo', system-ui, sans-serif;
+}
+.ed-paused-banner a { color: #1B43C4; font-weight: 800; min-height: 44px; display: inline-flex; align-items: center; }
+
+/* the page a visitor gets while the owner hid it */
+.lp-paused { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: #F8FAFC; color: #0F172A; font: 400 17px/1.55 'Heebo', system-ui, sans-serif; }
+.lp-paused h1 { margin: 0; font: 800 26px/1.3 'Heebo', system-ui, sans-serif; }
+.lp-paused p { margin: 0; max-width: 30em; color: #334155; }
+.lp-paused .lp-call { min-height: 52px; padding: 0 22px; border-radius: 14px; background: #0F172A; color: #fff; display: inline-flex; align-items: center; gap: 8px; font: 700 18px/1 'Heebo', sans-serif; text-decoration: none; }
+.lp-paused .lp-call:focus-visible { outline: 3px solid #2350DF; outline-offset: 3px; }
+.lp-paused .lp-owner { font-size: 15px; color: #475569; }
+.lp-paused .lp-owner a { color: #1B43C4; font-weight: 700; }
+
+.ed-tools-list .v4-rw-main:disabled { opacity: .5; cursor: default; }
+.ed-tag-row { margin: 0 0 14px; }

@@ -26,6 +26,8 @@ import { optionalHttpUrl } from '../utils/safeUrl';
 import { INPUT_MESSAGES, validatePageInput, type PageInputDraft } from '../shared/pageInput';
 import { editErrorBody, inputErrorBody, validateContentEdit } from '../utils/pageEditInput';
 import { serverError } from '../utils/httpErrors';
+import { isPausedRow, pausedBody, publicGate, readPausedAt } from '../services/sitePause.service';
+import { inheritSiteDesign } from '../services/childDesign';
 import { loadTranslations, ownerTranslations, publicTranslations } from '../services/landingTranslations.service';
 import { isMissingTranslationsTable } from '../services/landingLanguages';
 import { applyImageSlot, clearImageSlot, parseSlot, keepOwnerExtras, type AiStore, type ImageStore } from '../services/imageSlots';
@@ -69,7 +71,9 @@ export async function getMyPages(req: Request, res: Response): Promise<void> {
     .is('parent_id', null) // child SEO pages are not listed as pages of their own
     .order('created_at', { ascending: false });
   // renewal_opt_out_at comes with migration 051; before it the list is read without it.
-  let { data, error } = await mine(`${BASE}, renewal_opt_out_at`);
+  // paused_at comes with migration 067 (README part 176): before it the list is read without it (= nothing hidden).
+  let { data, error } = await mine(`${BASE}, renewal_opt_out_at, paused_at`);
+  if (error && /paused_at/.test(error.message)) ({ data, error } = await mine(`${BASE}, renewal_opt_out_at`));
   if (error && /renewal_opt_out_at/.test(error.message)) ({ data, error } = await mine(BASE));
 
   if (error) {
@@ -335,6 +339,7 @@ const INTERNAL_PAGE_FIELDS = [
   'view_count', 'cta_click_count', 'published_at', 'expires_at', 'frozen_at', 'renewed_at', 'renewal_count',
   'renewal_reminder_30_at', 'renewal_reminder_7_at', 'renewal_reminder_0_at', 'frozen_reminder_6mo_at', 'frozen_reminder_11mo_at',
   'draft_clock_at', 'draft_reminder_1d_at', 'draft_reminder_7d_at', 'draft_warning_30d_at',
+  'paused_at',
 ] as const;
 
 export function publicPageFields(row: Record<string, unknown>, privileged: boolean): Record<string, unknown> {
@@ -411,10 +416,15 @@ export async function getLandingPage(req: Request, res: Response): Promise<void>
   const parentId = (data as { parent_id?: string | null }).parent_id ?? null;
   let parentSubdomain: string | null = null;
   let pageStatus = (data as { status?: string | null }).status ?? null;
+  // README part 176: "הסתרת האתר מלקוחות" (migration 067). A search page follows its site, like its status.
+  let paused = isPausedRow(data as { paused_at?: unknown });
+  // GX-15: the site a search page belongs to, for its current look (colours, fonts, logo) and its Google block
+  type ParentRow = { id: string; owner_email: string | null; parent_id: string | null; ai_content: unknown; logo_url: string | null };
+  let parentRow: ParentRow | null = null;
   if (parentId) {
     const { data: parent } = await supabase
       .from('landing_pages')
-      .select('status, subdomain')
+      .select('id, status, subdomain, owner_email, parent_id, ai_content, logo_url')
       .eq('id', parentId)
       .maybeSingle();
     if (!parent) {
@@ -423,8 +433,11 @@ export async function getLandingPage(req: Request, res: Response): Promise<void>
     }
     pageStatus = (parent as { status?: string | null }).status ?? null;
     parentSubdomain = (parent as { subdomain?: string | null }).subdomain ?? null;
+    parentRow = parent as unknown as ParentRow;
+    paused = !!(await readPausedAt(parentId));
   }
-  if ((pageStatus === 'draft' || pageStatus === 'frozen') && !isOwner) {
+  const gate = publicGate({ status: pageStatus, paused }, { privileged: isOwner });
+  if (gate !== 'ok') {
     let isAdminViewer = false;
     if (req.authEmail) {
       const { data: prof } = await supabase
@@ -435,6 +448,12 @@ export async function getLandingPage(req: Request, res: Response): Promise<void>
       isAdminViewer = !!prof?.is_admin;
     }
     if (!isAdminViewer) {
+      if (gate === 'paused') {
+        // The owner hid the site for a while ("האתר בהפסקה קצרה"): the business's name and phone, nothing else.
+        // 410 like a frozen page (the SPA shows a friendly screen; the body's `paused` tells the two apart).
+        res.status(410).json(pausedBody(data as { business_name?: string | null; phone_number?: string | null; ai_content?: unknown }));
+        return;
+      }
       if (pageStatus === 'frozen') {
         // Deliberately minimal: the business name (already public for a year)
         // so the message can name the business, and nothing else. No owner
@@ -462,7 +481,9 @@ export async function getLandingPage(req: Request, res: Response): Promise<void>
   );
   // For a child, `status` is the parent's (what the client branches on).
   // The owner sees their own lifecycle fields; anyone else gets the page only.
-  const publicData = publicPageFields(data as Record<string, unknown>, isOwner);
+  // GX-15: a search page takes its site's current colours, fonts and logo (its own words stay its own)
+  const viewRow = parentRow ? inheritSiteDesign(data as { ai_content?: unknown; logo_url?: string | null }, parentRow) : data;
+  const publicData = publicPageFields(viewRow as Record<string, unknown>, isOwner);
   // Page languages (README part 142): visitors get the published ones, the owner every one with what is out
   // of date. Top pages only. Without migration 054 there are none and nothing else changes.
   let translations: unknown[] = [];
@@ -476,7 +497,10 @@ export async function getLandingPage(req: Request, res: Response): Promise<void>
   }
   // The business's Google listing (README part 143): the card's practical details and the Google reviews, for the
   // business's own page when its listing is connected. Never fails the page.
-  const google = parentId ? null : await googleBlockForPage(data as { id: string; owner_email?: string | null; parent_id?: string | null; ai_content?: unknown }, isOwner);
+  // GX-15: a search page of the business's site shows the same card details and reviews as the site.
+  const google = parentId
+    ? (parentRow ? await googleBlockForPage(parentRow, false) : null)
+    : await googleBlockForPage(data as { id: string; owner_email?: string | null; parent_id?: string | null; ai_content?: unknown }, isOwner);
   // README part 146: the owner's editor offers "עדכון הדף לפי פרטי העסק" when a business card stands behind the page.
   const card_refresh = isOwner && !parentId ? !!(await cardForPage(data as { id: string; owner_email?: string | null; parent_id?: string | null })) : false;
   res.json({ ...publicData, status: pageStatus, canonical_url, whiteLabel, isOwner, ...(accessRole ? { accessRole } : {}), translations, ...(isOwner ? { translations_ready } : {}), ...(google ? { google } : {}), ...(card_refresh ? { card_refresh } : {}) });

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { Resend } from 'resend';
 import { supabase } from '../config/supabase';
+import { readPausedAt } from '../services/sitePause.service';
 import { notifiedMembers } from '../services/emailPrefs';
 import { validateLeadInput } from '../utils/leadInput';
 import { releasePageLead, takePageLead } from '../services/pageLeadGuard';
@@ -152,6 +153,11 @@ export async function submitLead(req: Request, res: Response): Promise<void> {
       .eq('id', leadParentId)
       .maybeSingle();
     leadPageStatus = (parentRow as { status?: string } | null)?.status;
+  }
+  // README part 176: a hidden site ("האתר בהפסקה קצרה") does not take inquiries either; its search pages follow it
+  if (leadPageStatus === 'published' && await readPausedAt(leadParentId ?? id)) {
+    res.status(403).json({ error: 'האתר בהפסקה קצרה ואינו מקבל פניות כרגע.' });
+    return;
   }
   if (leadPageStatus !== 'published') {
     res.status(403).json({

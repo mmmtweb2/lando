@@ -77,6 +77,8 @@ export type ActivityKind =
   | 'post_dropped'
   | 'reply_published' | 'reply_drafted'
   | 'page_created'
+  // README part 176 (GX-07): the owner chose an existing site as the business's site.
+  | 'business_page_set'
   // docs/gbp-sync-spec.md: what we changed in the customer's Google listing.
   | 'card_field_synced' | 'photo_added' | 'photo_removed'
   // README part 143: photos taken from the Google listing into the landing page.

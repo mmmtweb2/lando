@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import {
-  CircleOff, Eye, FileText, Globe, Image as ImageIcon, Images, Languages, LayoutList, Link2, List, MessageCircleQuestion, Palette, PenLine,
+  CircleOff, EyeOff, Eye, FileText, Globe, Image as ImageIcon, Images, Languages, LayoutList, Link2, List, MessageCircleQuestion, Palette, PenLine,
   Plus, RefreshCw, Search, Share2, Shapes, Tag, Trash2, Type, Wallet, Code2, Phone, Clock,
 } from 'lucide-react';
 import { shareUrl, publicPageLabel } from '../../../lib/pageUrl';
@@ -9,15 +9,20 @@ import { PageRefreshButton } from '../../../components/PageRefreshDialog';
 import ExternalSiteCard from '../../../components/ExternalSiteCard';
 import ContentPlanCard from '../../../components/ContentPlanCard';
 import { IncludedCard, PhrasesBlock } from '../../v3/autopilot/SiteScreen';
-import { useGbpProfile } from '../../v3/autopilot/useGbpProfile';
-import { isApproved } from '../../v3/autopilot/mode';
 import { Skeleton } from '../../ui';
 import { useV4 } from '../DashboardV4';
 import { COST, row, shows } from '../ia';
 import { editorHref, type EditorFocus } from '../routing';
 import { Group, Help, MoreOptions, Pill, Row, Rows, Screen, Sheet, useToast } from '../ui';
-import { EditorPointer, GoogleFields, ShareSite } from '../parts';
+import { EditorPointer, ShareSite } from '../parts';
 import type { V4Page } from '../types';
+import ColorsSheet from '../sheets/ColorsSheet';
+import ServicesSheet from '../sheets/ServicesSheet';
+import SiteContactSheet from '../sheets/SiteContactSheet';
+import { setBusinessSite, setSitePaused } from '../sheets/siteActions';
+import { monthInquiries } from '../sheets/siteStats';
+import { useSitePage } from '../sheets/useSitePage';
+import '../sheets/sheets.css';
 
 const RENEWAL_NOTICE_DAYS = 30;
 const daysUntil = (iso: string | null) => { if (!iso) return null; const ms = new Date(iso).getTime() - Date.now(); return Number.isNaN(ms) ? null : Math.ceil(ms / 86400000); };
@@ -25,12 +30,58 @@ const dateHe = (d: Date) => d.toLocaleDateString('he-IL', { day: 'numeric', mont
 
 export function siteStatus(p: V4Page | null): { text: string; tone: 'ok' | 'warn' | 'info' } {
   if (!p) return { text: 'עוד אין אתר', tone: 'info' };
-  if (p.status === 'published') return { text: 'פתוח ללקוחות', tone: 'ok' };
   if (p.status === 'frozen') return { text: 'מוסתר מלקוחות', tone: 'warn' };
+  // README part 176: the owner hid it for a while (the status stays 'published')
+  if (p.paused_at) return { text: 'מוסתר מלקוחות', tone: 'warn' };
+  if (p.status === 'published') return { text: 'פתוח ללקוחות', tone: 'ok' };
   return { text: 'עוד לא פורסם', tone: 'warn' };
 }
 
-type SheetId = 'share' | 'services' | 'texts' | 'phrases' | 'delete' | 'optout' | 'refresh' | null;
+type SheetId = 'share' | 'services' | 'texts' | 'phrases' | 'delete' | 'optout' | 'refresh' | 'colors' | 'contact' | 'hide' | 'linkbusiness' | null;
+
+/** README part 176: ?sheet=contact|colors|services opens that sheet once (the editor's "שינוי בדשבורד" links here). */
+const LINK_SHEETS: SheetId[] = ['contact', 'colors', 'services', 'share'];
+function sheetFromUrl(): SheetId {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const v = q.get('sheet') as SheetId;
+    if (!v || !LINK_SHEETS.includes(v)) return null;
+    q.delete('sheet');
+    const s = q.toString();
+    window.history.replaceState(window.history.state, '', window.location.pathname + (s ? `?${s}` : '') + window.location.hash);
+    return v;
+  } catch { return null; }
+}
+
+/** GX-07: the confirmation, which first reads whether this site already is the business's site. */
+function LinkBusinessBody({ site, onDone }: { site: V4Page; onDone: (msg: string) => void }) {
+  const { load } = useSitePage(site.slug);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (load.status === 'loading') return <p className="v4-lead" role="status">בודקים…</p>;
+  if (load.status === 'ok' && load.page.google?.linked) return <p className="v4-lead">זה כבר האתר של העסק: הביקורות מגוגל, הטלפון והשעות מהכרטיס מופיעים בו.</p>;
+  return (
+    <>
+      <p className="v4-lead">מעכשיו האתר <strong>{site.business_name}</strong> יהיה האתר של העסק בגוגל:</p>
+      <ul className="v4-list">
+        <li>הביקורות מגוגל מופיעות בו, והטלפון, הכתובת והשעות מהכרטיס.</li>
+        <li>תמונות עוברות בין האתר לכרטיס, ו"עדכון האתר לפי פרטי העסק" נפתח.</li>
+        <li>האתר יוצע לכפתור "אתר" בכרטיס בגוגל. אתרים אחרים שלכם לא משתנים.</li>
+      </ul>
+      {error && <p className="v4f-err" role="alert">{error}</p>}
+      <button type="button" className="v4-btn v4-pri" disabled={busy} data-linkbusiness-confirm
+        onClick={async () => {
+          setBusy(true); setError(null);
+          const r = await setBusinessSite(site.id);
+          setBusy(false);
+          if (!r.ok) { setError(r.error); return; }
+          onDone(r.changed ? 'זה עכשיו האתר של העסק. הפרטים מהכרטיס יופיעו בו תוך כמה דקות.' : 'זה כבר האתר של העסק.');
+        }}>
+        <Link2 size={20} aria-hidden />{busy ? 'מחברים…' : 'כן, זה האתר של העסק'}
+      </button>
+    </>
+  );
+}
 
 /** GX-18: how many texts of the site's other languages are out of date (GET /api/landing/:id/translations). */
 function useStaleTexts(pageId: string | null, preview: boolean): number | null {
@@ -87,11 +138,11 @@ export default function SiteArea() {
   const ctx = useV4();
   const { site, seo, product, member, pages, go, route, includedPage } = ctx;
   const toast = useToast();
-  const [sheet, setSheet] = useState<SheetId>(null);
+  const [sheet, setSheet] = useState<SheetId>(sheetFromUrl);
   const [deleting, setDeleting] = useState(false);
+  const [pausing, setPausing] = useState(false);
   const [keeping, setKeeping] = useState(false);
   const stale = useStaleTexts(site?.id ?? null, !!seo?.preview);
-  const profile = useGbpProfile(seo?.preview ?? false, !!seo && isApproved(seo.auto) && sheet === 'services');
   const { auto } = seo ?? {};
   const { loadPhrases, phrases } = auto ?? {};
   useEffect(() => { if (sheet === 'phrases' && auto && phrases === null) loadPhrases?.(); }, [sheet, auto, phrases, loadPhrases]);
@@ -172,6 +223,28 @@ export default function SiteArea() {
     );
   }
 
+  // README part 176: the owner hid the site: the way back is the first thing on the screen
+  if (site && site.paused_at && site.status !== 'frozen' && !member) {
+    ctxRows.unshift(
+      <Rows key="paused">
+        <Row id="site.hide" icon={Eye} strong disabled={pausing} label="החזרת האתר ללקוחות" desc="האתר מוסתר מלקוחות. לקוחות רואים עכשיו &quot;האתר בהפסקה קצרה&quot; עם הטלפון שלכם"
+          onClick={() => setSheet('hide')} />
+      </Rows>,
+    );
+  }
+
+  const togglePause = async () => {
+    if (!site) return;
+    setPausing(true);
+    const r = await setSitePaused(site.id, !site.paused_at);
+    setPausing(false);
+    if (!r.ok) { toast(r.error); return; }
+    ctx.onPagePatched?.(site.id, { paused_at: r.paused_at });
+    setSheet(null);
+    toast(r.paused_at ? 'האתר מוסתר מלקוחות. אפשר להחזיר אותו בכל רגע.' : 'האתר חזר ללקוחות.');
+  };
+  const monthLeads = site ? monthInquiries(ctx.leads, site.id) : 0;
+
   return (
     <div className="v4-site">
       {ctxRows.length > 0 && <div className="v4-ctx">{ctxRows}</div>}
@@ -182,9 +255,11 @@ export default function SiteArea() {
           <div className="v4-card v4-pvwrap" data-row="site.header">
             <div className="v4-pvbar">
               <Pill tone={st.tone}>{st.text}</Pill>
-              {site.status === 'published' && <span className="v4-s">{(site.view_count ?? 0).toLocaleString('he-IL')} צפיות · {(site.cta_click_count ?? 0).toLocaleString('he-IL')} לחיצות על פנייה</span>}
+              {site.status === 'published' && (
+                <span className="v4-s" data-stats>{(site.view_count ?? 0).toLocaleString('he-IL')} צפיות · {monthLeads.toLocaleString('he-IL')} {monthLeads === 1 ? 'פנייה' : 'פניות'} החודש</span>
+              )}
             </div>
-            <div className="v4-pv" aria-label={`האתר ${site.business_name}`}>
+            <div className={`v4-pv${site.paused_at ? ' v4-pv-paused' : ''}`} aria-label={`האתר ${site.business_name}`}>
               <div className="v4-pv-hero">
                 {site.logo_url ? <img src={site.logo_url} alt="" /> : <span aria-hidden>{site.business_name.charAt(0)}</span>}
                 <b>{site.business_name}</b>
@@ -201,12 +276,12 @@ export default function SiteArea() {
 
           <div>
             <Rows label="מה משנים באתר">
-              <Row id="site.colors" icon={Palette} href={ed('colors')} />
+              <Row id="site.colors" icon={Palette} onClick={() => setSheet('colors')} />
               <Row id="site.hero" icon={ImageIcon} href={ed('hero-image')} />
               <Row id="site.services" icon={List} onClick={() => setSheet('services')} />
               <Row id="site.texts" icon={Type} onClick={() => setSheet('texts')} />
               <Row id="site.gallery" icon={Images} href={ed('gallery')} />
-              <Row id="site.contact" icon={Phone} href={ed('contact')} />
+              <Row id="site.contact" icon={Phone} onClick={() => setSheet('contact')} />
             </Rows>
 
             <MoreOptions>
@@ -228,9 +303,15 @@ export default function SiteArea() {
                 </Group>
               )}
               <Group title="האתר והחשבון">
-                {/* GX-07: an existing site that is not the business's site yet. No endpoint links it today: shown, marked "בקרוב". */}
-                {show('site.linkbusiness') && !isIncluded && <Row id="site.linkbusiness" icon={Link2} disabled pill={{ tone: 'info', text: 'בקרוב' }} />}
+                {/* GX-07 (README part 176): an existing site becomes the business's site. With one site the account's
+                    "included" guess may be that site without the server knowing it: the sheet reads the truth first. */}
+                {show('site.linkbusiness') && (!isIncluded || pages.length === 1) && <Row id="site.linkbusiness" icon={Link2} onClick={() => setSheet('linkbusiness')} />}
                 {show('site.newsite') && <Row id="site.newsite" icon={Plus} href="/create" />}
+                {show('site.hide') && site.status !== 'frozen' && (
+                  <Row id="site.hide" icon={site.paused_at ? Eye : EyeOff} onClick={() => setSheet('hide')}
+                    label={site.paused_at ? 'החזרת האתר ללקוחות' : row('site.hide').label}
+                    desc={site.paused_at ? 'האתר מוסתר עכשיו. לחיצה מחזירה אותו מיד' : row('site.hide').desc} />
+                )}
                 {show('site.optout') && site.status === 'published' && site.expires_at && (
                   <Row id="site.optout" icon={CircleOff} onClick={() => setSheet('optout')}
                     label={site.renewal_opt_out_at ? 'לחדש את האתר בכל זאת' : row('site.optout').label}
@@ -247,14 +328,23 @@ export default function SiteArea() {
 
       {/* sheets */}
       <Sheet open={sheet === 'share'} title="שיתוף האתר" onClose={() => setSheet(null)}>{site && <ShareSite page={site} />}</Sheet>
-      <Sheet open={sheet === 'services'} title="שירותים" onClose={() => setSheet(null)}>
-        {seo && isApproved(seo.auto) ? (
-          <>
-            <p className="v4-lead">רשימה אחת: מה שתשמרו כאן מתעדכן בכרטיס בגוגל, וממנה נכתבים השירותים באתר.</p>
-            <GoogleFields state={profile} fields={['services']} pageSlug={site?.slug ?? null} />
-            {site && <p className="v4-sub v4-mt">הטקסט של כל שירות באתר: <a href={editorHref(site.slug, 'services')}>עריכה ישר על האתר</a>.</p>}
-          </>
-        ) : <EditorPointer page={site} focus="services" text="השירותים מופיעים באתר. לוחצים על שירות באתר ומשנים את הכותרת או את התיאור." cta="עריכת השירותים באתר" />}
+      <ServicesSheet open={sheet === 'services'} onClose={() => setSheet(null)} site={site} seo={seo} />
+      <ColorsSheet open={sheet === 'colors'} onClose={() => setSheet(null)} site={site} />
+      <SiteContactSheet open={sheet === 'contact'} onClose={() => setSheet(null)} site={site} seo={seo} />
+      <Sheet open={sheet === 'hide'} title={site?.paused_at ? 'להחזיר את האתר ללקוחות?' : 'להסתיר את האתר מלקוחות?'} onClose={() => setSheet(null)}
+        foot={site && <button type="button" className="v4-btn v4-pri" disabled={pausing} onClick={() => void togglePause()} data-hide-confirm>
+          {site.paused_at ? <><Eye size={20} aria-hidden />כן, להחזיר ללקוחות</> : <><EyeOff size={20} aria-hidden />כן, להסתיר מלקוחות</>}</button>}>
+        {site?.paused_at
+          ? <p className="v4-lead">האתר ייפתח שוב ללקוחות מיד, באותה כתובת, עם כל מה שהיה בו.</p>
+          : (
+            <>
+              <p className="v4-lead">מי שייכנס לאתר יראה "האתר בהפסקה קצרה" עם הטלפון שלכם. האתר, הפניות והעמודים לחיפושים נשמרים, ואפשר להחזיר אותו בלחיצה.</p>
+              <p className="v4-sub">זה לא ביטול ולא שינוי בתשלום: המנוי או החידוש ממשיכים כרגיל.</p>
+            </>
+          )}
+      </Sheet>
+      <Sheet open={sheet === 'linkbusiness'} title={row('site.linkbusiness').label} onClose={() => setSheet(null)}>
+        {site && <LinkBusinessBody site={site} onDone={(m) => { toast(m); setSheet(null); ctx.onRetry(); }} />}
       </Sheet>
       <Sheet open={sheet === 'texts'} title="טקסטים" onClose={() => setSheet(null)}>
         <EditorPointer page={site} focus="texts" text="כותרות, אודות ושאלות נפוצות: לוחצים על טקסט באתר ומשנים אותו במקום." cta="עריכת הטקסטים באתר" />
@@ -263,7 +353,7 @@ export default function SiteArea() {
           <li><strong>ניסוח חדש לכותרת · {COST.headline}</strong><span>Pagey מציע כותרת חדשה במקום הקיימת.</span></li>
           <li><strong>ניסוח מחדש של כל האתר · {COST.fullRewrite}</strong><span>כל הטקסטים מוחלפים. תמונות, צבעים ופרטי קשר נשארים.</span></li>
         </ul>
-        <p className="v4-sub">שני אלה נמצאים בעורך, בכפתור "עוד". הקרדיטים יורדים רק אחרי שתאשרו.</p>
+        <p className="v4-sub">שני אלה נמצאים בעורך, ב"כלים". הקרדיטים יורדים רק אחרי שתאשרו.</p>
       </Sheet>
       <Sheet open={sheet === 'phrases'} title="עמודים לחיפושים בגוגל" onClose={() => setSheet(null)}>
         <div className="dv3-skin">

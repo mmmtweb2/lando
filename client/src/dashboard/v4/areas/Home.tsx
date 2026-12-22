@@ -19,11 +19,14 @@ import { useV4 } from '../DashboardV4';
 import { row, shows } from '../ia';
 import { editorHref } from '../routing';
 import { bidi, Help, Pill, Sheet, useToast } from '../ui';
-import { EditorPointer, GoogleFieldsLoader, PostSheet, ShareSite, useSavedBusiness } from '../parts';
+import { PostSheet, ShareSite, useSavedBusiness } from '../parts';
 import { useReviewStats } from '../stats';
 import { endNotice, type Entitlement } from '../me';
 import { taskCopy } from '../task';
 import type { V4Lead } from '../types';
+import ColorsSheet from '../sheets/ColorsSheet';
+import ServicesSheet from '../sheets/ServicesSheet';
+import SiteContactSheet from '../sheets/SiteContactSheet';
 
 const WEEK = 7 * 24 * 3600e3;
 const inWeek = (iso: string) => { const t = new Date(iso).getTime(); return Number.isFinite(t) && Date.now() - t < WEEK; };
@@ -38,7 +41,7 @@ export function leadLine(l: V4Lead): string {
   return { whatsapp: 'לחצו על וואטסאפ באתר', call: 'לחצו על חיוג באתר', email: 'לחצו על מייל באתר', form: 'מילאו טופס באתר' }[l.kind];
 }
 
-type Sheets = 'services' | 'phone' | 'hours' | 'share' | 'post' | 'nosign' | null;
+type Sheets = 'services' | 'phone' | 'hours' | 'share' | 'post' | 'nosign' | 'colors' | null;
 
 /**
  * The task card (H-01): ONE headline and ONE short line about the thing that waits, and ONE primary action.
@@ -191,6 +194,7 @@ export default function HomeArea() {
 
   // ── status chips ──
   const siteState = !site ? { text: pages.length > 1 ? `${pages.length} אתרים` : 'עוד אין אתר', tone: 'info' as const }
+    : site.paused_at && site.status !== 'frozen' ? { text: 'מוסתר מלקוחות', tone: 'warn' as const }
     : site.status === 'published' ? { text: 'פתוח ללקוחות', tone: 'ok' as const }
       : site.status === 'frozen' ? { text: 'מוסתר מלקוחות', tone: 'warn' as const } : { text: 'עוד לא פורסם', tone: 'warn' as const };
   const views = pages.filter((p) => p.status === 'published').reduce((s, p) => s + (p.view_count ?? 0), 0);
@@ -200,7 +204,8 @@ export default function HomeArea() {
   const ed = (focus: Parameters<typeof editorHref>[1]) => (site ? editorHref(site.slug, focus) : null);
   const R = (id: string) => row(id);
   const short: { id: string; icon: typeof Palette; href?: string | null; onClick?: () => void; external?: boolean }[] = [
-    { id: 'home.colors', icon: Palette, href: ed('colors'), onClick: () => go({ tab: 'site' }) },
+    // README part 176: the same "צבעים" sheet as the row in "האתר שלי" (no editor, no new tab)
+    { id: 'home.colors', icon: Palette, onClick: () => (site ? setSheet('colors') : go({ tab: 'site' })) },
     { id: 'home.hero', icon: ImageIcon, href: ed('hero-image'), onClick: () => go({ tab: 'site' }) },
     { id: 'home.services', icon: List, onClick: () => setSheet('services') },
     { id: 'home.phone', icon: Phone, onClick: () => setSheet('phone') },
@@ -323,22 +328,10 @@ export default function HomeArea() {
       </div>
 
       {/* the shortcuts' sheets: the same content as the rows in גוגל / האתר שלי */}
-      <Sheet open={sheet === 'services'} title="שירותים" onClose={() => setSheet(null)}>
-        {seo ? <GoogleFieldsLoader seo={seo} fields={['services']} pageSlug={site?.slug ?? null} />
-          : <EditorPointer page={site} focus="services" text="השירותים מופיעים באתר. לוחצים על שירות באתר ומשנים את הטקסט." cta="עריכת השירותים באתר" />}
-      </Sheet>
-      <Sheet open={sheet === 'phone'} title="טלפון ווואטסאפ" onClose={() => setSheet(null)}>
-        {seo ? (
-          <>
-            <GoogleFieldsLoader seo={seo} fields={['phone']} pageSlug={site?.slug ?? null} />
-            {site && <p className="v4-sub v4-mt">מספר הוואטסאפ ולאן מוביל הכפתור הגדול באתר: <a href={editorHref(site.slug, 'contact')}>פרטי הקשר באתר</a>.</p>}
-          </>
-        ) : <EditorPointer page={site} focus="contact" text="הטלפון, הוואטסאפ והמייל שלקוחות רואים באתר." cta="עריכת פרטי הקשר באתר" />}
-      </Sheet>
-      <Sheet open={sheet === 'hours'} title="שעות פתיחה" onClose={() => setSheet(null)}>
-        {seo ? <GoogleFieldsLoader seo={seo} fields={['hours', 'specialHours']} pageSlug={site?.slug ?? null} />
-          : <EditorPointer page={site} focus="contact" text="שעות הפתיחה שמופיעות באתר נערכות בפרטי הקשר." cta="עריכת שעות הפתיחה באתר" />}
-      </Sheet>
+      {/* README part 176: the one services sheet and the one contact sheet, the same as in "האתר שלי" */}
+      <ServicesSheet open={sheet === 'services'} onClose={() => setSheet(null)} site={site} seo={seo} />
+      <SiteContactSheet open={sheet === 'phone' || sheet === 'hours'} onClose={() => setSheet(null)} site={site} seo={seo} />
+      <ColorsSheet open={sheet === 'colors'} onClose={() => setSheet(null)} site={site} />
       <Sheet open={sheet === 'share'} title="שיתוף האתר" onClose={() => setSheet(null)}>
         {site ? <ShareSite page={site} /> : <p className="v4-lead">בחרו אתר באזור "האתר שלי", ומשם משתפים אותו.</p>}
       </Sheet>
