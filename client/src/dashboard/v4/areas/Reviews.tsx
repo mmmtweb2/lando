@@ -80,7 +80,7 @@ export default function ReviewsArea() {
 
   return (
     <div className="v4-reviews v4-narrow">
-      {stats && <p className="v4-sub v4-headline"><bdi>{stats.rating.toLocaleString('he-IL', { maximumFractionDigits: 1 })}</bdi> ★ · {stats.count.toLocaleString('he-IL')} ביקורות בגוגל</p>}
+      {stats && <p className="v4-sub v4-headline"><bdi dir="ltr">{stats.rating.toLocaleString('he-IL', { maximumFractionDigits: 1 })}</bdi> ★ · {stats.count.toLocaleString('he-IL')} ביקורות בגוגל</p>}
 
       {/* contextual: old reviews without an answer (with a visible error and a retry when the check fails) */}
       {approved && (

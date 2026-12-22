@@ -5,7 +5,7 @@ import { relTime } from '../../v3/autopilot/format';
 import { useV4 } from '../DashboardV4';
 import { row } from '../ia';
 import { Help, MoreOptions, Pill, Row, Screen } from '../ui';
-import { useToast } from '../ui';
+import { bidi, useToast } from '../ui';
 import { leadLine, leadName } from '../areas/Home';
 import type { V4Lead } from '../types';
 
@@ -34,9 +34,9 @@ function LeadRow({ l }: { l: V4Lead }) {
       <div className="v4-lead-top">
         <span className="v4-dot" aria-hidden>{name.charAt(0)}</span>
         <span className="v4-grow">
-          <span className="v4-t">{name}{!done && <span className="v4-new">חדשה</span>}</span>
-          <span className="v4-s">{HOW[l.kind]} · <time dateTime={l.created_at} title={when}>{relTime(l.created_at)}</time>{l.page_name ? ` · ${l.page_name}` : ''}</span>
-          {l.message && <span className="v4-msg">{leadLine(l)}</span>}
+          <span className="v4-t">{bidi(name)}{!done && <span className="v4-new">חדשה</span>}</span>
+          <span className="v4-s">{HOW[l.kind]} · <time dateTime={l.created_at} title={when}>{relTime(l.created_at)}</time>{l.page_name ? bidi(` · ${l.page_name}`) : ''}</span>
+          {l.message && <span className="v4-msg">{bidi(leadLine(l))}</span>}
           {!l.phone && !l.email && <span className="v4-s">{leadLine(l)}. גוגל והאתר לא מעבירים את המספר בלחיצה כזו.</span>}
         </span>
       </div>

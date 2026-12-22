@@ -143,6 +143,7 @@ html.v4-lg .v4-help-btn { width: 52px; height: 52px; }
 .v4-banner[data-tone=warn] { background: var(--v4-warn-bg); border-color: var(--v4-warn-line); }
 .v4-banner[data-tone=warn] p { color: #3D3420; }
 .v4-banner[data-tone=info] { background: var(--v4-pri-soft); border-color: var(--v4-pri-line); flex-direction: row; }
+.v4-banner.v4-col { flex-direction: column; }
 .v4-ctx { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .v4-ctx:empty { display: none; }
 .v4-pastdue button, .v4-pastdue a { min-height: var(--tap); }

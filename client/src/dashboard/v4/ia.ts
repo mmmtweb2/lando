@@ -76,7 +76,8 @@ export const ROWS: RowDef[] = [
     help: 'בכרטיס שלכם בגוגל יש כפתור "אתר". אם תאשרו, הוא יוביל לאתר שבנינו לכם. אם כבר יש שם אתר אחר, הוא יוחלף, ואפשר להחזיר אותו בכל רגע.',
   },
   { id: 'home.ctx.consent', tab: 'home', label: 'אישור מחדש שנפרסם בשמכם', desc: 'הפרטים מאושרים, אבל הפרסום בשמכם עוד לא חזר לפעול', opens: 'action', place: 'context', products: SEO, ownerOnly: true, caps: ['GX-04'] },
-  { id: 'home.ctx.ended', tab: 'home', label: 'המנוי לקידום בגוגל הסתיים', desc: 'מה נשמר, ואיך מחזירים', opens: 'screen', place: 'context', products: PAGES, ownerOnly: true, caps: ['GX-05'] },
+  { id: 'home.ctx.ended', tab: 'home', label: 'המנוי לקידום בגוגל הסתיים', desc: 'מה נשמר, ואיך מחזירים', opens: 'screen', place: 'context', products: BOTH, ownerOnly: true, caps: ['GX-05'] },
+  { id: 'home.ctx.blocked', tab: 'home', label: 'החיבור האוטומטי לגוגל עוד לא פתוח בחשבון שלכם', desc: 'זה לא תקלה, ושום דבר לא נמחק', opens: 'action', place: 'context', products: SEO, caps: [] },
   { id: 'home.ctx.gbperror', tab: 'home', label: 'לא הצלחנו לבדוק את החיבור לגוגל', desc: 'זה בדרך כלל זמני. שום דבר לא נמחק', opens: 'action', place: 'context', products: SEO, caps: ['GX-10'] },
   { id: 'home.ctx.listings', tab: 'home', label: 'עדכון הפרטים ב-Waze ובמקומות נוספים', desc: 'שיניתם פרטים. כדאי לעדכן גם שם', opens: 'screen', place: 'context', products: SEO, caps: [] },
   { id: 'home.ctx.rating', tab: 'home', label: 'דירוג Pagey', desc: 'פעם אחת, אם תרצו', opens: 'inline', place: 'context', products: BOTH, caps: ['P67'] },
@@ -97,7 +98,7 @@ export const ROWS: RowDef[] = [
     help: 'חידוש הוא תשלום חד-פעמי, בלי חיוב אוטומטי. אם לא תחדשו, האתר יוסתר מלקוחות, והתוכן והפניות יישמרו 12 חודשים.',
   },
   { id: 'site.ctx.frozen', tab: 'site', label: 'חידוש המנוי', desc: 'האתר מוסתר כי המנוי לא פעיל. התוכן שמור', opens: 'screen', place: 'context', products: SEO, ownerOnly: true, caps: [] },
-  { id: 'site.ctx.draftclock', tab: 'site', label: 'עוד לא פורסם', desc: 'אתר שלא פורסם נמחק אחרי 37 ימים בלי שינוי. כל שמירה בעריכה מאפסת את הספירה', opens: 'editor', place: 'context', products: BOTH, ownerOnly: true, caps: ['GX-06'] },
+  { id: 'site.ctx.draftclock', tab: 'site', label: 'עוד לא פורסם', desc: 'אם לא יהיה בו שינוי. "להשאיר", או כל שמירה בעריכה, מתחילים את הספירה מחדש', opens: 'action', place: 'context', products: BOTH, ownerOnly: true, caps: ['GX-06'] },
   { id: 'site.colors', tab: 'site', label: 'צבעים', desc: 'ערכות מוכנות, או צבע לפי הלוגו', opens: 'editor', place: 'main', products: BOTH, caps: ['P38'] },
   {
     id: 'site.hero', tab: 'site', label: 'תמונה ראשית', desc: 'העלאה מהטלפון, חיתוך, או ש-Pagey יכין תמונה', opens: 'editor', place: 'main', products: BOTH, caps: ['P41'],
@@ -253,7 +254,7 @@ export const ROWS: RowDef[] = [
   { id: 'more.whatpromotes', tab: 'more', label: 'מה עוזר לעסק להופיע בגוגל', desc: 'הסבר קצר, בלי מילים טכניות', opens: 'sheet', place: 'more', products: SEO, caps: [] },
   { id: 'more.switch', tab: 'more', label: 'החלפת חשבון', desc: 'לחשבון אחר שנתנו לכם גישה אליו', opens: 'sheet', place: 'more', products: BOTH, caps: [] },
   { id: 'more.logout', tab: 'more', label: 'יציאה מהחשבון', desc: 'אפשר להיכנס שוב בכל רגע', opens: 'action', place: 'more', products: BOTH, caps: [] },
-  { id: 'more.emails', tab: 'more', label: 'מיילים שתקבלו', desc: 'סיכום חודשי, התראות ותזכורות', opens: 'sheet', place: 'more', products: BOTH, caps: ['P65', 'GX-02', 'GX-16'] },
+  { id: 'more.emails', tab: 'more', label: 'מיילים שתקבלו', desc: 'התראות ותזכורות', opens: 'sheet', place: 'more', products: BOTH, caps: ['P65', 'GX-02', 'GX-16'] },
 ];
 
 const BY_ID = new Map(ROWS.map((r) => [r.id, r]));

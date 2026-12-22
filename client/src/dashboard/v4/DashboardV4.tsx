@@ -13,6 +13,7 @@ import { TABS, TAB_TITLE, type Product, type TabId } from './ia';
 import { HOME, queryFor, routeFromQuery, sameRoute, type Route } from './routing';
 import { chooseOld, readLarge, writeLarge } from './prefs';
 import { ToastHost } from './ui';
+import { parseMeStatus, type MeStatus } from './me';
 import type { SeoData, V4Ctx, V4Lead, V4Page, V4Props } from './types';
 import HomeArea from './areas/Home';
 import SiteArea from './areas/Site';
@@ -116,6 +117,19 @@ function useLeads(isPreview: boolean) {
   return { leads, summary, failed, reload: () => setTick((t) => t + 1), set };
 }
 
+/** GET /api/me/status (README part 175): the account's end date, consent, Google connect and monthly summary. null = unknown. */
+function useMeStatus(enabled: boolean) {
+  const [me, setMe] = useState<MeStatus | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    authFetch('/api/me/status').then((r) => (r.ok ? r.json() : null)).then((b: unknown) => { if (live) setMe(parseMeStatus(b)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [enabled, tick]);
+  return { me, reload: useCallback(() => setTick((t) => t + 1), []) };
+}
+
 /** The promotion product's data, loaded once (the same hooks the earlier dashboard uses). */
 function SeoLoader({ base }: { base: Omit<V4Ctx, 'seo'> }) {
   const isPreview = preview();
@@ -134,9 +148,10 @@ function SeoLoader({ base }: { base: Omit<V4Ctx, 'seo'> }) {
   // The automatic product is not open for this account (switched off on our side): the earlier dashboard, as before.
   // A status that could not be read is NOT that (README part 174, GX-10): the home says so and offers a retry.
   const { onLegacy } = base;
-  // GX-10: an account kept out of Google connect on purpose is told so on the home (no silent switch).
-  const excluded = auto.gbp?.excluded === true;
-  useEffect(() => { if (hmode === 'legacy' && !excluded) onLegacy(); }, [hmode, excluded, onLegacy]);
+  // An account kept out of Google connect on purpose (connectBlocked, README part 175: GET /api/seo/gbp/status or
+  // /api/me/status) is told so on the new home, never switched to the earlier dashboard in silence.
+  const blocked = auto.gbp?.connectBlocked === true || base.me?.connectBlocked === true;
+  useEffect(() => { if (hmode === 'legacy' && !blocked) onLegacy(); }, [hmode, blocked, onLegacy]);
 
   const seo: SeoData = {
     data, auto, hmode, preview: isPreview, reviewsFetch, finishing: hmode === 'approved' && finishing, endFinishing,
@@ -225,6 +240,8 @@ export default function DashboardV4(props: V4Props) {
   const product: Product = kind === 'pages' ? 'pages' : 'seo';
   const [route, goRaw, replace] = useRoute();
   const leads = useLeads(preview());
+  // /api/me/* never carries the team header: a member would read their OWN account, so they skip it
+  const me = useMeStatus(!props.member);
   const [large, setLargeState] = useState(() => readLarge(email));
   const setLarge = useCallback((on: boolean) => { setLargeState(on); writeLarge(email, on); }, [email]);
   // Default sizes on the page itself (17px / 19px in "תצוגה גדולה"): the cards this dashboard reuses size in rem.
@@ -243,7 +260,7 @@ export default function DashboardV4(props: V4Props) {
   const base: Omit<V4Ctx, 'seo'> = {
     ...props, product, route, go, replace,
     leads: leads.leads, leadsSummary: leads.summary, leadsFailed: leads.failed, reloadLeads: leads.reload, setLeadContacted: leads.set,
-    site, large, setLarge,
+    site, large, setLarge, me: me.me, reloadMe: me.reload,
     toOld: () => { chooseOld(email, true); window.location.assign('/dashboard?area=settings'); },
   };
   return (

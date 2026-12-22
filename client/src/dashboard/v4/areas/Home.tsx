@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Bell, Check, ChevronLeft, Clock, Globe, Image as ImageIcon, Inbox, List, Palette, Printer, RefreshCw, Share2, Sparkles, Phone, PlugZap } from 'lucide-react';
 import { LandoBot } from '../../../components/Lando';
 import { authFetch } from '../../../lib/api';
@@ -18,9 +18,11 @@ import { Skeleton } from '../../ui';
 import { useV4 } from '../DashboardV4';
 import { row, shows } from '../ia';
 import { editorHref } from '../routing';
-import { Help, Pill, Sheet, useToast } from '../ui';
+import { bidi, Help, Pill, Sheet, useToast } from '../ui';
 import { EditorPointer, GoogleFieldsLoader, PostSheet, ShareSite, useSavedBusiness } from '../parts';
 import { useReviewStats } from '../stats';
+import { endNotice, type Entitlement } from '../me';
+import { taskCopy } from '../task';
 import type { V4Lead } from '../types';
 
 const WEEK = 7 * 24 * 3600e3;
@@ -38,8 +40,14 @@ export function leadLine(l: V4Lead): string {
 
 type Sheets = 'services' | 'phone' | 'hours' | 'share' | 'post' | 'nosign' | null;
 
-/** The task card (H-01): one sentence and ONE primary action, from buildPageyNote. Pagey speaks in the first person. */
-function Task({ note, onAct, override }: { note: PageyNote | null; onAct: (id: NoteActionId) => void; override?: { title: string; text: string; cta: string; busy?: boolean; onClick: () => void } | null }) {
+/**
+ * The task card (H-01): ONE headline and ONE short line about the thing that waits, and ONE primary action.
+ * What Pagey did this week is never listed here: it is the "השבוע עשיתי בשבילכם" row (task.ts).
+ */
+function Task({ note, onAct, override, counts }: {
+  note: PageyNote | null; onAct: (id: NoteActionId) => void; counts: { pendingReplies: number; newLeads: number };
+  override?: { title: string; text: string; cta: string; busy?: boolean; onClick: () => void } | null;
+}) {
   if (override) {
     return (
       <section className="v4-task" aria-labelledby="v4-task-h" data-row="home.ctx.consent">
@@ -54,56 +62,40 @@ function Task({ note, onAct, override }: { note: PageyNote | null; onAct: (id: N
   if (!note) return null;
   const ask = note.ask;
   const done = !ask;
+  const c = taskCopy(note, counts);
   return (
     <section className="v4-task" data-done={done ? 'true' : undefined} aria-labelledby="v4-task-h" data-row="home.task">
       <div className="v4-task-bot" aria-hidden><LandoBot mood={note.mood} size={62} label="" /></div>
       <p className="v4-eyebrow">{done ? <Check size={16} aria-hidden /> : <Bell size={16} aria-hidden />}{done ? 'הכול מטופל' : 'דבר אחד מחכה לכם'}</p>
-      <h2 id="v4-task-h">{ask ? ask.text : note.tail ?? note.lead}</h2>
-      {note.done.length > 0 && (
-        <ul className="v4-task-done" aria-label="מה עשיתי בשבוע האחרון">{note.done.map((t) => <li key={t}>{t}</li>)}</ul>
-      )}
-      {ask && note.tail && <p>{note.tail}</p>}
-      {!ask && note.done.length === 0 && note.lead !== (note.tail ?? note.lead) && <p>{note.lead}</p>}
+      <h2 id="v4-task-h">{bidi(c.title)}</h2>
+      {c.line && <p>{bidi(c.line)}</p>}
       {ask && <button type="button" className="v4-btn v4-pri" onClick={() => onAct(ask.id)}>{ask.cta}<ChevronLeft size={20} aria-hidden /></button>}
     </section>
   );
 }
 
 /**
- * GX-05: the promotion subscription (or the access given by hand) ended, or is about to: what is kept, and how to
- * come back. Reads GET /api/seo/subscription defensively: `entitlement {state, endsAt}` (the server change of
- * README part 174) or the older `access {state, endedAt}`; when neither is there, nothing shows.
+ * GX-05: the promotion product ended, or ends within ENDING_NOTICE_DAYS: what is kept, and how to come back.
+ * From GET /api/me/status `entitlement {state, endsAt, kind}` (README part 175); unknown = nothing shows.
  */
-type Ent = { state?: string; endsAt?: string | null; endedAt?: string | null } | undefined;
-function EndedBanner() {
-  const [st, setSt] = useState<{ ended: boolean; at: string } | null>(null);
-  useEffect(() => {
-    let live = true;
-    authFetch('/api/seo/subscription').then((r) => (r.ok ? r.json() : null))
-      .then((b: { entitlement?: Ent; access?: Ent } | null) => {
-        if (!live || !b) return;
-        const e = b.entitlement ?? b.access;
-        const at = e?.endsAt ?? e?.endedAt ?? null;
-        if (!e || !at) return;
-        const past = new Date(at).getTime() <= Date.now();
-        if (e.state === 'ended' || e.state === 'none' || (past && e.state !== 'active')) setSt({ ended: true, at });
-        else if (e.state === 'ending' || e.state === 'canceled') setSt({ ended: false, at });
-      })
-      .catch(() => undefined);
-    return () => { live = false; };
-  }, []);
+function EndedBanner({ entitlement }: { entitlement: Entitlement | null }) {
+  const st = endNotice(entitlement);
   if (!st) return null;
   const r = row('home.ctx.ended');
   let when = '';
-  try { when = new Date(st.at).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { /* no date */ }
+  try { if (st.at) when = new Date(st.at).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { /* no date */ }
+  const what = st.beta ? 'תקופת הניסיון של הקידום בגוגל' : 'המנוי לקידום בגוגל';
+  const title = st.ended
+    ? (st.beta ? `${what} הסתיימה` : r.label) + (when ? ` ב-${when}` : '')
+    : `${what} ${st.beta ? 'תסתיים' : 'יסתיים'}${when ? ` ב-${when}` : ' בקרוב'}`;
   return (
     <section className="v4-card v4-banner" data-tone="warn" aria-labelledby="v4-ended" data-row="home.ctx.ended">
-      <h2 id="v4-ended">{st.ended ? `${r.label}${when ? ` ב-${when}` : ''}` : `המנוי לקידום בגוגל יסתיים${when ? ` ב-${when}` : ' בקרוב'}`}</h2>
+      <h2 id="v4-ended">{title}</h2>
       {st.ended
         ? <p>האתר, הפניות ופרטי העסק נשמרו. הפוסטים והתשובות לביקורות בגוגל הפסיקו, והחיבור לכרטיס בגוגל נותק.</p>
         : <p>עד אז הכול ממשיך כרגיל. אחרי זה הפוסטים והתשובות לביקורות ייעצרו, והאתר, הפניות ופרטי העסק יישמרו.</p>}
-      <p>{st.ended ? 'כדי להחזיר: בוחרים מסלול, ומחברים שוב את הכרטיס בגוגל. הפרטים שאישרתם כבר שמורים.' : 'כדי להמשיך בלי הפסקה, חדשו את המנוי.'}</p>
-      <a className="v4-btn v4-pri v4-auto" href="/seo-plan">חידוש המנוי לקידום</a>
+      <p>{st.ended ? 'כדי להחזיר: בוחרים מסלול, ומחברים שוב את הכרטיס בגוגל. הפרטים שאישרתם כבר שמורים.' : st.beta ? 'כדי להמשיך בלי הפסקה, בחרו מסלול.' : 'כדי להמשיך בלי הפסקה, חדשו את המנוי.'}</p>
+      <a className="v4-btn v4-pri v4-auto" href="/seo-plan">{st.beta && !st.ended ? 'בחירת מסלול' : 'חידוש המנוי לקידום'}</a>
     </section>
   );
 }
@@ -138,11 +130,14 @@ export default function HomeArea() {
         </section>
       );
     }
-    if (hmode === 'legacy' && auto?.gbp?.excluded) {
+    // connectBlocked (README part 175): Google connect is closed for this account on purpose. Said here, in the new
+    // dashboard; the earlier one stays one tap away (DashboardV4 does not switch to it by itself).
+    if (hmode === 'legacy' && (auto?.gbp?.connectBlocked || ctx.me?.connectBlocked)) {
+      const r = row('home.ctx.blocked');
       return (
-        <section className="v4-card v4-banner" data-tone="info" role="status" data-row="home.ctx.gbperror">
-          <h2><PlugZap size={22} aria-hidden />החיבור האוטומטי לגוגל עוד לא פתוח בחשבון שלכם</h2>
-          <p>זה לא תקלה, ושום דבר לא נמחק. בינתיים הכלים לקידום בגוגל נמצאים בדשבורד הקודם, ונעדכן אתכם כשהחיבור ייפתח.</p>
+        <section className="v4-card v4-banner v4-col" data-tone="info" role="status" data-row="home.ctx.blocked">
+          <h2><PlugZap size={22} aria-hidden />{r.label}</h2>
+          <p>{r.desc}. בינתיים הכלים לקידום בגוגל נמצאים בדשבורד הקודם, ונעדכן אתכם כשהחיבור ייפתח.</p>
           <button type="button" className="v4-btn v4-pri v4-auto" onClick={ctx.onLegacy}>מעבר לדשבורד הקודם</button>
         </section>
       );
@@ -153,7 +148,7 @@ export default function HomeArea() {
       return (
         <div className="dv2 dv3 dv4 v4-setup" data-row="home.setup">
           <ShortSetup
-            auto={seo.auto} step={setupStep(seo.auto, seo.finishing)} page={ctx.includedPage}
+            auto={seo.auto} step={setupStep(seo.auto, seo.finishing)} page={ctx.includedPage} monthlyDigest={ctx.me ? ctx.me.monthlyDigest : undefined}
             onHome={() => { seo.endFinishing(); go({ tab: 'home' }); }}
             onSettings={() => go({ tab: 'more', screen: 'automation' })} onBusiness={() => go({ tab: 'google', screen: 'approve' })} onPlan={() => go({ tab: 'more', screen: 'settings' })}
           />
@@ -185,13 +180,13 @@ export default function HomeArea() {
     else if (id === 'finish_setup') go({ tab: 'home' });
   };
   // GX-04: the details are approved, but the consent to publish in the owner's name was cleared (a subscription
-  // ended and came back): one approval brings Pagey back to work.
-  const automation = ok(auto?.automation);
-  const noConsent = !!seo && approved && !!automation && !member && ((automation as { needsConsent?: boolean }).needsConsent ?? (automation.live && !automation.consentAt));
+  // ended and came back): GET /api/seo/truth or /api/me/status `needsConsent`. The button is the existing consent
+  // flow (POST /api/seo/truth/approve), which restores it; the server never does that by itself.
+  const noConsent = !!seo && approved && !member && (auto!.needsConsent || ctx.me?.needsConsent === true);
   const consent = noConsent ? {
     title: 'אשרו שוב שנפרסם בשמכם', text: 'הפרטים שלכם מאושרים, אבל הפרסום בשמכם נעצר כשהמנוי הסתיים. אישור אחד, ואני חוזר לפרסם פוסטים ולענות לביקורות.',
     cta: 'אישור הפרסום בשמכם', busy: consentBusy,
-    onClick: async () => { setConsentBusy(true); const e = await auto!.approve(); setConsentBusy(false); toast(e ?? 'תודה. חזרתי לעבוד בשבילכם.'); if (!e) auto!.reload(); },
+    onClick: async () => { setConsentBusy(true); const e = await auto!.approve(); setConsentBusy(false); toast(e ?? 'תודה. חזרתי לעבוד בשבילכם.'); if (!e) ctx.reloadMe(); },
   } : null;
 
   // ── status chips ──
@@ -226,7 +221,7 @@ export default function HomeArea() {
         {seo && !member && seo.data.input.subscriptionStatus === 'past_due' && (
           <div data-row="home.ctx.pastdue"><PastDueBanner onDetails={() => go({ tab: 'more', screen: 'settings' })} className="v4-card v4-banner v4-pastdue" buttonClass="v4-btn v4-pri v4-auto" /></div>
         )}
-        {!member && <EndedBanner />}
+        {!member && <EndedBanner entitlement={ctx.me?.entitlement ?? null} />}
         {website.suggestion && (
           <ul className="v4-card v4-rows">
             <li className="v4-rw" data-row="home.ctx.website" data-strong="true">
@@ -245,7 +240,7 @@ export default function HomeArea() {
 
       <div className="v4-home-grid">
         <div>
-          <Task note={note} onAct={act} override={consent} />
+          <Task note={note} onAct={act} override={consent} counts={{ pendingReplies: seo?.pendingReplies ?? 0, newLeads: weekLeads.length }} />
           <div className="v4-status" data-pages={product === 'pages' ? 'true' : undefined} data-row="home.status">
             {product === 'seo' && (
               <a className="v4-card v4-st" href="?area=google" onClick={(e) => { e.preventDefault(); go({ tab: 'google' }); }}>
@@ -260,7 +255,7 @@ export default function HomeArea() {
               <a className="v4-card v4-st" href="?area=reviews" onClick={(e) => { e.preventDefault(); go({ tab: 'reviews' }); }}>
                 <span className="v4-k">ביקורות</span>
                 {seo!.pendingReplies > 0 ? <Pill tone="warn">{seo!.pendingReplies} מחכות</Pill>
-                  : reviews ? <span className="v4-v"><bdi>{reviews.rating.toLocaleString('he-IL', { maximumFractionDigits: 1 })}</bdi> ★<span className="v4-s"> · {reviews.count} ביקורות</span></span>
+                  : reviews ? <span className="v4-v"><bdi dir="ltr">{reviews.rating.toLocaleString('he-IL', { maximumFractionDigits: 1 })}</bdi> ★<span className="v4-s"> · {reviews.count} ביקורות</span></span>
                     : <Pill tone="ok">אין מחכות</Pill>}
               </a>
             ) : (
@@ -287,7 +282,7 @@ export default function HomeArea() {
             {weekLeads.slice(0, 2).map((l) => (
               <div key={`${l.kind}-${l.id}`} className="v4-inq-row">
                 <span className="v4-dot" aria-hidden>{leadName(l).charAt(0)}</span>
-                <span className="v4-grow"><span className="v4-t">{leadName(l)}</span><span className="v4-s">{leadLine(l)} · {relTime(l.created_at)}</span></span>
+                <span className="v4-grow"><span className="v4-t">{bidi(leadName(l))}</span><span className="v4-s">{bidi(`${leadLine(l)} · ${relTime(l.created_at)}`)}</span></span>
               </div>
             ))}
             {ctx.leadsFailed && <p className="v4-sub" role="status">לא הצלחנו לטעון את הפניות כרגע.</p>}

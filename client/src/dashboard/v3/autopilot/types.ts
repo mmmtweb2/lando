@@ -52,8 +52,8 @@ export interface Activity { id: string; kind: ActivityKind | (string & {}); titl
 /** `failed`: the status itself could not be read right now (README part 174: shown, never taken as "switched off") */
 export interface GbpStatus {
   enabled: boolean; connected: boolean; needsReconnect: boolean; failed?: boolean;
-  /** README part 174 (GX-10): Google connect is closed for this account on purpose (absent on an older server) */
-  excluded?: boolean;
+  /** README part 175: Google connect is on, but closed for this account on purpose (GBP_CONNECT_ALLOWED_EMAILS) */
+  connectBlocked?: boolean;
 }
 
 /** One fetch: still loading, failed (with the sentence to show), or here. */

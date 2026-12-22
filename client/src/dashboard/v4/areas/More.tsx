@@ -14,6 +14,9 @@ import { useV4 } from '../DashboardV4';
 import { row, shows } from '../ia';
 import { MoreOptions, Row, Rows, Screen, SecH, Sheet, useToast } from '../ui';
 import Inquiries from '../screens/Inquiries';
+import { allEmailsOff, parseEmailPrefs, type EmailPrefItem } from '../me';
+import { teamApi, TeamApiError } from '../../../lib/team';
+import { getActingAccount } from '../../../lib/actingAccount';
 
 // עוד (actions.md 2.5): six rows, and "עוד אפשרויות". Each row opens the EXISTING screen of the earlier
 // dashboard (the automation choices, the activity log, the settings and billing cards, team access), so
@@ -23,44 +26,36 @@ const SUPPORT_WA = 'https://wa.me/16465358055';
 const SUPPORT_MAIL = 'mailto:tirnoer.digital@gmail.com';
 
 /**
- * "מיילים שתקבלו" (GX-02/GX-16): GET/PUT /api/me/email-prefs, added by the server in parallel.
- * Until that endpoint answers, the row is not shown at all (null = unknown / not there).
+ * "מיילים שתקבלו" (GX-02/GX-16, README part 175): GET/PUT /api/me/email-prefs. The switches, their order and their
+ * words are the server's (src/services/emailPrefs.ts EMAIL_LABEL); a kind the server does not send right now
+ * (available: false, e.g. the monthly summary while it is off) is not offered. Until the endpoint answers, the
+ * row is not shown at all.
  */
-type Prefs = Record<string, boolean>;
-const PREF_LABEL: Record<string, string> = {
-  monthly_digest: 'סיכום חודשי',
-  review_alerts: 'ביקורת שמחכה לתשובה',
-  lead_alerts: 'פנייה חדשה מלקוח',
-  setup_reminders: 'תזכורת להשלמת ההקמה',
-  connection_alerts: 'החיבור לגוגל נותק',
-  listings_reminders: 'עדכון הפרטים במקומות נוספים',
-  renewal_reminders: 'חידוש האתר',
-  draft_reminders: 'אתר שעוד לא פורסם',
-};
-function useEmailPrefs(enabled: boolean): { prefs: Prefs | null; save: (k: string, v: boolean) => Promise<string | null> } {
-  const [prefs, setPrefs] = useState<Prefs | null>(null);
+function useEmailPrefs(enabled: boolean) {
+  const [items, setItems] = useState<EmailPrefItem[] | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    authFetch('/api/me/email-prefs').then((r) => (r.ok ? r.json() : null)).then((b: unknown) => {
-      if (!live || !b || typeof b !== 'object') return;
-      const src = ((b as { prefs?: unknown }).prefs ?? b) as Record<string, unknown>;
-      const out: Prefs = {};
-      for (const [k, v] of Object.entries(src)) if (typeof v === 'boolean') out[k] = v;
-      if (Object.keys(out).length) setPrefs(out);
-    }).catch(() => undefined);
+    authFetch('/api/me/email-prefs').then((r) => (r.ok ? r.json() : null)).then((b: unknown) => { if (live) setItems(parseEmailPrefs(b)); }).catch(() => undefined);
     return () => { live = false; };
   }, [enabled]);
-  const save = async (k: string, v: boolean) => {
-    const before = prefs;
-    setPrefs((p) => (p ? { ...p, [k]: v } : p));
+  const put = async (body: Record<string, boolean>, optimistic: (l: EmailPrefItem[]) => EmailPrefItem[]): Promise<string | null> => {
+    const before = items;
+    setItems((l) => (l ? optimistic(l) : l));
     try {
-      const r = await authFetch('/api/me/email-prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [k]: v }) });
-      if (!r.ok) throw new Error();
+      const r = await authFetch('/api/me/email-prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const b = await r.json().catch(() => null) as { error?: string } | null;
+      if (!r.ok) { setItems(before); return b?.error ?? 'השמירה נכשלה. נסו שוב.'; }
+      const next = parseEmailPrefs(b);
+      if (next) setItems(next);
       return null;
-    } catch { setPrefs(before); return 'השמירה נכשלה. נסו שוב.'; }
+    } catch { setItems(before); return 'השמירה נכשלה. נסו שוב.'; }
   };
-  return { prefs, save };
+  return {
+    items,
+    save: (type: string, on: boolean) => put({ [type]: on }, (l) => l.map((i) => (i.type === type ? { ...i, on } : i))),
+    setAll: (on: boolean) => put({ all: on }, (l) => l.map((i) => ({ ...i, on }))),
+  };
 }
 
 function Switch({ label, on, onChange, desc }: { label: string; on: boolean; onChange: (v: boolean) => void; desc?: string }) {
@@ -72,11 +67,42 @@ function Switch({ label, on, onChange, desc }: { label: string; on: boolean; onC
   );
 }
 
+/**
+ * GX-17 (README part 175): a team member chooses, for themselves, to get this account's emails too (new inquiries,
+ * reviews and posts that wait). GET /api/team/accounts `notifyEmails`, PUT /api/team/accounts/:owner/notify {on}.
+ */
+function MemberNotify() {
+  const toast = useToast();
+  const owner = getActingAccount();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!owner) return;
+    let live = true;
+    teamApi.accounts().then((b) => { if (live) setOn(b.accounts.find((a) => a.ownerEmail === owner)?.notifyEmails === true); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [owner]);
+  if (!owner || on === null) return null;
+  return (
+    <section className="v4-card v4-pad v4-mt" aria-label="מיילים מהחשבון הזה" data-row="more.team">
+      <Switch label="גם אני רוצה לקבל את המיילים של החשבון" desc="פניות חדשות, וביקורות ופוסטים שמחכים לאישור. רק אצלכם, בעלי החשבון ממשיכים לקבל אותם" on={on}
+        onChange={async (nv) => {
+          if (busy) return;
+          setBusy(true); setOn(nv);
+          try { await teamApi.setNotify(owner, nv); toast(nv ? 'תקבלו את המיילים של החשבון' : 'המיילים של החשבון לא יגיעו אליכם'); }
+          catch (e) { setOn(!nv); toast(e instanceof TeamApiError ? e.message : 'השמירה נכשלה. נסו שוב.'); }
+          finally { setBusy(false); }
+        }} />
+    </section>
+  );
+}
+
 function Settings_() {
   const ctx = useV4();
   const { member, settingsScreen, large, setLarge, toOld, go } = ctx;
   const toast = useToast();
-  const [emails, setEmails] = useState(false);
+  // the link at the bottom of every email (PREFS_PAGE_URL: ?area=settings&emails=1) opens the switches
+  const [emails, setEmails] = useState(() => { try { return new URLSearchParams(window.location.search).get('emails') === '1'; } catch { return false; } });
   const ep = useEmailPrefs(!member);
   const r = row('more.settings');
   return (
@@ -90,16 +116,24 @@ function Settings_() {
             <MonitorSmartphone size={22} aria-hidden />
           </button>
         </section>
-        {!member && ep.prefs && (
-          <ul className="v4-card v4-rows"><Row id="more.emails" icon={BellRing} onClick={() => setEmails(true)} /></ul>
+        {!member && ep.items && (
+          <ul className="v4-card v4-rows"><Row id="more.emails" icon={BellRing} onClick={() => setEmails(true)} desc={ctx.me?.monthlyDigest ? `סיכום חודשי, ${row('more.emails').desc}` : undefined} /></ul>
         )}
         <div className="v4-legacy">{settingsScreen}</div>
       </div>
-      <Sheet open={emails} title={row('more.emails').label} onClose={() => setEmails(false)}>
-        <p className="v4-lead">{row('more.emails').desc}. הכנת התשובות והפוסטים ממשיכה גם בלי מיילים.</p>
-        {ep.prefs && Object.entries(ep.prefs).map(([k, v]) => (
-          <Switch key={k} label={PREF_LABEL[k] ?? k} on={v} onChange={async (nv) => { const e = await ep.save(k, nv); toast(e ?? 'נשמר'); }} />
-        ))}
+      <Sheet open={emails && !!ep.items} title={row('more.emails').label} onClose={() => setEmails(false)}>
+        <p className="v4-lead">בחרו אילו מיילים יגיעו אליכם. הכנת התשובות והפוסטים ממשיכה גם בלי מיילים.</p>
+        {ep.items && (
+          <>
+            <Switch label="בלי מיילים בכלל" desc="מכבה את כל המיילים שלמטה. הודעות על החשבון עצמו ימשיכו להגיע" on={allEmailsOff(ep.items)}
+              onChange={async (off) => { const e = await ep.setAll(!off); toast(e ?? (off ? 'כל המיילים כבויים' : 'כל המיילים פועלים')); }} />
+            <div role="group" aria-label="המיילים לפי סוג">
+              {ep.items.filter((i) => i.available).map((i) => (
+                <Switch key={i.type} label={i.label} on={i.on} onChange={async (nv) => { const e = await ep.save(i.type, nv); toast(e ?? 'נשמר'); }} />
+              ))}
+            </div>
+          </>
+        )}
       </Sheet>
     </Screen>
   );
@@ -142,7 +176,12 @@ export default function MoreArea() {
     return (
       <Screen title={row('more.team').label} sub={row('more.team').desc} {...back}>
         <div className="v4-legacy" data-row="more.team">
-          {member ? <p className="v4-lead">את מי שמנהל את החשבון קובעים בעלי החשבון.</p> : <TeamAccessCard />}
+          {member ? (
+            <>
+              <p className="v4-lead">את מי שמנהל את החשבון קובעים בעלי החשבון.</p>
+              <MemberNotify />
+            </>
+          ) : <TeamAccessCard />}
           <p className="v4-sub v4-mt">{row('more.team').help}</p>
         </div>
       </Screen>
@@ -167,10 +206,8 @@ export default function MoreArea() {
               <span className="v4-grow"><span className="v4-t">מייל אלינו</span><span className="v4-s" dir="ltr">tirnoer.digital@gmail.com</span></span>
             </a></li>
           </Rows>
-          {/* GX-23: the feedback form works for the promotion product's accounts; everyone else writes on WhatsApp or by email */}
-          {product === 'seo'
-            ? <div className="v4-card v4-pad v4-feedback"><SecH>שליחת הערה לצוות</SecH><FeedbackBox page={`v4:${route.tab}`} /></div>
-            : <p className="v4-sub">הערה או רעיון? כתבו לנו בוואטסאפ או במייל. כל הודעה מגיעה אלינו.</p>}
+          {/* GX-23 (README part 175): the feedback form is open to both products */}
+          <div className="v4-card v4-pad v4-feedback"><SecH>שליחת הערה לצוות</SecH><FeedbackBox page={`v4:${route.tab}`} /></div>
           <p className="v4-sub"><a href="/terms">תנאי שימוש</a> · <a href="/privacy">מדיניות פרטיות</a> · <a href="/accessibility">הצהרת נגישות</a></p>
         </div>
       </Screen>

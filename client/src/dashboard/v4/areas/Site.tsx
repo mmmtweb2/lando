@@ -19,7 +19,6 @@ import { Group, Help, MoreOptions, Pill, Row, Rows, Screen, Sheet, useToast } fr
 import { EditorPointer, GoogleFields, ShareSite } from '../parts';
 import type { V4Page } from '../types';
 
-const DRAFT_DELETE_DAYS = 37;   // src/services/draftCleanup.service.ts DRAFT_DELETE_DAYS
 const RENEWAL_NOTICE_DAYS = 30;
 const daysUntil = (iso: string | null) => { if (!iso) return null; const ms = new Date(iso).getTime() - Date.now(); return Number.isNaN(ms) ? null : Math.ceil(ms / 86400000); };
 const dateHe = (d: Date) => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -47,6 +46,17 @@ function useStaleTexts(pageId: string | null, preview: boolean): number | null {
     return () => { live = false; };
   }, [pageId, preview]);
   return n;
+}
+
+/** "להשאיר": POST /api/landing/:id/keep restarts the deletion clock; the new date goes into the list. A sentence on failure. */
+async function keepSite(id: string, patch?: (id: string, p: Partial<V4Page>) => void): Promise<string | null> {
+  try {
+    const r = await authFetch(`/api/landing/${encodeURIComponent(id)}/keep`, { method: 'POST' });
+    const b = await r.json().catch(() => ({})) as { delete_at?: string | null; error?: string };
+    if (!r.ok) return b.error ?? 'לא הצלחנו לשמור. נסו שוב.';
+    patch?.(id, { delete_at: b.delete_at ?? null });
+    return null;
+  } catch { return 'לא הצלחנו לשמור. בדקו את החיבור לאינטרנט ונסו שוב.'; }
 }
 
 function SiteList() {
@@ -79,6 +89,7 @@ export default function SiteArea() {
   const toast = useToast();
   const [sheet, setSheet] = useState<SheetId>(null);
   const [deleting, setDeleting] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   const stale = useStaleTexts(site?.id ?? null, !!seo?.preview);
   const profile = useGbpProfile(seo?.preview ?? false, !!seo && isApproved(seo.auto) && sheet === 'services');
   const { auto } = seo ?? {};
@@ -128,17 +139,24 @@ export default function SiteArea() {
     );
   }
   if (site && site.status === 'draft' && !isIncluded && !member) {
-    // GX-06: a draft that is never changed is deleted after 37 days (the clock restarts on every save).
-    // The server's date (delete_at / deleteAt) when it sends one; otherwise counted from the day the site was
-    // created, which is never later than the real one. TODO: drop the fallback once every server sends the date.
-    const serverAt = site.delete_at ?? site.deleteAt ?? null;
-    const when = serverAt && !Number.isNaN(new Date(serverAt).getTime()) ? new Date(serverAt) : new Date(new Date(site.created_at).getTime() + DRAFT_DELETE_DAYS * 86400000);
-    const soon = when.getTime() - Date.now() < 10 * 86400000;
+    // GX-06 (README part 175): the server's date (`delete_at` of GET /api/landing/my-pages). null = this site is
+    // kept (an account with the promotion product): no date, no countdown. "להשאיר" restarts the clock
+    // (POST /api/landing/:id/keep), and so does every save in the editor.
+    const at = site.delete_at && Number.isFinite(Date.parse(site.delete_at)) ? new Date(site.delete_at) : null;
+    const soon = !!at && at.getTime() - Date.now() < 10 * 86400000;
     ctxRows.push(
       <Rows key="draft">
-        <Row id="site.ctx.draftclock" icon={Clock} href={ed('texts')} strong={soon}
-          label={`עוד לא פורסם · יימחק ב-${dateHe(when)}`} desc="אם לא יהיה בו שינוי. להשאיר: כל שמירה בעריכה מאפסת את הספירה"
-          pill={{ tone: soon ? 'bad' : 'warn', text: 'להשאיר' }} />
+        {at && (
+          <Row id="site.ctx.draftclock" icon={Clock} strong={soon} disabled={keeping}
+            onClick={async () => {
+              setKeeping(true);
+              const e = await keepSite(site.id, ctx.onPagePatched);
+              setKeeping(false);
+              toast(e ?? 'האתר נשאר. הספירה התחילה מחדש.');
+            }}
+            label={`עוד לא פורסם · יימחק ב-${dateHe(at)}`} desc={row('site.ctx.draftclock').desc}
+            pill={{ tone: soon ? 'bad' : 'warn', text: keeping ? 'שומרים…' : 'להשאיר' }} />
+        )}
         <Row id="site.ctx.publish" icon={Globe} href={ed()} label="פרסום האתר" desc="הפרסום נעשה מתוך האתר עצמו, מהיתרה שלכם או בתשלום" strong />
       </Rows>,
     );

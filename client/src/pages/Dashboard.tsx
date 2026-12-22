@@ -77,6 +77,8 @@ interface PageRow {
   cta_click_count: number | null;
   /** README part 146: a business card stands behind this page ("עדכון הדף לפי פרטי העסק"). */
   card_refresh?: boolean;
+  /** README part 175 (GX-06): when this unpublished page is deleted if nothing changes; null = kept. */
+  delete_at?: string | null;
 }
 
 // Display prices come from config/pricing.ts (the server charges from src/config/billing.ts).
@@ -1291,7 +1293,7 @@ export default function Dashboard() {
               {overlays}
               {intro.deckOpen && (
                 <IntroDeck
-                  cards={deckCards({ kind, product: promoProduct ?? 'auto', shared })} seo={kind !== 'pages'}
+                  cards={deckCards({ kind, product: promoProduct ?? 'auto', shared, monthlyDigest })} seo={kind !== 'pages'}
                   onClose={intro.closeDeck} onStart={() => { intro.closeDeck(); openFromIntro('home'); }}
                   onOpen={(a) => openFromIntro(a)}
                 />
@@ -1299,6 +1301,7 @@ export default function Dashboard() {
             </>
           )}
           onLegacy={() => setV4Off(true)}
+          onPagePatched={(id, patch) => setPages((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))}
         />
       </Suspense>
     );

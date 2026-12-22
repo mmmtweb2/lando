@@ -90,7 +90,11 @@ export default function GoogleArea() {
       <Screen title={r.label} sub={r.desc} {...back}>
         <div className="v4-legacy v4-stack" data-row="google.connection">
           <OneBusinessNote />
-          {member ? <p className="v4-lead">החיבור לגוגל נשאר אצל בעלי החשבון.</p> : <GbpCard onChosen={auto.reload} />}
+          {member ? <p className="v4-lead">החיבור לגוגל נשאר אצל בעלי החשבון.</p> : <GbpCard onChosen={(c) => {
+            auto.reload();
+            // GX-13: another listing after the approval: its details wait for approval again before anything is published
+            if (c.needsApproval) { toast('הכרטיס הוחלף. עברו על הפרטים ואשרו שוב, ואז אמשיך לפרסם.'); go({ tab: 'google', screen: 'approve' }); }
+          }} />}
           <p className="v4-sub">{r.help}</p>
         </div>
       </Screen>
@@ -172,7 +176,7 @@ export default function GoogleArea() {
         <>
           <Rows label="מה מופיע בכרטיס">
             <Row id="google.hours" icon={Clock} onClick={() => setSheet('hours')} value={hoursText || undefined} desc={special.length ? `${row('google.hours').desc} · ${special.length} ימים מיוחדים` : undefined} pill={pill('hours', !hours.length)} />
-            <Row id="google.phone" icon={Phone} onClick={() => setSheet('phone')} value={phones[0] ? <bdi>{phones[0]}</bdi> : undefined} pill={pill('phone', !phones.length)} />
+            <Row id="google.phone" icon={Phone} onClick={() => setSheet('phone')} value={phones[0] ? <bdi dir="ltr">{phones[0]}</bdi> : undefined} pill={pill('phone', !phones.length)} />
             <Row id="google.services" icon={List} onClick={() => setSheet('services')} value={services.length ? `${services.length} שירותים` : undefined} pill={pill('services', !services.length)} />
             <Row id="google.areas" icon={MapPin} onClick={() => setSheet('areas')} value={area.places.length ? `${area.places.slice(0, 2).join(', ')}${area.places.length > 2 ? ` +${area.places.length - 2}` : ''}` : undefined} pill={pill('serviceArea', !area.places.length)} />
             <Row id="google.description" icon={FileText} onClick={() => setSheet('description')} value={desc ? `${desc.slice(0, 44)}${desc.length > 44 ? '…' : ''}` : undefined} pill={pill('description', !desc)} />

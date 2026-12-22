@@ -2,12 +2,27 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronLeft, ExternalLink, PenLine, X, type LucideIcon } from 'lucide-react';
 import { helpLabel, row as rowDef, type RowDef } from './ia';
+import { bidiParts } from './bidi';
 
 // Dashboard v4: the few building blocks every area uses (design-research/proto/index.html).
 //   Row        – one action: icon, label, ONE visible description line, value / status, end sign (› ↗ ⤴)
 //   Help       – the "?" bubble (second layer): tap to open, 44px, closes on X / outside / Escape, focus returns
 //   Sheet      – bottom sheet on a phone, a side panel from 900px; a modal dialog with focus inside
 //   useToast   – one short line at the bottom ("נשמר", "הקישור הועתק")
+//   Bidi       – hours, phones, dates and other Latin-digit runs read left to right inside Hebrew (bidi.ts)
+
+// ── numbers inside Hebrew ─────────────────────────────────────────────────────────────
+
+/** Text with its number runs isolated left to right ("08:00–18:00", not "18:00–08:00"). Anything not a string passes through. */
+export function bidi(text: ReactNode): ReactNode {
+  if (typeof text !== 'string') return text;
+  const parts = bidiParts(text);
+  if (!parts.some((p) => p.ltr)) return text;
+  return parts.map((p, i) => (p.ltr ? <bdi key={i} dir="ltr">{p.text}</bdi> : p.text));
+}
+export function Bidi({ children }: { children: ReactNode }) {
+  return <>{bidi(children)}</>;
+}
 
 // ── toast ─────────────────────────────────────────────────────────────────────────────
 
@@ -26,7 +41,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      <div className="v4-toast" role="status" aria-live="polite" data-on={msg ? 'true' : undefined}>{msg}</div>
+      <div className="v4-toast" role="status" aria-live="polite" data-on={msg ? 'true' : undefined}>{bidi(msg)}</div>
     </ToastCtx.Provider>
   );
 }
@@ -150,7 +165,7 @@ export function Help({ r }: { r: RowDef }) {
 
 export type Tone = 'ok' | 'warn' | 'info' | 'bad';
 export function Pill({ tone = 'ok', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className="v4-pill" data-tone={tone}>{children}</span>;
+  return <span className="v4-pill" data-tone={tone}>{bidi(children)}</span>;
 }
 
 interface RowProps {
@@ -182,9 +197,9 @@ export function Row({ id, icon: Icon, value, pill, onClick, href, external, desc
     <>
       <span className="v4-ic" aria-hidden><Icon size={22} /></span>
       <span className="v4-grow">
-        <span className="v4-t">{label ?? r.label}</span>
-        <span className="v4-s">{desc ?? r.desc}</span>
-        {(value || pill) && <span className="v4-vline">{value && <span className="v4-v">{value}</span>}{pill && <Pill tone={pill.tone}>{pill.text}</Pill>}</span>}
+        <span className="v4-t">{bidi(label ?? r.label)}</span>
+        <span className="v4-s">{bidi(desc ?? r.desc)}</span>
+        {(value || pill) && <span className="v4-vline">{value && <span className="v4-v">{bidi(value)}</span>}{pill && <Pill tone={pill.tone}>{pill.text}</Pill>}</span>}
       </span>
       {!disabled && <span className="v4-chev">{sign}</span>}
       {external && <span className="sr-only"> (נפתח בלשונית חדשה)</span>}

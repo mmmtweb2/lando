@@ -7,6 +7,7 @@ import type { AccountKind } from '../shell/areas';
 import type { IncludedPage } from '../shell/bridge';
 import type { Product } from './ia';
 import type { Route } from './routing';
+import type { MeStatus } from './me';
 
 /** One of the account's sites, as /api/landing/my-pages returns it (root pages only). */
 export interface V4Page {
@@ -24,9 +25,8 @@ export interface V4Page {
   view_count: number | null;
   cta_click_count: number | null;
   card_refresh?: boolean;
-  /** GX-06 (server, README part 174): when an unpublished site is deleted if nothing changes. Absent on an older server. */
+  /** GX-06 (README part 175): when this unpublished site is deleted if nothing changes; null = it is kept (published, or the promotion product). */
   delete_at?: string | null;
-  deleteAt?: string | null;
 }
 
 /** An inquiry with the owner's "חזרתי ללקוח" mark (migration 066; null = still new). */
@@ -69,6 +69,8 @@ export interface V4Props {
   overlays: ReactNode;
   /** the automatic product is not open for this account: the page shows the earlier dashboard instead */
   onLegacy: () => void;
+  /** a site changed on the server (e.g. "להשאיר" restarted a draft's deletion clock): patch it in the list */
+  onPagePatched?: (id: string, patch: Partial<V4Page>) => void;
 }
 
 /** The promotion product's data, loaded once for every area. */
@@ -99,6 +101,9 @@ export interface V4Ctx extends V4Props {
   setLeadContacted: (lead: V4Lead, contacted: boolean) => Promise<string | null>;
   /** the site the "האתר שלי" area is about (the chosen one, the included one, or the only one) */
   site: V4Page | null;
+  /** GET /api/me/status (README part 175); null while loading or when it did not answer */
+  me: MeStatus | null;
+  reloadMe: () => void;
   large: boolean;
   setLarge: (on: boolean) => void;
   /** "לדשבורד הקודם" */
