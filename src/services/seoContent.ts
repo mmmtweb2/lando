@@ -11,6 +11,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NO_FABRICATION_RULE, parseJsonLoose } from './ai.service';
 import { esc } from './seoRender';
+import { bannedIn, stripFiller } from './phraseQuality';
 
 export interface ContentKit {
   title: string;
@@ -70,7 +71,10 @@ export function normalizeKit(raw: unknown, input: KitInput): ContentKit {
     const s = str(v, max);
     const res = stripUnsupportedNumbers(s, allowed);
     dropped += res.dropped;
-    return res.text;
+    // README part 178: filler ("צוות מנוסה", "שירות מקצועי ואיכותי") is removed, unless the customer wrote it
+    const f = stripFiller(res.text, input.facts);
+    dropped += f.removed.length;
+    return f.text;
   };
 
   const answer = clean(r.answer, LIMITS.answer);
@@ -85,7 +89,7 @@ export function normalizeKit(raw: unknown, input: KitInput): ContentKit {
   const faq = (Array.isArray(r.faq) ? r.faq : [])
     .slice(0, MAX_FAQ * 2)
     .map((f: any) => ({ question: clean(f?.question, LIMITS.q), answer: clean(f?.answer, LIMITS.a) }))
-    .filter(f => f.question && f.answer)
+    .filter(f => f.question && f.answer && !bannedIn(f.question, input.facts).length)
     .slice(0, MAX_FAQ);
 
   return {

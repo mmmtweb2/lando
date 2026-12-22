@@ -15,20 +15,25 @@
 // sub-services the business really offers ("הרמת גבות בראשון לציון", "מיקרובליידינג בראשון לציון"), not the
 // main page's topic again ("עיצוב גבות בראשון לציון"); two ideas that mean the same are one idea. Only
 // OFFERED sub-services (evidenced in the facts) ever become ideas; "commonly offered" candidates never do.
+//
+// README part 178 (phraseQuality.ts): an idea also needs facts of its own about that sub-service (a name in a
+// list is not enough: "צריך עוד פרטים על השירות הזה"), its name is checked against generic patterns, and a
+// search modifier ("מחיר", "דחוף", "לילדים", "בשבת", a neighbourhood) is added only when the facts back it.
 
 import type { TruthCard } from './businessTruth';
-import { type ServiceBreakdown, sameMeaning, wordsCovered } from './serviceBreakdown';
+import { type ServiceBreakdown, sameMeaning } from './serviceBreakdown';
+import { inArea, mainPhraseOf, planIdeas, type PhraseIntent } from './phraseQuality';
 
 export const DEFAULT_PAGES = 5;
 export const MAX_PAGES = 10;
 
-export interface PhraseIdea { phrase: string; service: string; area: string }
+export interface PhraseIdea { phrase: string; service: string; area: string; intent?: PhraseIntent; why?: string }
 
 export const pageCap = (c: TruthCard, b?: ServiceBreakdown | null): number =>
   ((b && b.offered.length ? b.offered.length : c.services.length) >= 4 && c.areas.length >= 2 ? MAX_PAGES : DEFAULT_PAGES);
 
-/** "ב" + area, the way it is written in Hebrew ("ברמת גן", "בתל אביב-יפו"). */
-export const phraseOf = (service: string, area: string): string => `${service.trim()} ב${area.trim()}`.replace(/\s+/g, ' ');
+/** "ב" + area, the way it is written in Hebrew ("ברמת גן", "בתל אביב-יפו", "בשרון"). */
+export const phraseOf = (service: string, area: string): string => `${service.trim()} ${inArea(area)}`.replace(/\s+/g, ' ');
 
 // Words are compared by their first four letters, so singular and plural ("נזילה", "נזילות") count as the same word.
 const tokens = (s: string): Set<string> => new Set(s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w.length > 1).map((w) => w.slice(0, 4)));
@@ -45,50 +50,25 @@ export function similarity(a: string, b: string): number {
 export const TOO_SIMILAR = 0.75;
 export const tooSimilar = (phrase: string, existing: string[]): boolean => existing.some((e) => similarity(phrase, e) >= TOO_SIMILAR);
 
-/** "הרמת גבות (למינציה)" -> "הרמת גבות": a search phrase has no brackets. */
-const searchName = (name: string): string => name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
-
 /** The main page's own phrase: its topic in the main area. No phrase page may repeat it. */
 export function mainPhrase(c: TruthCard, b: ServiceBreakdown): string {
-  const areas = c.areas.length ? c.areas : c.city ? [c.city] : [];
-  return areas.length && b.mainTopic ? phraseOf(b.mainTopic, areas[0]) : '';
+  return mainPhraseOf(c, b);
 }
 
 /** Same page by meaning: the same service words and the same area words (any order, singular or plural). */
 export const samePage = (a: string, b: string): boolean => sameMeaning(a, b);
 
-/** Every phrase this business may have a page for, best first. */
+/**
+ * Every phrase this business may have a page for, best first (README part 178: phraseQuality.planIdeas).
+ * Only sub-services with facts of their own; a modifier only when the facts back it; never the main page's
+ * topic, never an unconfirmed candidate, never a generic name. No breakdown given: the rules' breakdown.
+ */
 export function allIdeas(c: TruthCard, b?: ServiceBreakdown | null): PhraseIdea[] {
-  const areas = c.areas.length ? c.areas : c.city ? [c.city] : [];
-  if (!areas.length) return [];
-  const idea = (service: string, area: string): PhraseIdea => ({ phrase: phraseOf(service, area), service, area });
-  const fits = (i: PhraseIdea) => i.phrase.length >= 5 && i.phrase.length <= 80;
-  if (!b) {
-    const first = c.services.map((s) => idea(s.name, areas[0]));
-    const second = areas.length > 1 ? c.services.filter((s) => s.description.length >= 20).map((s) => idea(s.name, areas[1])) : [];
-    return [...first, ...second].filter(fits);
-  }
-  // Sub-services: each in the main area; a second area only for one the owner wrote about. Nothing
-  // specific known (only the main topic is listed): the main topic in the main area IS the main page, so
-  // only the second area, and only for a service the owner wrote about.
-  const umbrella = (n: string) => b.umbrellas.some((u) => sameMeaning(u, n)) || (!!b.mainTopic && wordsCovered(n, b.mainTopic));
-  const specific = b.offered.map((s) => ({ name: searchName(s.name), described: s.described })).filter((s) => !umbrella(s.name));
-  const main = mainPhrase(c, b);
-  const out: PhraseIdea[] = [];
-  const push = (i: PhraseIdea) => {
-    if (!fits(i)) return;
-    if (main && samePage(i.phrase, main)) return;
-    if (out.some((o) => o.area === i.area && sameMeaning(o.service, i.service))) return;
-    out.push(i);
-  };
-  if (specific.length) {
-    for (const s of specific) push(idea(s.name, areas[0]));
-    if (areas.length > 1) for (const s of specific) if (s.described) push(idea(s.name, areas[1]));
-  } else if (areas.length > 1) {
-    for (const s of c.services) if (s.description.length >= 20) push(idea(searchName(s.name), areas[1]));
-  }
-  return out;
+  return planIdeas(c, b).ideas.filter((i) => i.phrase.length <= 80);
 }
+
+/** The sub-services that need more details from the owner before they can have a page. */
+export const needDetails = (c: TruthCard, b?: ServiceBreakdown | null): Array<{ service: string }> => planIdeas(c, b).needDetails;
 
 /**
  * What to offer now: ideas that are not yet pages and are not too close to one, as many as the
@@ -101,7 +81,7 @@ export function suggest(c: TruthCard, existing: string[], b?: ServiceBreakdown |
   const ideas: PhraseIdea[] = [];
   for (const i of allIdeas(c, b)) {
     if (ideas.length >= left) break;
-    if (taken.includes(i.phrase) || (b ? taken.some((t) => samePage(i.phrase, t)) : tooSimilar(i.phrase, taken))) continue;
+    if (taken.includes(i.phrase) || taken.some((t) => samePage(i.phrase, t))) continue;
     ideas.push(i); taken.push(i.phrase);
   }
   return { ideas, cap, left };
@@ -115,6 +95,6 @@ export function admit(c: TruthCard, phrase: string, existing: string[], b?: Serv
   if (!idea) return 'not_offered';
   if (existing.includes(phrase)) return 'exists';
   if (existing.length >= pageCap(c, b)) return 'limit';
-  if (b ? existing.some((e) => samePage(phrase, e)) : tooSimilar(phrase, existing)) return 'too_similar';
+  if (existing.some((e) => samePage(phrase, e))) return 'too_similar';
   return idea;
 }

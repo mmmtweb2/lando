@@ -7,11 +7,12 @@ import { suggestPhrases, validateSettings, cleanLabel } from '../src/services/se
 import { normalizeKit, renderKitHtml, renderKitText, stripUnsupportedNumbers } from '../src/services/seoContent';
 
 // ── phrases ──
-assert.deepEqual(suggestPhrases('אינסטלטור', ['חיפה']), [
-  'אינסטלטור בחיפה', 'אינסטלטור מומלץ בחיפה', 'שירותי אינסטלטור בחיפה', 'אינסטלטור באזור חיפה', 'איך בוחרים אינסטלטור בחיפה',
-]);
-assert.deepEqual(suggestPhrases('מוסך', ['חיפה', 'קריות']).slice(0, 3), ['מוסך בחיפה', 'מוסך בקריות', 'מוסך מומלץ בחיפה']);
-assert.equal(suggestPhrases('מוסך', ['א1', 'ב2', 'ג3']).length, 5, 'capped at 5');
+// README part 178: no more generic templates ("X מומלץ", "שירותי X", "X באזור", "איך בוחרים X"): the type in each area only
+assert.deepEqual(suggestPhrases('אינסטלטור', ['חיפה']), ['אינסטלטור בחיפה']);
+assert.deepEqual(suggestPhrases('מוסך', ['חיפה', 'קריות']), ['מוסך בחיפה', 'מוסך בקריות']);
+assert.deepEqual(suggestPhrases('מוסך', ['השרון']), ['מוסך בשרון'], 'a region with the article loses it after ב');
+assert.deepEqual(suggestPhrases('מוסך מומלץ', ['חיפה']), [], 'a generic type the customer typed is not turned into a page name');
+assert.ok(suggestPhrases('מוסך', ['א1', 'ב2', 'ג3', 'ד4', 'ה5', 'ו6']).length <= 5, 'capped at 5');
 
 // ── settings validation ──
 const ok = validateSettings({ businessType: 'אינסטלטור', serviceAreas: ['חיפה', 'חיפה', 'קריות'], phrases: ['אינסטלטור בחיפה'], facts: 'עובדים בסופ"ש' });
@@ -111,9 +112,9 @@ const req = (o: any) => ({ authEmail: 'a@b.co', params: {}, body: {}, ...o }) as
 const settings = { businessType: 'אינסטלטור', serviceAreas: ['חיפה'], phrases: ['אינסטלטור בחיפה'], facts: 'פעילים בחיפה' };
 
 (async () => {
-  let r = res(); suggest(req({ body: { businessType: 'מוסך', serviceAreas: ['חיפה'] } }), r);
-  assert.equal(r.body.phrases.length, 5);
-  r = res(); suggest(req({ body: { businessType: 'מוסך', serviceAreas: [] } }), r); assert.equal(r.code, 400);
+  let r = res(); await suggest(req({ body: { businessType: 'מוסך', serviceAreas: ['חיפה'] } }), r);
+  assert.deepEqual(r.body.phrases, ['מוסך בחיפה'], 'no business card: the type in the area, no generic variants');
+  r = res(); await suggest(req({ body: { businessType: 'מוסך', serviceAreas: [] } }), r); assert.equal(r.code, 400);
 
   r = res(); await savePlan(req({ params: { id: 'nope' }, body: settings }), r); assert.equal(r.code, 400);
   r = res(); await savePlan(req({ params: { id: B_OTHER }, body: settings }), r);

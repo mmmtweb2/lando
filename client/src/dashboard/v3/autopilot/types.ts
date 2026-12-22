@@ -70,8 +70,10 @@ export type AutoScreen = 'card' | 'automation';
 
 /** GET /api/seo/truth/phrases: the search-phrase pages that exist, what we offer next, and how many are left. */
 export interface PhrasePage { id: string; phrase: string | null; title: string | null; url: string }
-export interface PhraseIdea { phrase: string; service: string; area: string }
-export interface Phrases { hasPage: boolean; parentPublished: boolean; pages: PhrasePage[]; ideas: PhraseIdea[]; cap: number; left: number }
+/** `why` (README part 178): the fact that backs this page, shown under its name */
+export interface PhraseIdea { phrase: string; service: string; area: string; intent?: string; why?: string }
+/** `needDetails` (README part 178): services the owner offers but wrote too little about for a page of their own */
+export interface Phrases { hasPage: boolean; parentPublished: boolean; pages: PhrasePage[]; ideas: PhraseIdea[]; cap: number; left: number; needDetails?: Array<{ service: string }> }
 
 /** Clicks from the Google listing in the last 30 days (GET /api/seo/gbp/stats); null when Google has nothing to give. */
 export interface GoogleNumbers { calls: number; directions: number; /** times the listing was shown in Search and Maps; 0 when Google gave none */ impressions?: number }

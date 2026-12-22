@@ -356,6 +356,11 @@ export const SITE = {
     : `הצענו את הצירופים הכי מתאימים. אפשר עד ${n} עמודים נוספים, ונציע עוד כשתוסיפו שירות או אזור.`),
   limit: 'הגעתם למספר העמודים שמתאים לעסק שלכם. הוספת שירותים או אזורים בפרטי העסק פותחת עמודים נוספים.',
   noIdeas: 'אין כרגע עמודים להציע. הוספת שירותים או אזורים בפרטי העסק פותחת הצעות חדשות.',
+  // README part 178: a service the owner only named gets no page until they say something about it
+  needDetailsTitle: 'צריך עוד פרטים על השירות הזה',
+  needDetailsWhy: 'כדי שלכל עמוד יהיה תוכן משלו, ולא עוד עמוד כללי שגוגל מתעלם ממנו, כתבו כמה מילים על השירות: איך הוא נעשה, כמה זמן הוא לוקח ולמי הוא מתאים.',
+  addDetails: 'הוספת פרטים על השירות',
+  detailsHref: '/dashboard?area=business',
   noPagesYet: 'עוד לא הוספתם עמודים לחיפושים.',
   createPhrase: 'הוספת העמוד',
   creating: 'כותבים…',
@@ -366,6 +371,8 @@ export const SITE = {
   view: 'צפייה בעמוד',
   live: 'פתוח ללקוחות',
   ideaFor: (service: string, area: string) => `${service}, ${area}`,
+  /** why this page: the fact that backs it ("כתבתם מחיר לשירות הזה") */
+  ideaWhy: (why: string) => why,
   morePages: 'יצירת אתר נוסף',
   morePagesSub: 'לעסק אחר או לשירות נפרד. נרכש בנפרד.',
 };

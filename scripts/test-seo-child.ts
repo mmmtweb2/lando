@@ -40,7 +40,7 @@ assert.deepEqual(child.contact, parent.contact, 'contact is inherited');
 assert.equal(child.services_or_benefits[0].title, 'תיקון נזילות');
 assert.equal(parent.hero.title, 'שרברב דני', 'parent object not mutated');
 const noFaq = buildChildContent(parent, { ...text, faq: [] });
-assert.equal(noFaq.faq[0].question, 'ישן?', 'keeps parent FAQ when none generated');
+assert.deepEqual(noFaq.faq, [], 'README part 178: never the main page FAQ again on a search page (duplicate content)');
 
 assert.match(subSlugFromPhrase('אינסטלטור בחיפה'), /^[a-z0-9-]{3,40}$/);
 assert.match(subSlugFromPhrase('???'), /^page-[a-z0-9]+$/);

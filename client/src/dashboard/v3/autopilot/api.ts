@@ -87,7 +87,7 @@ export const serverApi: AutopilotApi = {
   },
   phrases: async () => {
     const b = await call<Partial<Phrases>>('/api/seo/truth/phrases');
-    return { hasPage: b.hasPage === true, parentPublished: b.parentPublished === true, pages: b.pages ?? [], ideas: b.ideas ?? [], cap: Number(b.cap) || 0, left: Number(b.left) || 0 };
+    return { hasPage: b.hasPage === true, parentPublished: b.parentPublished === true, pages: b.pages ?? [], ideas: b.ideas ?? [], cap: Number(b.cap) || 0, left: Number(b.left) || 0, needDetails: Array.isArray(b.needDetails) ? b.needDetails : [] };
   },
   createPhrase: async (phrase) => {
     const b = await call<{ page?: PhrasePage; parentPublished?: boolean }>('/api/seo/truth/phrases', 'POST', { phrase });

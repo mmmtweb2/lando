@@ -6,9 +6,10 @@
 import { Request, Response } from 'express';
 import { getOwnedBusiness, PlanStoreError } from '../services/seoPlanStore';
 import { cleanLabel } from '../services/seoPhrases';
-import { buildChildContent, generateChildText, MAX_CHILD_PAGES_PER_PARENT } from '../services/seoChildPage';
+import { buildChildContent, ChildQualityError, generateChildText, MAX_CHILD_PAGES_PER_PARENT } from '../services/seoChildPage';
+import { nameProblems } from '../services/phraseQuality';
 import {
-  childUrl, deleteChild, getOwnedParentPage, insertChild, linkLandingPage, listChildren,
+  childTexts, childUrl, deleteChild, getOwnedParentPage, insertChild, linkLandingPage, listChildren,
 } from '../services/seoChildStore';
 import { underKitLimit } from './seoContent.controller';
 
@@ -90,13 +91,22 @@ export async function createChildPage(req: Request, res: Response): Promise<void
     }
     if (!underKitLimit(email)) { res.status(429).json({ error: 'הגעתם למגבלת היצירה היומית.' }); return; }
 
+    // README part 178: an old saved phrase that is generic ("שירותי X", "X מומלץ") does not become a page
+    if (nameProblems(phrase).length) {
+      res.status(400).json({ error: 'הביטוי הזה כללי מדי ולא יביא חיפושים. בחרו שירות מסוים ואזור, למשל "פתיחת סתימות בחיפה".', code: 'generic_phrase' });
+      return;
+    }
     const area = [...b.service_areas].sort((x, y) => y.length - x.length).find(a => phrase.includes(a)) ?? b.service_areas[0];
     let generated;
     try {
       generated = await generateChildText(parent.ai_content, {
         businessName: parent.business_name, businessType: b.business_type, area, phrase, facts: b.facts ?? '',
-      });
+      }, { others: await childTexts(parent.id) });
     } catch (e) {
+      if (e instanceof ChildQualityError) {
+        res.status(422).json({ error: 'אין מספיק פרטים כדי לכתוב לביטוי הזה עמוד משלו. הוסיפו בתיאור העסק פרטים על השירות הזה ונסו שוב.', code: 'needs_details' });
+        return;
+      }
       console.error('[SEO] child text generation failed:', (e as Error).message);
       res.status(502).json({ error: 'יצירת הדף נכשלה. נסו שוב בעוד רגע.' });
       return;

@@ -62,6 +62,24 @@ export async function listChildren(parentId: string): Promise<ChildRow[]> {
   return (data ?? []) as unknown as ChildRow[];
 }
 
+/**
+ * The written text of the sibling search pages (about + FAQ answers): a new page must not repeat it
+ * (README part 178). Best effort: a failure gives [] and the page is still checked against its main page.
+ */
+export async function childTexts(parentId: string): Promise<string[]> {
+  try {
+    const { data, error } = await supabase
+      .from('landing_pages')
+      .select('about:ai_content->about->>content, faq:ai_content->faq')
+      .eq('parent_id', parentId);
+    if (error) return [];
+    return ((data ?? []) as Array<{ about?: unknown; faq?: unknown }>).flatMap((r) => [
+      typeof r.about === 'string' ? r.about : '',
+      ...(Array.isArray(r.faq) ? r.faq.map((f) => (f && typeof f === 'object' && typeof (f as { answer?: unknown }).answer === 'string' ? (f as { answer: string }).answer : '')) : []),
+    ]).filter(Boolean);
+  } catch { return []; }
+}
+
 export function childUrl(parent: Pick<ParentPage, 'subdomain'>, c: Pick<ChildRow, 'slug' | 'sub_slug'>): string {
   return canonicalUrl({ slug: c.slug, sub_slug: c.sub_slug }, parent.subdomain);
 }

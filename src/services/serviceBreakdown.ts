@@ -28,7 +28,7 @@ const GENERIC = new Set([
 ]);
 const PREFIX1 = /^[ובהלמכש](?=[א-ת]{3,})/;
 const PREFIX2 = /^(?:וה|וב|ול|ומ|שה|שב|של|מה|בה|לה|כש)(?=[א-ת]{3,})/;
-const fold = (w: string): string => (w.length > 4 ? w.replace(/(?:ים|ות|יות)$/, '') : w.length === 4 ? w.replace(/[הת]$/, '') : w).slice(0, 4);
+export const fold = (w: string): string => (w.length > 4 ? w.replace(/(?:ים|ות|יות)$/, '') : w.length === 4 ? w.replace(/[הת]$/, '') : w).slice(0, 4);
 
 /** The forms a word may take in comparison: as written, and without one or two Hebrew prefix letters. */
 function forms(w: string): string[] {
@@ -37,7 +37,7 @@ function forms(w: string): string[] {
   if (PREFIX2.test(w)) out.add(fold(w.replace(PREFIX2, '')));
   return [...out];
 }
-const sameWord = (a: string, b: string): boolean => { const fb = forms(b); return forms(a).some((f) => fb.includes(f)); };
+export const sameWord = (a: string, b: string): boolean => { const fb = forms(b); return forms(a).some((f) => fb.includes(f)); };
 
 /** The words of a name that say which service it is. */
 export function contentWords(s: string): string[] {
@@ -71,6 +71,10 @@ export interface LibField {
   match: string[];
   /** the field's umbrella words: the main page's topic, never a phrase page by itself */
   umbrella: string[];
+  /** how a searcher names the business itself ("רופא שיניים"): used only with an hours modifier ("רופא שיניים בשבת"), README part 178 */
+  pro?: string;
+  /** sub-services people search for as an emergency ("פתיחת סתימות דחוף"): only these may get "דחוף", and only when the facts say so */
+  urgent?: string[];
   items: LibItem[];
 }
 const it = (id: string, name: string, aliases: string[]): LibItem => ({ id, name, aliases });
@@ -79,7 +83,7 @@ const it = (id: string, name: string, aliases: string[]): LibItem => ({ id, name
 // "סתימות בכיורים" and must not evidence "התקנת כיורים".
 export const FIELDS: LibField[] = [
   {
-    id: 'brows', match: ['גבות', 'גבה', 'brows', 'eyebrow', 'eyebrows'],
+    id: 'brows', pro: 'מעצבת גבות', match: ['גבות', 'גבה', 'brows', 'eyebrow', 'eyebrows'],
     umbrella: ['עיצוב גבות', 'מעצבת גבות', 'מעצב גבות', 'גבות', 'סטודיו לגבות', 'טיפוח גבות', 'בר גבות'],
     items: [
       it('brow_lift', 'הרמת גבות (למינציה)', ['הרמת גבות', 'הרמת הגבות', 'למינציה', 'למינציית גבות', 'לימינציה', 'lamination']),
@@ -93,7 +97,7 @@ export const FIELDS: LibField[] = [
     ],
   },
   {
-    id: 'dental', match: ['שיניים', 'רופא שיניים', 'רופאת שיניים', 'מרפאת שיניים', 'dentist', 'dental', 'אורתודונט', 'אורתודונטיה'],
+    id: 'dental', pro: 'רופא שיניים', match: ['שיניים', 'רופא שיניים', 'רופאת שיניים', 'מרפאת שיניים', 'dentist', 'dental', 'אורתודונט', 'אורתודונטיה'],
     umbrella: ['רפואת שיניים', 'רופא שיניים', 'רופאת שיניים', 'מרפאת שיניים', 'טיפולי שיניים', 'טיפול שיניים', 'שיניים', 'רפואת שיניים כללית'],
     items: [
       it('whitening', 'הלבנת שיניים', ['הלבנת שיניים', 'הלבנה', 'הלבנות']),
@@ -109,7 +113,7 @@ export const FIELDS: LibField[] = [
     ],
   },
   {
-    id: 'plumbing', match: ['אינסטלטור', 'אינסטלציה', 'שרברב', 'plumber', 'plumbing'],
+    id: 'plumbing', pro: 'אינסטלטור', urgent: ['unclog'], match: ['אינסטלטור', 'אינסטלציה', 'שרברב', 'plumber', 'plumbing'],
     umbrella: ['אינסטלציה', 'אינסטלטור', 'אינסטלציה כללית', 'שרברב', 'שרברבות', 'עבודות אינסטלציה'],
     items: [
       it('unclog', 'פתיחת סתימות', ['סתימה', 'סתימות', 'פתיחת סתימות']),
@@ -123,7 +127,7 @@ export const FIELDS: LibField[] = [
     ],
   },
   {
-    id: 'electric', match: ['חשמלאי', 'חשמל', 'electrician'],
+    id: 'electric', pro: 'חשמלאי', urgent: ['fault'], match: ['חשמלאי', 'חשמל', 'electrician'],
     umbrella: ['חשמלאי', 'חשמל', 'עבודות חשמל', 'חשמלאי מוסמך', 'שירותי חשמל'],
     items: [
       it('panel', 'החלפת לוח חשמל', ['לוח חשמל', 'לוחות חשמל', 'לוח']),
@@ -135,7 +139,7 @@ export const FIELDS: LibField[] = [
     ],
   },
   {
-    id: 'hair', match: ['מספרה', 'ספר', 'עיצוב שיער', 'מעצב שיער', 'מעצבת שיער', 'hair', 'barber'],
+    id: 'hair', pro: 'מספרה', match: ['מספרה', 'ספר', 'עיצוב שיער', 'מעצב שיער', 'מעצבת שיער', 'hair', 'barber'],
     umbrella: ['מספרה', 'עיצוב שיער', 'תספורת', 'תספורות', 'שיער', 'ספר', 'מעצב שיער', 'מעצבת שיער'],
     items: [
       it('color', 'צבע לשיער', ['צבע', 'צביעה', 'צביעת שיער']),
@@ -147,7 +151,7 @@ export const FIELDS: LibField[] = [
     ],
   },
   {
-    id: 'nails', match: ['ציפורניים', 'ציפורן', 'מניקור', 'nails', 'manicure'],
+    id: 'nails', pro: 'מניקוריסטית', match: ['ציפורניים', 'ציפורן', 'מניקור', 'nails', 'manicure'],
     umbrella: ['ציפורניים', 'עיצוב ציפורניים', 'מניקוריסטית', 'טיפוח ציפורניים'],
     items: [
       it('gel', 'לק ג\'ל', ['לק ג\'ל', 'לק גל', 'ג\'ל', 'gel']),
@@ -159,7 +163,7 @@ export const FIELDS: LibField[] = [
     ],
   },
   {
-    id: 'ac', match: ['מזגן', 'מזגנים', 'מיזוג', 'מיזוג אוויר', 'טכנאי מזגנים'],
+    id: 'ac', pro: 'טכנאי מזגנים', urgent: ['repair'], match: ['מזגן', 'מזגנים', 'מיזוג', 'מיזוג אוויר', 'טכנאי מזגנים'],
     umbrella: ['מיזוג אוויר', 'מזגנים', 'מזגן', 'טכנאי מזגנים', 'מיזוג'],
     items: [
       it('install', 'התקנת מזגנים', ['התקנת מזגן', 'התקנת מזגנים', 'התקנה', 'התקנות']),
@@ -171,7 +175,7 @@ export const FIELDS: LibField[] = [
     ],
   },
   {
-    id: 'cosmetics', match: ['קוסמטיקה', 'קוסמטיקאית', 'קוסמטיקאי', 'טיפולי פנים', 'cosmetic', 'cosmetics'],
+    id: 'cosmetics', pro: 'קוסמטיקאית', match: ['קוסמטיקה', 'קוסמטיקאית', 'קוסמטיקאי', 'טיפולי פנים', 'cosmetic', 'cosmetics'],
     umbrella: ['קוסמטיקה', 'טיפולי פנים', 'טיפול פנים', 'קוסמטיקאית', 'טיפוח'],
     items: [
       it('acne', 'טיפול באקנה', ['אקנה', 'פצעונים']),
