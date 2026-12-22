@@ -12,6 +12,8 @@ import { placeMatch } from '../services/gbpPlaceMatch';
 import { afterLocationChosen, ensureBusinessFromLocation, onLocationSwitched } from '../services/locationChange';
 import { PlacesError, fetchPlace } from '../services/places.service';
 import { cachedDiscovery } from '../services/gbpLocationCache';
+import { actingAccount } from '../middleware/actingAccount';
+import { audit, isActiveMember } from '../services/teamAccess.service';
 
 // Stage 6.3: the customer connects their own Google account so the dashboard can show the numbers
 // of their Business Profile. Off unless GBP_CONNECT_ENABLED=true and the settings are valid.
@@ -77,7 +79,10 @@ export async function start(req: Request, res: Response): Promise<void> {
   res.cookie(GBP_NONCE_COOKIE, nonce, { ...nonceCookieOpts(), maxAge: NONCE_TTL_MS });
   // ?switch=1 ("חיבור עם חשבון גוגל אחר", README part 172): Google shows its account chooser first.
   // Same scope, same token handling; only the screen the customer sees at Google differs.
-  const url = authUrl(cfg, signState(email, cfg.stateKey, Date.now(), NONCE_TTL_MS, nonce));
+  // README part 181: a team member may connect the owner's listing. The signed state names the account (email)
+  // and the member (act); the callback saves on the account only if that membership is still active then.
+  const { actorEmail } = actingAccount(req);
+  const url = authUrl(cfg, signState(email, cfg.stateKey, Date.now(), NONCE_TTL_MS, nonce, actorEmail));
   res.json({ url: req.query.switch === '1' ? url.replace('prompt=consent', 'prompt=select_account+consent') : url });
 }
 
@@ -102,8 +107,15 @@ export async function callback(req: Request, res: Response): Promise<void> {
   }
   if (!markStateUsed(st.n)) { console.warn('[GBP] callback refused: state already used'); to('error'); return; }
   try {
+    // README part 181: started by a team member: the membership must still be active NOW (revoked meanwhile = refused).
+    if (st.act && !(await isActiveMember(st.email, st.act))) {
+      console.warn('[GBP] callback refused: the member who started it is no longer an active member of the account');
+      to('error');
+      return;
+    }
     const { refreshToken, scope } = await exchangeCode(code, cfg);
     await saveConnection(st.email, encryptToken(refreshToken, cfg.key), scope);
+    if (st.act) void audit(st.email, st.act, 'GET /api/seo/gbp/oauth/callback', null);
     to('ok');
   } catch (e) {
     console.error('[GBP] connect failed:', e instanceof Error ? `${e.name}: ${e.message}` : 'unknown');

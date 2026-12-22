@@ -26,7 +26,7 @@ export interface RowDef {
   group?: string;
   /** which product's accounts see it */
   products: Product[];
-  /** a team member does not get it (owner-only actions: billing, delete, connect Google) */
+  /** a team member does not get it (owner-only: billing and payments, account deletion; README part 181) */
   ownerOnly?: boolean;
   /** parity.json ids this row carries */
   caps: string[];
@@ -82,10 +82,10 @@ export const ROWS: RowDef[] = [
   { id: 'home.ctx.listings', tab: 'home', label: 'עדכון הפרטים ב-Waze ובמקומות נוספים', desc: 'שיניתם פרטים. כדאי לעדכן גם שם', opens: 'screen', place: 'context', products: SEO, caps: [] },
   // GX-08 (README part 177): a subscriber with no Google listing yet: a short guide, and the details by hand meanwhile
   {
-    id: 'home.nocard', tab: 'home', label: 'אין לכם כרטיס בגוגל?', desc: 'איך פותחים אחד, ומה אפשר לעשות כבר היום', opens: 'sheet', place: 'context', products: SEO, ownerOnly: true, caps: ['GX-08'],
+    id: 'home.nocard', tab: 'home', label: 'אין לכם כרטיס בגוגל?', desc: 'איך פותחים אחד, ומה אפשר לעשות כבר היום', opens: 'sheet', place: 'context', products: SEO, caps: ['GX-08'],
     help: 'גוגל דורשת שבעלי העסק יפתחו את הכרטיס ויאמתו אותו בעצמם, וזה יכול לקחת כמה ימים. בינתיים אפשר לכתוב כאן את פרטי העסק, ו-Pagey ייצור את האתר כבר עכשיו.',
   },
-  { id: 'home.manual', tab: 'home', label: 'כתיבת פרטי העסק ידנית', desc: 'שם, טלפון, שירותים ושעות. מהם Pagey יוצר את האתר', opens: 'sheet', place: 'context', products: SEO, ownerOnly: true, caps: ['GX-08', 'V4-05'] },
+  { id: 'home.manual', tab: 'home', label: 'כתיבת פרטי העסק ידנית', desc: 'שם, טלפון, שירותים ושעות. מהם Pagey יוצר את האתר', opens: 'sheet', place: 'context', products: SEO, caps: ['GX-08', 'V4-05'] },
   { id: 'home.ctx.rating', tab: 'home', label: 'דירוג Pagey', desc: 'פעם אחת, אם תרצו', opens: 'inline', place: 'context', products: BOTH, caps: ['P67'] },
 
   // ── האתר שלי ────────────────────────────────────────────────────────────────────────
@@ -96,7 +96,7 @@ export const ROWS: RowDef[] = [
   { id: 'site.share', tab: 'site', label: 'שיתוף האתר', desc: 'שליחת הקישור בוואטסאפ, באינסטגרם או בכל מקום', opens: 'sheet', place: 'header', products: BOTH, caps: ['P51'] },
   { id: 'site.ctx.publish', tab: 'site', label: 'פרסום האתר', desc: 'האתר נפתח ללקוחות', opens: 'action', place: 'context', products: BOTH, ownerOnly: true, caps: ['P34'] },
   {
-    id: 'site.ctx.create', tab: 'site', label: 'יצירת האתר שלי', desc: 'Pagey כותב אותו מפרטי העסק, בערך דקה. עוד לא יפורסם', opens: 'action', place: 'context', products: BOTH, ownerOnly: true, caps: ['P33', 'GX-19'],
+    id: 'site.ctx.create', tab: 'site', label: 'יצירת האתר שלי', desc: 'Pagey כותב אותו מפרטי העסק, בערך דקה. עוד לא יפורסם', opens: 'action', place: 'context', products: BOTH, caps: ['P33', 'GX-19'],
     help: 'האתר כלול במנוי. Pagey כותב אותו מהפרטים שאישרתם, ואתם קוראים ומתקנים לפני שהוא נפתח ללקוחות. שום דבר לא מתפרסם ואין חיוב עד שתלחצו "פרסום".',
   },
   {
@@ -104,7 +104,7 @@ export const ROWS: RowDef[] = [
     help: 'חידוש הוא תשלום חד-פעמי, בלי חיוב אוטומטי. אם לא תחדשו, האתר יוסתר מלקוחות, והתוכן והפניות יישמרו 12 חודשים.',
   },
   { id: 'site.ctx.frozen', tab: 'site', label: 'חידוש המנוי', desc: 'האתר מוסתר כי המנוי לא פעיל. התוכן שמור', opens: 'screen', place: 'context', products: SEO, ownerOnly: true, caps: [] },
-  { id: 'site.ctx.draftclock', tab: 'site', label: 'עוד לא פורסם', desc: 'אם לא יהיה בו שינוי. "להשאיר", או כל שמירה בעריכה, מתחילים את הספירה מחדש', opens: 'action', place: 'context', products: BOTH, ownerOnly: true, caps: ['GX-06'] },
+  { id: 'site.ctx.draftclock', tab: 'site', label: 'עוד לא פורסם', desc: 'אם לא יהיה בו שינוי. "להשאיר", או כל שמירה בעריכה, מתחילים את הספירה מחדש', opens: 'action', place: 'context', products: BOTH, caps: ['GX-06'] },
   { id: 'site.colors', tab: 'site', label: 'צבעים', desc: 'ערכות מוכנות, או צבע לפי הלוגו', opens: 'sheet', place: 'main', products: BOTH, caps: ['P38'] },
   {
     id: 'site.hero', tab: 'site', label: 'תמונה ראשית', desc: 'העלאה מהטלפון, חיתוך, או ש-Pagey יכין תמונה', opens: 'editor', place: 'main', products: BOTH, caps: ['P41'],
@@ -145,27 +145,27 @@ export const ROWS: RowDef[] = [
   },
   { id: 'site.contentkits', tab: 'site', label: 'טקסטים לאתר אחר שלכם', desc: 'ביטויי חיפוש, כותרות ותיאורים מוכנים להעתקה לאתר שלא נבנה ב-Pagey', opens: 'screen', place: 'more', group: 'חשיפה בגוגל', products: SEO, caps: ['P47'] },
   {
-    id: 'site.linkbusiness', tab: 'site', label: 'זה האתר של העסק', desc: 'לחבר אתר קיים לכרטיס בגוגל: ביקורות, פרטים ותמונות עוברים לבד', opens: 'sheet', place: 'more', group: 'האתר והחשבון', products: SEO, ownerOnly: true, caps: ['GX-07'],
+    id: 'site.linkbusiness', tab: 'site', label: 'זה האתר של העסק', desc: 'לחבר אתר קיים לכרטיס בגוגל: ביקורות, פרטים ותמונות עוברים לבד', opens: 'sheet', place: 'more', group: 'האתר והחשבון', products: SEO, caps: ['GX-07'],
     help: 'לכל עסק יש אתר אחד שמחובר לכרטיס בגוגל. בו מופיעים הביקורות מגוגל והטלפון והשעות מהכרטיס, ואותו מציעים לכפתור "אתר" בגוגל. אתרים אחרים שלכם לא משתנים.',
   },
   { id: 'site.newsite', tab: 'site', label: 'יצירת אתר נוסף', desc: 'לעסק אחר או לשירות נפרד. נרכש בנפרד', opens: 'external', place: 'more', group: 'האתר והחשבון', products: BOTH, ownerOnly: true, caps: ['P35'] },
   {
-    id: 'site.hide', tab: 'site', label: 'הסתרת האתר מלקוחות', desc: 'האתר נשאר שמור, ואפשר להחזיר אותו בלחיצה', opens: 'sheet', place: 'more', group: 'האתר והחשבון', products: BOTH, ownerOnly: true, caps: ['GX-24'],
+    id: 'site.hide', tab: 'site', label: 'הסתרת האתר מלקוחות', desc: 'האתר נשאר שמור, ואפשר להחזיר אותו בלחיצה', opens: 'sheet', place: 'more', group: 'האתר והחשבון', products: BOTH, caps: ['GX-24'],
     help: 'מי שייכנס לאתר יראה "האתר בהפסקה קצרה" עם הטלפון שלכם. זה לא ביטול ולא שינוי בתשלום, והתוכן והפניות נשמרים.',
   },
   { id: 'site.optout', tab: 'site', label: 'לא לחדש את האתר', desc: 'האתר יוסתר בסוף השנה. התוכן נשמר 12 חודשים', opens: 'action', place: 'more', group: 'האתר והחשבון', products: PAGES, ownerOnly: true, caps: ['P49'] },
   { id: 'site.whitelabel', tab: 'site', label: 'הסרת "נוצר ב-Pagey"', desc: 'תשלום חד-פעמי. השורה בתחתית האתר נעלמת', opens: 'screen', place: 'more', group: 'האתר והחשבון', products: PAGES, ownerOnly: true, caps: [] },
-  { id: 'site.delete', tab: 'site', label: 'מחיקת האתר', desc: 'מוחק את האתר ואת הפניות שלו. אי אפשר לבטל', opens: 'action', place: 'more', group: 'האתר והחשבון', products: PAGES, ownerOnly: true, caps: ['P50'] },
+  { id: 'site.delete', tab: 'site', label: 'מחיקת האתר', desc: 'מוחק את האתר ואת הפניות שלו. אי אפשר לבטל', opens: 'action', place: 'more', group: 'האתר והחשבון', products: PAGES, caps: ['P50'] },
 
   // ── גוגל ────────────────────────────────────────────────────────────────────────────
   { id: 'google.header', tab: 'google', label: 'צפייה בכרטיס בגוגל', desc: 'הכרטיס בגוגל, ומתי בדקנו אותו', opens: 'external', place: 'header', products: SEO, caps: [] },
-  { id: 'google.ctx.reconnect', tab: 'google', label: 'חיבור הכרטיס בגוגל מחדש', desc: 'בלי חיבור Pagey לא יכול לפרסם ולענות', opens: 'screen', place: 'context', products: SEO, ownerOnly: true, caps: ['P02'] },
+  { id: 'google.ctx.reconnect', tab: 'google', label: 'חיבור הכרטיס בגוגל מחדש', desc: 'בלי חיבור Pagey לא יכול לפרסם ולענות', opens: 'screen', place: 'context', products: SEO, caps: ['P02'] },
   { id: 'google.ctx.changed', tab: 'google', label: 'שונה בגוגל', desc: 'להשאיר את מה שבגוגל, או להחזיר את מה שהיה כאן', opens: 'sheet', place: 'context', products: SEO, caps: ['P10'] },
   { id: 'google.ctx.syncoff', tab: 'google', label: 'השינויים נשמרים כאן', desc: 'בקרוב הם יעברו לגוגל לבד', opens: 'inline', place: 'context', products: SEO, caps: [] },
   { id: 'google.ctx.approve', tab: 'google', label: 'אישור פרטי העסק', desc: 'כ-5 דקות. עד האישור שום דבר לא מתפרסם', opens: 'screen', place: 'context', products: SEO, caps: ['P06'] },
   // GX-08 (README part 177): details typed in by hand, no listing connected yet
-  { id: 'google.ctx.manual', tab: 'google', label: 'חיבור הכרטיס בגוגל', desc: 'הפרטים שכתבתם שמורים. אחרי החיבור Pagey יתחיל לפרסם', opens: 'screen', place: 'context', products: SEO, ownerOnly: true, caps: ['GX-08'] },
-  { id: 'google.manual.edit', tab: 'google', label: 'עריכת פרטי העסק', desc: 'הפרטים שכתבתם ידנית, עד שהכרטיס בגוגל יחובר', opens: 'sheet', place: 'context', products: SEO, ownerOnly: true, caps: ['GX-08'] },
+  { id: 'google.ctx.manual', tab: 'google', label: 'חיבור הכרטיס בגוגל', desc: 'הפרטים שכתבתם שמורים. אחרי החיבור Pagey יתחיל לפרסם', opens: 'screen', place: 'context', products: SEO, caps: ['GX-08'] },
+  { id: 'google.manual.edit', tab: 'google', label: 'עריכת פרטי העסק', desc: 'הפרטים שכתבתם ידנית, עד שהכרטיס בגוגל יחובר', opens: 'sheet', place: 'context', products: SEO, caps: ['GX-08'] },
   {
     id: 'google.nocard', tab: 'google', label: 'פתיחת כרטיס בגוגל', desc: 'מדריך קצר: איך פותחים, ומה לצפות באימות', opens: 'sheet', place: 'context', products: SEO, caps: ['P05'],
     help: 'הכרטיס בגוגל הוא מה שמופיע בחיפוש ובמפות. פותחים אותו בחינם באתר של גוגל, וגוגל מאמתת שהעסק שלכם. האימות לוקח בדרך כלל כמה ימים.',
@@ -225,14 +225,14 @@ export const ROWS: RowDef[] = [
     help: 'אחרי ניתוק Pagey לא יפרסם פוסטים ולא יענה לביקורות. הפרטים, האתר והפניות נשמרים.', helpName: 'ניתוק הכרטיס בגוגל',
   },
   // inside "החיבור לגוגל" (README part 177): one row per choice, each with what it does
-  { id: 'google.conn.reconnect', tab: 'google', label: 'חיבור הכרטיס בגוגל מחדש', desc: 'כשהחיבור פג או בוטל. הפרטים והאתר נשמרים', opens: 'action', place: 'more', group: 'החיבור', products: SEO, ownerOnly: true, caps: [] },
-  { id: 'google.conn.switchbiz', tab: 'google', label: 'החלפת הכרטיס', desc: 'כשבחשבון הגוגל יש יותר מעסק אחד', opens: 'sheet', place: 'more', group: 'החיבור', products: SEO, ownerOnly: true, caps: [] },
+  { id: 'google.conn.reconnect', tab: 'google', label: 'חיבור הכרטיס בגוגל מחדש', desc: 'כשהחיבור פג או בוטל. הפרטים והאתר נשמרים', opens: 'action', place: 'more', group: 'החיבור', products: SEO, caps: [] },
+  { id: 'google.conn.switchbiz', tab: 'google', label: 'החלפת הכרטיס', desc: 'כשבחשבון הגוגל יש יותר מעסק אחד', opens: 'sheet', place: 'more', group: 'החיבור', products: SEO, caps: [] },
   {
-    id: 'google.conn.switchaccount', tab: 'google', label: 'חיבור עם חשבון גוגל אחר', desc: 'כשהכרטיס מנוהל מחשבון גוגל אחר', opens: 'sheet', place: 'more', group: 'החיבור', products: SEO, ownerOnly: true, caps: [],
+    id: 'google.conn.switchaccount', tab: 'google', label: 'חיבור עם חשבון גוגל אחר', desc: 'כשהכרטיס מנוהל מחשבון גוגל אחר', opens: 'sheet', place: 'more', group: 'החיבור', products: SEO, caps: [],
     help: 'קודם מנתקים את החשבון הנוכחי, ואז גוגל מבקשת לבחור חשבון. אם תבחרו כרטיס של עסק אחר, תעברו על פרטי העסק ותאשרו אותם שוב לפני שמשהו מתפרסם.',
   },
   {
-    id: 'google.conn.disconnect', tab: 'google', label: 'ניתוק הכרטיס בגוגל', desc: 'Pagey יפסיק לפרסם ולענות. הפרטים, האתר והפניות נשמרים', opens: 'sheet', place: 'more', group: 'החיבור', products: SEO, ownerOnly: true, caps: [],
+    id: 'google.conn.disconnect', tab: 'google', label: 'ניתוק הכרטיס בגוגל', desc: 'Pagey יפסיק לפרסם ולענות. הפרטים, האתר והפניות נשמרים', opens: 'sheet', place: 'more', group: 'החיבור', products: SEO, caps: [],
     help: 'אחרי ניתוק Pagey לא יפרסם פוסטים ולא יענה לביקורות, וההרשאה שנתתם לגוגל מבוטלת. אפשר לחבר שוב בכל רגע.', helpName: 'ניתוק הכרטיס בגוגל',
   },
   { id: 'google.offer.what', tab: 'google', label: 'מה כולל הקידום בגוגל', desc: 'פוסטים, תשובות לביקורות והכרטיס בגוגל. מנוי נפרד', opens: 'screen', place: 'main', products: PAGES, caps: [] },
@@ -246,7 +246,7 @@ export const ROWS: RowDef[] = [
   },
   { id: 'reviews.ctx.bulk', tab: 'reviews', label: 'אישור כל התשובות לביקורות הטובות', desc: 'תשובות מוכנות לביקורות של 4-5 כוכבים. קראו לפני האישור', opens: 'action', place: 'context', products: SEO, caps: [] },
   {
-    id: 'reviews.ctx.copyonly', tab: 'reviews', label: 'חיבור הכרטיס בגוגל', desc: 'בינתיים מעתיקים כל תשובה ומדביקים אותה בגוגל', opens: 'screen', place: 'context', products: SEO, ownerOnly: true, caps: [],
+    id: 'reviews.ctx.copyonly', tab: 'reviews', label: 'חיבור הכרטיס בגוגל', desc: 'בינתיים מעתיקים כל תשובה ומדביקים אותה בגוגל', opens: 'screen', place: 'context', products: SEO, caps: [],
     help: 'כשהכרטיס מחובר וגוגל פותחת לנו פרסום, תשובה שתאשרו עולה לגוגל ישר מכאן. עד אז Pagey מכין את התשובה, ואתם מדביקים אותה בכרטיס בגוגל.', helpName: 'העתקה במקום פרסום',
   },
   {

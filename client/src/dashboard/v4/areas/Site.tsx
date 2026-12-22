@@ -202,7 +202,7 @@ export default function SiteArea() {
       <Rows key="create"><Row id="site.ctx.create" icon={Plus} href="/create" label="יצירת אתר חדש" desc="Pagey כותב ומעצב אתר מתשובות קצרות שלכם" strong /></Rows>,
     );
   }
-  if (site && site.status === 'draft' && !isIncluded && !member) {
+  if (site && site.status === 'draft' && !isIncluded) {
     // GX-06 (README part 175): the server's date (`delete_at` of GET /api/landing/my-pages). null = this site is
     // kept (an account with the promotion product): no date, no countdown. "להשאיר" restarts the clock
     // (POST /api/landing/:id/keep), and so does every save in the editor.
@@ -221,7 +221,8 @@ export default function SiteArea() {
             label={`עוד לא פורסם · יימחק ב-${dateHe(at)}`} desc={row('site.ctx.draftclock').desc}
             pill={{ tone: soon ? 'bad' : 'warn', text: keeping ? 'שומרים…' : 'להשאיר' }} />
         )}
-        <Row id="site.ctx.publish" icon={Globe} href={ed()} label="פרסום האתר" desc="הפרסום נעשה מתוך האתר עצמו, מהיתרה שלכם או בתשלום" strong />
+        {/* publishing a page outside the subscription goes through credits or a payment: the owner's (README part 181) */}
+        {!member && <Row id="site.ctx.publish" icon={Globe} href={ed()} label="פרסום האתר" desc="הפרסום נעשה מתוך האתר עצמו, מהיתרה שלכם או בתשלום" strong />}
       </Rows>,
     );
   }
@@ -237,7 +238,7 @@ export default function SiteArea() {
   }
 
   // README part 176: the owner hid the site: the way back is the first thing on the screen
-  if (site && site.paused_at && site.status !== 'frozen' && !member) {
+  if (site && site.paused_at && site.status !== 'frozen') {
     ctxRows.unshift(
       <Rows key="paused">
         <Row id="site.hide" icon={Eye} strong disabled={pausing} label="החזרת האתר ללקוחות" desc="האתר מוסתר מלקוחות. לקוחות רואים עכשיו &quot;האתר בהפסקה קצרה&quot; עם הטלפון שלכם"

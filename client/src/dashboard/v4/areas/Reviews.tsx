@@ -12,6 +12,7 @@ import { CATCHUP, KIT } from '../../v3/autopilotCopy';
 import { relTime } from '../../v3/autopilot/format';
 import { type CatchupStatus, loadCatchupStatus } from '../../v3/autopilot/catchupStatus';
 import { useV4 } from '../DashboardV4';
+import { MEMBER_DENIED, isMemberDenied } from '../../../lib/actingAccount';
 import { row, shows } from '../ia';
 import { editorHref } from '../routing';
 import { MoreOptions, Row, Rows, Screen, SecH, Sheet, useToast } from '../ui';
@@ -65,6 +66,14 @@ function CatchupRow({ seo, onDrafted }: { seo: SeoData; onDrafted: () => void })
     return () => { live = false; };
   }, [fetcher, tick]);
   if (!s) return null;
+  if (s.denied) {
+    return (
+      <div className="v4-card v4-banner" data-row="reviews.ctx.catchup">
+        <h2><MessageSquareReply size={20} aria-hidden />{row('reviews.ctx.catchup').label}</h2>
+        <p>{MEMBER_DENIED}</p>
+      </div>
+    );
+  }
   if (s.failed) {
     return (
       <div className="v4-card v4-banner" data-tone="warn" role="alert" data-row="reviews.ctx.catchup">
@@ -83,7 +92,7 @@ function CatchupRow({ seo, onDrafted }: { seo: SeoData; onDrafted: () => void })
     try {
       const r = await fetcher('/api/seo/review-catchup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const b = await r.json().catch(() => ({})) as { drafted?: number; error?: string };
-      if (!r.ok) { toast(b.error ?? CATCHUP.failed); return; }
+      if (!r.ok) { toast(isMemberDenied(r.status, b) ? MEMBER_DENIED : b.error ?? CATCHUP.failed); return; }
       toast(CATCHUP.done(b.drafted ?? 0));
       onDrafted();
       setTick((t) => t + 1);

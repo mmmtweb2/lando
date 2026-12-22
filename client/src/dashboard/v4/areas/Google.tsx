@@ -16,7 +16,6 @@ import { hoursLines, relTime } from '../../v3/autopilot/format';
 import { STATUS_LABEL } from '../../v3/autopilot/profileCopy';
 import type { FieldKey, FieldStatus } from '../../v3/autopilot/profileTypes';
 import { authFetch } from '../../../lib/api';
-import { Notice } from '../../v3/autopilot/bits';
 import { useV4 } from '../DashboardV4';
 import { row, shows } from '../ia';
 import { Group, MoreOptions, Row, Rows, Screen, Sheet, useToast, type Tone } from '../ui';
@@ -94,8 +93,8 @@ export default function GoogleArea() {
       <div className="v4-google v4-narrow">
         <p className="v4-sub">הפרטים שכתבתם שמורים, והאתר יכול לצאת מהם כבר עכשיו. פוסטים ותשובות לביקורות יתחילו אחרי שהכרטיס בגוגל יחובר.</p>
         <Rows>
-          {!member && <Row id="google.ctx.manual" icon={PlugZap} strong onClick={() => go({ tab: 'google', screen: 'connection' })} />}
-          {!member && <Row id="google.manual.edit" icon={NotebookPen} onClick={() => setSheet('manual')} />}
+          {<Row id="google.ctx.manual" icon={PlugZap} strong onClick={() => go({ tab: 'google', screen: 'connection' })} />}
+          {<Row id="google.manual.edit" icon={NotebookPen} onClick={() => setSheet('manual')} />}
           <Row id="google.nocard" icon={Info} onClick={() => setSheet('nocard')} />
         </Rows>
         <Sheet open={sheet === 'manual'} title={row('google.manual.edit').label} onClose={() => setSheet(null)}><ManualForm seo={seo} onSaved={() => setSheet(null)} /></Sheet>
@@ -144,7 +143,6 @@ export default function GoogleArea() {
 
       <div className="v4-ctx">
         {lost && show('google.ctx.reconnect') && <Rows><Row id="google.ctx.reconnect" icon={Link2Off} strong onClick={() => go({ tab: 'google', screen: 'connection' })} /></Rows>}
-        {lost && member && <Notice kind="info">החיבור לכרטיס בגוגל נותק. רק בעלי החשבון יכולים לחבר אותו מחדש.</Notice>}
         {!approved && (
           <Rows><Row id="google.ctx.approve" icon={NotebookPen} strong onClick={() => go({ tab: 'google', screen: 'approve' })} /></Rows>
         )}

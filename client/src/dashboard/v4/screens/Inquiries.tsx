@@ -64,7 +64,7 @@ function LeadRow({ l }: { l: V4Lead }) {
 }
 
 export default function Inquiries() {
-  const { leads, leadsSummary, leadsFailed, reloadLeads, go, product, site, member } = useV4();
+  const { leads, leadsSummary, leadsFailed, reloadLeads, go, product, site } = useV4();
   const [only, setOnly] = useState<'all' | 'new'>('all');
   const r = row('more.inquiries');
   const list = useMemo(() => (leads ?? []).filter((l) => only === 'all' || isNewLead(l)), [leads, only]);
@@ -110,7 +110,7 @@ export default function Inquiries() {
                 <span className="v4-grow"><span className="v4-t">הורדת הרשימה לאקסל</span><span className="v4-s">כל הפניות, עם שם, טלפון, מתי ומאיזה אתר</span></span>
               </button>
             </li>
-            {product === 'seo' && !member && <Row id="site.external" icon={Code2} onClick={() => go({ tab: 'site', screen: 'external' })} />}
+            {product === 'seo' && <Row id="site.external" icon={Code2} onClick={() => go({ tab: 'site', screen: 'external' })} />}
           </ul>
           {fresh > 0 && <p className="v4-sub v4-mt"><Pill tone="info">{fresh} חדשות</Pill> פנייה נחשבת "חדשה" שבוע מרגע שהגיעה, או עד שתסמנו "חזרתי ללקוח".</p>}
         </MoreOptions>

@@ -6,8 +6,9 @@
 //   - ONE thing left for the owner (reconnect Google, approve drafts, reply to an inquiry, send a review link…)
 //   - the character's mood, picked by the state
 //
-// A team member (README part 154) never gets an owner-only action (connecting Google, creating or publishing a
-// page): the note says that the owner does it, and offers no button.
+// A team member (README part 154) never gets an owner-only action: since README part 181 that is only creating a
+// page from /create and publishing one outside the subscription (credits or a payment). Connecting Google is
+// theirs too. For those two the note says that the owner does it, and offers no button.
 
 import type { Activity, Automation, GbpStatus, Post } from '../v3/autopilot/types';
 import { leadCounts } from '../v4/leads';
@@ -143,9 +144,6 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
   // Before the approval: the hello. Nothing was done yet, so nothing is claimed.
   if (d.details === 'pending') {
     const notConnected = !!d.gbp && d.gbp.enabled && !d.gbp.connected;
-    if (notConnected && d.member) {
-      return { state: 'new', mood: 'waving', lead: 'היי, אני Pagey. אני מוכן להתחיל לעבוד בשביל העסק בגוגל.', done: [], ask: null, tail: 'קודם צריך לחבר את הכרטיס בגוגל, ואת זה עושים בעלי החשבון.' };
-    }
     return {
       state: 'new', mood: 'waving', lead: 'היי, אני Pagey. אני מוכן להתחיל לעבוד בשבילכם בגוגל.', done: [],
       ask: notConnected
@@ -170,8 +168,7 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
   let ask: NoteAsk | null = null;
   let tail: string | null = null;
   if (lost) {
-    if (d.member) tail = 'החיבור לכרטיס בגוגל נותק. רק בעלי החשבון יכולים לחבר אותו מחדש.';
-    else ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק, ובלי חיבור אני לא יכול לפרסם.', cta: 'חיבור הכרטיס בגוגל מחדש' };
+    ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק, ובלי חיבור אני לא יכול לפרסם.', cta: 'חיבור הכרטיס בגוגל מחדש' };
   } else if (paused) {
     ask = { id: 'resume', text: 'הפוסטים והתשובות לביקורות כבויים בהגדרות.', cta: 'הפעלת הפוסטים והתשובות' };
   }
@@ -222,8 +219,7 @@ function legacyNote(d: PromoNoteInput): PageyNote {
   let ask: NoteAsk | null = null;
   let tail: string | null = null;
   if (lost) {
-    if (d.member) tail = 'החיבור לכרטיס בגוגל נותק. רק בעלי החשבון יכולים לחבר אותו מחדש.';
-    else ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק. כדאי לחבר אותו מחדש.', cta: 'חיבור הכרטיס בגוגל מחדש' };
+    ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק. כדאי לחבר אותו מחדש.', cta: 'חיבור הכרטיס בגוגל מחדש' };
   } else if ((d.pendingReplies ?? 0) > 0) {
     const k = d.pendingReplies!;
     ask = { id: 'approve_replies', text: count(k, 'יש תשובה מוכנה לביקורת, שמחכה לכם.', (x) => `יש ${x} תשובות מוכנות לביקורות, שמחכות לכם.`), cta: 'אישור התשובות' };

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCheck, PenLine, Send, Sparkles } from 'lucide-react';
 import { authFetch } from '../../../lib/api';
+import { MEMBER_DENIED, isMemberDenied } from '../../../lib/actingAccount';
 import { useV4 } from '../DashboardV4';
 import { row } from '../ia';
 import { useToast } from '../ui';
@@ -40,7 +41,7 @@ export default function PromoPost({ seo }: { seo: SeoData }) {
     try {
       const r = await authFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const b = await r.json().catch(() => ({})) as T & { error?: string };
-      if (!r.ok) { setErr(b.error ?? 'משהו השתבש. נסו שוב.'); return null; }
+      if (!r.ok) { setErr(isMemberDenied(r.status, b) ? MEMBER_DENIED : b.error ?? 'משהו השתבש. נסו שוב.'); return null; }
       return b;
     } catch { setErr('משהו השתבש. בדקו את החיבור לאינטרנט ונסו שוב.'); return null; } finally { setBusy(false); }
   };

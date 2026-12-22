@@ -163,10 +163,12 @@ const C = '33333333-3333-4333-8333-333333333333';
   assert.match(addon, /\.in\('kind', \['page_created', 'business_page_set'\]\)/, 'businessPageId reads the owner\'s choice, newest first');
   // owner-only routes: requireAccountOwner, and a team member never reaches them
   const routes = read('src/routes/landing.routes.ts');
-  assert.match(routes, /router\.post\('\/:id\/pause', siteControlLimiter, requireAuth, requireOwnPage, requireAccountOwner, postSitePause\)/);
-  assert.match(routes, /router\.post\('\/:id\/business-page', siteControlLimiter, requireAuth, requireOwnPage, requireAccountOwner, postBusinessPage\)/);
-  assert.ok(!EDITOR_ROUTES.has('POST /api/landing/:id/pause') && !EDITOR_ROUTES.has('POST /api/landing/:id/business-page'), 'not for team members');
-  assert.ok(row('site.hide').ownerOnly && row('site.linkbusiness').ownerOnly && !shows(row('site.hide'), 'pages', true));
+  // README part 181: a team member hides the site and links it to the listing too (requireOwnPage checks the membership)
+  assert.match(routes, /router\.post\('\/:id\/pause', siteControlLimiter, requireAuth, requireOwnPage, postSitePause\)/);
+  assert.match(routes, /router\.post\('\/:id\/business-page', siteControlLimiter, requireAuth, requireOwnPage, postBusinessPage\)/);
+  assert.ok(EDITOR_ROUTES.has('POST /api/landing/:id/pause') && EDITOR_ROUTES.has('POST /api/landing/:id/business-page'), 'team members too');
+  assert.ok(!row('site.hide').ownerOnly && !row('site.linkbusiness').ownerOnly && shows(row('site.hide'), 'pages', true));
+  assert.ok(row('site.optout').ownerOnly && row('site.whitelabel').ownerOnly && !shows(row('site.optout'), 'pages', true), 'billing stays the owner\'s');
   assert.ok(row('site.hide').help && row('site.linkbusiness').help, 'both carry a "?"');
   assert.ok(!ROWS.some((r) => r.planned), 'nothing left only "planned" in the site area');
 

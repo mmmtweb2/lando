@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { OWNER_ONLY, isMemberView } from '../lib/actingAccount';
 import { Phone, Navigation, MousePointerClick, Eye } from 'lucide-react';
 import { authFetch } from '../lib/api';
 
@@ -135,12 +134,10 @@ export default function GbpCard({ onChosen }: { onChosen?: (r: { needsApproval: 
 
   if (!status || !status.enabled) return returnMsg && status ? <p className="dv2-card-flat p-4 text-sm text-[var(--ink)]">{returnMsg}</p> : null;
 
-  // Team access (README part 154): connecting, choosing and disconnecting the listing belong to the owner.
-  const member = isMemberView();
-  const ownerNote = <p className="mt-3 text-sm text-[var(--muted)]">{OWNER_ONLY.connectGoogle}</p>;
-  const connectBtn = (label: string) => (member ? ownerNote : (
+  // Team access: since README part 181 a member connects, chooses and disconnects the listing too.
+  const connectBtn = (label: string) => (
     <button type="button" disabled={busy} onClick={() => void connect()} className="dv2-btn mt-3 disabled:opacity-50">{label}</button>
-  ));
+  );
 
   return (
     <section className="dv2-card p-5 sm:p-6" aria-labelledby="gbp-title">
@@ -181,8 +178,7 @@ export default function GbpCard({ onChosen }: { onChosen?: (r: { needsApproval: 
           <button type="button" className="dv2-btn-ghost mt-3" onClick={loadStats}>נסו שוב</button>
         </>
       )}
-      {stats?.kind === 'choose' && member && ownerNote}
-      {stats?.kind === 'choose' && !member && stats.noLocations && (
+      {stats?.kind === 'choose' && stats.noLocations && (
         <div className="mt-3 rounded-[10px] border border-amber-300 bg-amber-50 p-4" role="alert" aria-labelledby="gbp-nobiz">
           <p id="gbp-nobiz" className="text-[15px] font-bold text-[var(--ink)]">{NO_BIZ.title}</p>
           <p className="mt-1 text-sm text-[var(--ink)]">{NO_BIZ.lead}</p>
@@ -196,7 +192,7 @@ export default function GbpCard({ onChosen }: { onChosen?: (r: { needsApproval: 
           </div>
         </div>
       )}
-      {stats?.kind === 'choose' && !member && !stats.noLocations && (
+      {stats?.kind === 'choose' && !stats.noLocations && (
         <>
           <p className="mt-1 text-sm text-[var(--muted)]" role={stats.chosenMissing ? 'alert' : undefined}>{stats.chosenMissing ? NO_BIZ.missing : NO_BIZ.choose}</p>
           <ul className="mt-3 flex flex-col gap-2">
@@ -207,7 +203,7 @@ export default function GbpCard({ onChosen }: { onChosen?: (r: { needsApproval: 
           <button type="button" disabled={busy} className="mt-3 min-h-[44px] text-sm font-semibold text-[var(--muted)] underline" onClick={() => void connect(true)}>{NO_BIZ.other}</button>
         </>
       )}
-      {stats?.kind === 'ok' && stats.match?.status === 'mismatch' && !member && (
+      {stats?.kind === 'ok' && stats.match?.status === 'mismatch' && (
         <div className="mt-3 rounded-[10px] border border-amber-300 bg-amber-50 p-4" role="alert" aria-labelledby="gbp-mismatch">
           <p id="gbp-mismatch" className="text-[15px] font-bold text-[var(--ink)]">הכרטיס שחובר בגוגל הוא לא העסק שבחרתם</p>
           <p className="mt-1 text-sm leading-relaxed text-[var(--ink)]">
@@ -246,7 +242,7 @@ export default function GbpCard({ onChosen }: { onChosen?: (r: { needsApproval: 
             <Tile icon={<MousePointerClick size={18} />} label="כניסות לאתר" value={stats.totals.website} />
             <Tile icon={<Eye size={18} />} label="חשיפות בגוגל" value={stats.totals.impressions} />
           </div>
-          {!member && stats.match?.status !== 'mismatch' && (stats.locations?.length ?? 0) > 1 && (
+          {stats.match?.status !== 'mismatch' && (stats.locations?.length ?? 0) > 1 && (
             <div className="mt-3">
               <button type="button" className="min-h-[44px] text-sm font-semibold text-[var(--muted)] underline" aria-expanded={rechoosing} onClick={() => setRechoosing((v) => !v)}>{NO_BIZ.rechoose}</button>
               {rechoosing && (
@@ -261,8 +257,7 @@ export default function GbpCard({ onChosen }: { onChosen?: (r: { needsApproval: 
         </>
       )}
 
-      {status.connected && member && <div className="mt-4 border-t border-[var(--line)] pt-3">{ownerNote}</div>}
-      {status.connected && !member && (
+      {status.connected && (
         <div className="mt-4 border-t border-[var(--line)] pt-3">
           {!confirming ? (
             <button type="button" className="min-h-[44px] text-sm font-semibold text-[var(--muted)] underline" onClick={() => setConfirming(true)}>ניתוק החשבון</button>

@@ -4,7 +4,7 @@
 // The choice lives in this browser only (localStorage). The server decides everything: it checks the
 // membership on every request and refuses any route a member may not use (src/middleware/actingAccount.ts).
 // The header goes on every page and promotion call the DASHBOARD makes (/api/landing/..., /api/seo/...), so
-// a call a member may not make (the subscription, Google connect, the journey) is refused by the server and the
+// a call a member may not make (the subscription, billing) is refused by the server and the
 // screen simply shows nothing for it, instead of quietly showing the member's OWN data. The page editor never
 // sends it (the server finds the page's owner itself), and nor do account, payment, team and sign-in calls
 // (/api/users, /api/payments, /api/team), which always belong to the signed-in person.
@@ -38,7 +38,8 @@ export function accountHeaderFor(url: string, pathname: string, acting: string |
   if (!acting || !pathname.startsWith('/dashboard')) return null;
   let path = url;
   try { path = new URL(url, 'http://x').pathname; } catch { /* relative */ }
-  if (!path.startsWith('/api/landing/') && !path.startsWith('/api/seo/')) return null;
+  // README part 181: the account's status too (read only). The email settings stay the signed-in person's.
+  if (!path.startsWith('/api/landing/') && !path.startsWith('/api/seo/') && path !== '/api/me/status') return null;
   return acting;
 }
 
@@ -58,10 +59,12 @@ export function isMemberView(): boolean {
   return getActingAccount() !== null && window.location.pathname.startsWith('/dashboard');
 }
 
-/** The short notes shown where an owner-only button would be. */
-export const OWNER_ONLY = {
-  connectGoogle: 'רק בעלי החשבון יכולים לחבר את כרטיס העסק בגוגל או לנתק אותו.',
-  createPage: 'רק בעלי החשבון יכולים ליצור דפים חדשים.',
-  publishPage: 'רק בעלי החשבון יכולים לפרסם את הדף.',
-  chooseBusiness: 'רק בעלי החשבון יכולים לבחור את העסק ולחבר אותו לחשבון.',
-} as const;
+/** README part 181: what a member sees when the server refuses a call in the owner's account. */
+export const MEMBER_DENIED = 'הפעולה הזו זמינה רק לבעלי החשבון.';
+
+/** Did the server refuse this call because the person is a member, not the owner (403 no_account_access / owner_only)? */
+export function isMemberDenied(status: number, body: unknown): boolean {
+  if (status !== 403 || !body || typeof body !== 'object') return false;
+  const code = (body as { code?: unknown }).code;
+  return code === 'no_account_access' || code === 'owner_only';
+}

@@ -127,7 +127,8 @@ for (const t of TABS) for (const p of ['seo', 'pages'] as const) {
 assert.ok(shows(row('home.share'), 'pages', false) && !shows(row('home.sign'), 'pages', false));
 assert.ok(shows(row('home.sign'), 'seo', false) && !shows(row('home.share'), 'seo', false));
 // a team member never gets an owner-only action
-assert.ok(!shows(row('site.delete'), 'pages', true));
+assert.ok(shows(row('site.delete'), 'pages', true), 'README part 181: a member deletes a site too');
+assert.ok(!shows(row('more.credits'), 'pages', true) && !shows(row('site.whitelabel'), 'pages', true), 'billing stays the owner\'s');
 
 // 3. parity: every capability of the product has a row in its area, and a stage-1 row is really used on screen
 interface ParityItem { id: string; feature: string; tab?: string; row?: string; stage?: 1 | 2; status?: 'removed' | 'done'; reason?: string; done?: string }
