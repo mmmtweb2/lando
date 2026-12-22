@@ -3,7 +3,7 @@ import { isActiveMember } from '../services/teamAccess.service';
 import { Request, Response } from 'express';
 import { supabase } from '../config/supabase';
 import { generateAiContent, regenerateSectionText, checkBusinessCoherence, suggestIntakeQuestions, type AiContent } from '../services/ai.service';
-import { processAndSave, generateAndOptimizeFalImage } from '../services/image.service';
+import { processAndSave, processAndSaveLogo, generateAndOptimizeFalImage } from '../services/image.service';
 import { checkAndDeductCredits, refundCredits } from '../services/credits.service';
 import { CREDIT_COSTS } from '../config/credits';
 import { ensureUserProfile, type MinimalProfile } from '../services/profile.service';
@@ -805,7 +805,7 @@ export async function createLandingPage(req: Request, res: Response): Promise<vo
     try {
       // 1. Logo — always processed immediately, independent of image_source
       const logo_url = files?.logo?.[0]
-        ? await processAndSave(files.logo[0].buffer, 300, 'logo')
+        ? await processAndSaveLogo(files.logo[0].buffer)
         : null;
 
       // 2. Uploaded user images via sharp — resolved before the AI call
@@ -1419,7 +1419,7 @@ export async function removeImage(req: Request, res: Response): Promise<void> {
 
 /**
  * Replace the page's logo (owner/admin only, see requireOwnPage on the route). Same processing as
- * the logo uploaded in the wizard (webp, max 300px wide, alpha kept). Free: no AI is involved.
+ * the logo uploaded in the wizard (flat margin cut away, webp, max 300px wide, alpha kept; README part 182). Free: no AI is involved.
  */
 export async function updateLogo(req: Request, res: Response): Promise<void> {
   const { id } = req.params;
@@ -1430,7 +1430,7 @@ export async function updateLogo(req: Request, res: Response): Promise<void> {
   }
   let url: string;
   try {
-    url = await processAndSave(file.buffer, 300, 'logo');
+    url = await processAndSaveLogo(file.buffer);
   } catch {
     res.status(400).json({ error: 'לא הצלחנו לקרוא את הקובץ. נסו תמונה אחרת (JPG, PNG או WebP).' });
     return;

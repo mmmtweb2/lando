@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import * as fal from '@fal-ai/serverless-client';
 import { uploadImage } from './storage.service';
+import { trimLogo } from './logoTrim';
 
 // Configure once at module load — FAL_KEY may be absent in dev, guarded at call site
 fal.config({ credentials: process.env.FAL_KEY });
@@ -141,4 +142,23 @@ export async function processAndSave(buffer: Buffer, maxWidth: number, prefix = 
   const url = await uploadImage(webp, filename, 'image/webp');
   console.log('[IMAGE] stored', { filename, bytes: webp.length });
   return url;
+}
+
+/**
+ * A page logo (README part 182): the flat margin around it is cut away first (logoTrim.ts), then the usual
+ * webp, at most 300px wide, alpha kept. A logo whose edge is not one flat colour is stored exactly as before.
+ * A failed trim never blocks the upload: the logo is then stored untrimmed.
+ */
+export async function processAndSaveLogo(buffer: Buffer): Promise<string> {
+  let input = buffer;
+  try {
+    const t = await trimLogo(buffer);
+    if (t.trimmed) {
+      console.log('[IMAGE] logo trimmed', { before: t.before, after: t.after, layers: t.layers });
+      input = t.buffer;
+    }
+  } catch (e) {
+    console.warn('[IMAGE] logo trim skipped:', e instanceof Error ? e.message : e);
+  }
+  return processAndSave(input, 300, 'logo');
 }

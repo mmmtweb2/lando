@@ -1567,7 +1567,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     const r = await authFetch(`/api/landing/${page!.id}/logo-colors`, { method: 'POST' });
     const b = await r.json().catch(() => ({})) as Partial<LogoColors> & { error?: string };
     if (!r.ok || !b.suggestion || !b.colors) throw new Error(b.error ?? 'לא הצלחנו לקרוא את הלוגו.');
-    return { colors: b.colors, suggestion: b.suggestion };
+    return { ...b, colors: b.colors, suggestion: b.suggestion };
   }
   const openDesign = (fromLogo = false) => {
     setDesignFromLogo(fromLogo);
@@ -2292,8 +2292,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
             className="md:col-span-2 rounded-2xl p-8 sm:p-10 flex flex-col justify-center gap-4 min-h-64"
             style={{ background: heroBg, color: onPrimary }}>
             <div className="flex items-center gap-3">
-              {logo_url && <img src={logo_url} alt={business_name} className="h-9 w-9 rounded-xl object-contain" style={{ background: 'rgba(255,255,255,0.2)', padding: '4px' }} />}
-              <span className="text-xs font-semibold tracking-[0.2em] uppercase opacity-70"><Bidi text={business_name} /></span>
+              {logo_url && <img src={logo_url} alt={business_name} className="h-10 w-auto min-w-[2.5rem] max-w-[120px] flex-shrink-0 rounded-xl object-contain" style={{ background: 'rgba(255,255,255,0.2)', padding: '4px' }} />}
+              <span className="min-w-0 truncate text-xs font-semibold tracking-[0.2em] uppercase opacity-70"><Bidi text={business_name} /></span>
             </div>
             <EditableText as="h1" className="text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight"
               value={getEdit('hero.title', ai_content.hero?.title ?? business_name)}
@@ -2383,7 +2383,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           <motion.div className="lg:col-span-2 flex flex-col justify-center px-8 sm:px-14 py-20 bg-white order-last lg:order-first"
             variants={V.editorial.title} initial="hidden" animate="visible">
             {logo_url && (
-              <img src={logo_url} alt={business_name} className="h-12 w-12 object-contain mb-8"
+              <img src={logo_url} alt={business_name} className="h-12 w-auto max-w-[160px] object-contain mb-8"
                 style={{ borderRadius: vibe === 'luxury' ? '2px' : '10px', filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.12))' }} />
             )}
             <p className="text-xs font-black tracking-[0.3em] uppercase mb-4" style={{ color: primary }}><Bidi text={business_name} /></p>
@@ -2498,7 +2498,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
             style={{ background: heroBg, color: onPrimary }}
             variants={V.split.right} initial="hidden" animate="visible">
             {logo_url && (
-              <img src={logo_url} alt={business_name} className="h-14 w-14 object-contain self-end"
+              <img src={logo_url} alt={business_name} className="h-14 w-auto max-w-[180px] object-contain self-end"
                 style={{ borderRadius: '10px', background: 'rgba(255,255,255,0.2)', padding: '6px' }} />
             )}
             <p className="text-xs font-semibold tracking-[0.2em] uppercase opacity-70"><Bidi text={business_name} /></p>
@@ -2588,7 +2588,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           <motion.div variants={V.classic.item} className="relative z-10 flex flex-col items-center gap-5 max-w-xl mx-auto py-20"
             style={{ color: heroImageUrl ? '#ffffff' : onPrimary }}>
             {logo_url && (
-              <img src={logo_url} alt={business_name} className="h-24 w-24 object-contain shadow-xl"
+              <img src={logo_url} alt={business_name} className="h-24 w-auto max-w-[240px] object-contain shadow-xl"
                 style={{ borderRadius: vibe === 'luxury' ? '4px' : '16px', background: 'rgba(255,255,255,0.2)', padding: '8px' }} />
             )}
             <p className="text-xs font-semibold tracking-[0.2em] uppercase opacity-70"><Bidi text={business_name} /></p>
@@ -3173,7 +3173,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           style={rm ? undefined : { y: heroTxtY, opacity: heroTxtOpacity }}>
           {logo_url && (
             <motion.img src={logo_url} alt={business_name} {...up(0.05)}
-              className="h-20 w-20 object-contain shadow-xl"
+              className="h-20 w-auto max-w-[220px] object-contain shadow-xl"
               style={{ borderRadius: vibe === 'luxury' ? '4px' : '20px', background: 'rgba(255,255,255,0.22)', padding: '8px', backdropFilter: 'blur(6px)' }} />
           )}
           <motion.p {...up(0.12)} className="text-xs font-semibold tracking-[0.28em] uppercase opacity-75"><Bidi text={business_name} /></motion.p>
@@ -3436,7 +3436,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
             boxShadow: heroImageUrl ? '0 20px 60px rgba(0,0,0,0.35)' : undefined,
           }}>
           {logo_url && (
-            <img src={logo_url} alt={business_name} className="h-24 w-24 object-contain shadow-xl"
+            <img src={logo_url} alt={business_name} className="h-24 w-auto max-w-[240px] object-contain shadow-xl"
               style={{ borderRadius: vibe === 'luxury' ? '4px' : '16px', background: 'rgba(255,255,255,0.2)', padding: '8px' }} />
           )}
           <p className="text-xs font-semibold tracking-[0.2em] uppercase opacity-70"><Bidi text={business_name} /></p>
@@ -3480,7 +3480,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           style={{ background: heroBg, color: heroOnGradient }}
           variants={V.split.right} initial="hidden" animate="visible">
           {logo_url && (
-            <img src={logo_url} alt={business_name} className="h-14 w-14 object-contain self-end"
+            <img src={logo_url} alt={business_name} className="h-14 w-auto max-w-[180px] object-contain self-end"
               style={{ borderRadius: '10px', background: 'rgba(255,255,255,0.2)', padding: '6px' }} />
           )}
           <p className="text-xs font-semibold tracking-[0.2em] uppercase opacity-70"><Bidi text={business_name} /></p>
@@ -3520,7 +3520,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           style={{ background: 'linear-gradient(to top, rgba(10,10,10,0.85) 0%, rgba(10,10,10,0.25) 45%, transparent 75%)' }} />
         <motion.div variants={V.editorial.body} className="relative z-10 flex flex-col items-start gap-4 max-w-2xl text-white">
           {logo_url && (
-            <img src={logo_url} alt={business_name} className="h-14 w-14 object-contain"
+            <img src={logo_url} alt={business_name} className="h-14 w-auto max-w-[180px] object-contain"
               style={{ borderRadius: '4px', background: 'rgba(255,255,255,0.15)', padding: '6px' }} />
           )}
           <p className="text-xs font-semibold tracking-[0.3em] uppercase opacity-80"><Bidi text={business_name} /></p>
@@ -4788,7 +4788,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           : 'backdrop-blur-md bg-white/80 border-b border-slate-100/60 shadow-sm'}`}>
         <div className="max-w-5xl mx-auto h-full flex items-center justify-between px-4">
           <a href={primaryCtaHref} target="_blank" rel="noopener noreferrer" onClick={() => handleCtaClick()}
-            className="text-sm font-semibold px-4 py-2 transition hover:opacity-90 active:scale-95"
+            className="flex-shrink-0 max-w-[60%] truncate text-sm font-semibold px-4 py-2 transition hover:opacity-90 active:scale-95"
             style={designV2 && heroV2On() && !scrolled
               ? { backgroundColor: 'rgba(255,255,255,0.18)', color: heroOnGradient, border: `1px solid ${heroOnGradient}55`, borderRadius: '999px', backdropFilter: 'blur(6px)' }
               : { backgroundColor: primary, color: onPrimary, borderRadius: designV2 ? '999px' : vibe === 'luxury' ? '4px' : '10px' }}>
@@ -4801,9 +4801,10 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
               onLoad={setCredits}
             />
           )}
-          <div className="flex items-center gap-2.5 min-w-0">
-            {logo_url && <img src={logo_url} alt={business_name} className="h-8 w-8 rounded-lg object-contain flex-shrink-0" />}
-            <span className="font-bold text-slate-800 text-sm truncate transition-colors duration-300"
+          {/* README part 182: the logo never shrinks (fixed height, its own width up to 120px); a long name is cut instead */}
+          <div className="flex items-center gap-2.5 min-w-0" data-page-brand>
+            {logo_url && <img src={logo_url} alt={business_name} data-page-logo className="h-10 w-auto min-w-[2.5rem] max-w-[96px] sm:max-w-[120px] rounded-md object-contain flex-shrink-0" />}
+            <span className="min-w-0 font-bold text-slate-800 text-sm truncate transition-colors duration-300"
               style={designV2 && heroV2On() && !scrolled ? { color: heroOnGradient } : undefined}><Bidi text={business_name} /></span>
           </div>
         </div>

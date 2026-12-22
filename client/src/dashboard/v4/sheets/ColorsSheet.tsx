@@ -7,6 +7,7 @@ import { AlertTriangle, Check, Image as ImageIcon, Loader2, Palette } from 'luci
 import { authFetch } from '../../../lib/api';
 import { PRESET_PALETTES, normalizeHex, primaryTooLight, readablePrimary } from '../../../lib/brandColors';
 import { currentColors, withColors } from '../../../lib/siteColors';
+import { foundSwatches, monoNote, type LogoColors } from '../../../lib/logoColors';
 import { editorHref } from '../routing';
 import { Sheet, useToast } from '../ui';
 import { heroImageOf, saveSiteContent, useSitePage, type SitePageData } from './useSitePage';
@@ -14,7 +15,7 @@ import type { V4Page } from '../types';
 import './sheets.css';
 
 type Pick2 = { primary: string; accent: string; name: string };
-type LogoState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; text: string } | { kind: 'ready'; pick: Pick2 };
+type LogoState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; text: string } | { kind: 'ready'; pick: Pick2; data: LogoColors };
 
 const onColor = (hex: string) => {
   const c = hex.replace('#', '');
@@ -68,10 +69,10 @@ function Body({ site, onClose }: { site: V4Page; onClose: () => void }) {
     setLogo({ kind: 'loading' });
     try {
       const r = await authFetch(`/api/landing/${encodeURIComponent(page.id)}/logo-colors`, { method: 'POST' });
-      const b = await r.json().catch(() => ({})) as { suggestion?: { primary: string; accent: string }; error?: string };
+      const b = await r.json().catch(() => ({})) as Partial<LogoColors> & { error?: string };
       if (!r.ok || !b.suggestion) throw new Error(b.error ?? 'לא הצלחנו לקרוא את הלוגו.');
       const p = { primary: b.suggestion.primary, accent: b.suggestion.accent, name: 'מהלוגו' };
-      setLogo({ kind: 'ready', pick: p });
+      setLogo({ kind: 'ready', pick: p, data: { ...b, colors: b.colors ?? [], suggestion: b.suggestion } });
       setPick(p);
     } catch (e) { setLogo({ kind: 'error', text: e instanceof Error ? e.message : 'לא הצלחנו לקרוא את הלוגו.' }); }
   }
@@ -113,6 +114,31 @@ function Body({ site, onClose }: { site: V4Page; onClose: () => void }) {
       </div>
       {!page.logo_url && <p id="v4-nologo" className="v4-sub">באתר עוד אין לוגו. <a href={editorHref(site.slug, 'logo')}>העלאת לוגו בעורך</a>, ואז אפשר לקחת ממנו צבעים.</p>}
       {logo.kind === 'error' && <p className="v4-sub" role="alert">{logo.text}</p>}
+      {logo.kind === 'ready' && (
+        <div className="v4-card v4-found" data-logo-found>
+          <p className="v4-found-title">הצבעים שמצאנו בלוגו</p>
+          <div className="v4-found-row">
+            {foundSwatches(logo.data).map((sw) => (
+              <span key={sw.color} className="v4-found-sw" data-found-swatch={sw.label ?? 'logo'}>
+                <i style={{ background: sw.color }} aria-label={sw.label ? `צבע הרקע של הלוגו ${sw.color}` : `צבע ${sw.color}`} role="img" />
+                {sw.label && <small>{sw.label}</small>}
+              </span>
+            ))}
+          </div>
+          {monoNote(logo.data) && <p className="v4-sub" data-mono-note>{monoNote(logo.data)}</p>}
+          {!!logo.data.options?.length && (
+            <div className="v4-swatches" role="radiogroup" aria-label="זוגות צבעים ללוגו בשחור" data-mono-options>
+              {logo.data.options.map((o) => (
+                <button key={o.id} type="button" role="radio" aria-checked={same(pick, o.primary, o.accent)} className="v4-swatch" onClick={() => setPick({ primary: o.primary, accent: o.accent, name: o.name })}>
+                  <span className="v4-dots" aria-hidden><i style={{ background: o.primary }} /><i style={{ background: o.accent }} /></span>
+                  <span>{o.name}</span>
+                  {same(pick, o.primary, o.accent) && <Check size={18} className="v4-swatch-on" aria-hidden />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {tooLight && (
         <div className="v4-card v4-banner" data-tone="warn" role="alert">
           <p><AlertTriangle size={18} aria-hidden /> הצבע הראשי בהיר מדי: טקסט לבן עליו יהיה קשה לקריאה.</p>

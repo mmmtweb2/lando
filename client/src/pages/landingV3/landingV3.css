@@ -291,7 +291,7 @@
 .lp3 .top{position:fixed;inset-inline:0;top:0;height:64px}
 .lp3 .top .wrap{height:64px;max-width:1160px;width:100%}
 .lp3 .top .brand{display:flex;align-items:center;gap:10px;min-width:0}
-.lp3 .top .brand img{height:36px;width:auto;max-width:132px;object-fit:contain;flex:none}
+.lp3 .top .brand img{height:40px;width:auto;min-width:40px;max-width:120px;object-fit:contain;flex:none;border-radius:8px}
 .lp3 .top .brand b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lp3 .btn{background:var(--ink);color:#fff}
 .lp3 .btn.on-accent{background:var(--ink);color:#fff}
@@ -417,7 +417,8 @@
 @media (prefers-reduced-motion:reduce){.lp3 .lsw-caret{transition:none}}
 /* a phone with the switch: the header keeps the name and the switch; the opening and the floating button carry the action */
 @media (max-width:599px){.lp3 .top.has-lsw .top-cta{display:none}}
-@media (max-width:420px){.lp3 .top .brand img{display:none}}
+/* README part 182: the logo stays on a phone too (it used to be hidden up to 420px: "I don't see my logo"); the name is cut instead */
+@media (max-width:420px){.lp3 .top .brand img{max-width:96px}}
 
 .lp3[dir="ltr"] .sticker{left:auto;right:18px;transform:rotate(11deg)}
 .lp3[dir="ltr"] .facts div{padding:16px 10px 16px 4px}

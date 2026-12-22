@@ -63,3 +63,11 @@ textarea.v4f-input { resize: vertical; }
 
 /* ── the paused site's row and the head's status ── */
 .v4-pv-paused { opacity: .55; filter: grayscale(.6); }
+
+/* README part 182: the colours found in the logo, with its background tint marked "רקע". */
+.v4-found { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.v4-found-title { margin: 0; font: 700 .95rem/1.3 var(--v4-f); color: var(--v4-ink); }
+.v4-found-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.v4-found-sw { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.v4-found-sw i { width: 36px; height: 36px; border-radius: 10px; display: block; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .18); }
+.v4-found-sw small { font: 600 .8rem/1 var(--v4-f); color: var(--v4-ink); opacity: .75; }

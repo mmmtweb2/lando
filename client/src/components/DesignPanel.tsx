@@ -5,8 +5,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Camera, Check, ImageIcon, Loader2, Palette, X } from 'lucide-react';
 import { PRESET_PALETTES, contrastRatio, normalizeHex, primaryTooLight, readablePrimary, AA_CONTRAST } from '../lib/brandColors';
+import { foundSwatches, monoNote, type LogoColors } from '../lib/logoColors';
 
-export interface LogoColors { colors: string[]; suggestion: { primary: string; accent: string; adjusted: boolean } }
+export type { LogoColors } from '../lib/logoColors';
 
 type LogoState =
   | { kind: 'idle' }
@@ -79,15 +80,30 @@ export default function DesignPanel({
         {logo.kind === 'ready' && (
           <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3" data-logo-suggestion>
             <p className="text-[15px] font-semibold text-slate-600">הצבעים שמצאנו בלוגו:</p>
-            <div className="flex items-center gap-2">
-              {logo.data.colors.map((c) => (
-                <span key={c} className="h-8 w-8 rounded-lg border border-slate-200" style={{ backgroundColor: c }} title={c} aria-label={`צבע ${c}`} />
+            <div className="flex flex-wrap items-start gap-2">
+              {foundSwatches(logo.data).map((sw) => (
+                <span key={sw.color} className="flex flex-col items-center gap-0.5 text-[13px] text-slate-500" data-found-swatch={sw.label ?? 'logo'}>
+                  <span className="h-8 w-8 rounded-lg border border-slate-300" style={{ backgroundColor: sw.color }} title={sw.color} aria-label={sw.label ? `צבע הרקע של הלוגו ${sw.color}` : `צבע ${sw.color}`} />
+                  {sw.label}
+                </span>
               ))}
             </div>
+            {monoNote(logo.data) && <p className="text-[14px] text-slate-600 leading-snug" data-mono-note>{monoNote(logo.data)}</p>}
             <div className="flex items-center gap-3 text-[15px] text-slate-600">
               <span className="flex items-center gap-1.5"><span className="h-5 w-5 rounded-md border border-slate-200" style={{ backgroundColor: logo.data.suggestion.primary }} /> ראשי</span>
               <span className="flex items-center gap-1.5"><span className="h-5 w-5 rounded-md border border-slate-200" style={{ backgroundColor: logo.data.suggestion.accent }} /> הדגשה</span>
             </div>
+            {!!logo.data.options?.length && (
+              <div className="grid grid-cols-3 gap-2" data-mono-options>
+                {logo.data.options.map((o) => (
+                  <button key={o.id} type="button" onClick={() => { onColors({ primary: o.primary, accent: o.accent }); setLogo({ kind: 'idle' }); }}
+                    className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white p-2 text-[13px] font-semibold hover:bg-slate-50">
+                    <span className="flex h-6 w-full overflow-hidden rounded-md"><span className="flex-[2]" style={{ backgroundColor: o.primary }} /><span className="flex-1" style={{ backgroundColor: o.accent }} /></span>
+                    {o.name}
+                  </button>
+                ))}
+              </div>
+            )}
             {logo.data.suggestion.adjusted && <p className="text-[14px] text-slate-500 leading-snug">הכהינו מעט את הצבע הראשי כדי שטקסט לבן עליו יהיה קריא.</p>}
             <div className="flex gap-2">
               <button type="button" data-logo-apply

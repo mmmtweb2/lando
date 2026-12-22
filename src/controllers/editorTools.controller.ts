@@ -6,7 +6,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import sharp from 'sharp';
 import { supabase } from '../config/supabase';
 import { ASSETS_BUCKET } from '../services/storage.service';
-import { extractLogoColors, paletteFromLogo } from '../shared/brandColors';
+import { analyzeLogo } from '../shared/brandColors';
+import { trimLogo } from '../services/logoTrim';
 import { FAQ_MAX, FAQ_MESSAGES, faqListError, type FaqItem } from '../shared/faqEdit';
 import { enoughFacts, factsFromPage, moreFaqCount, writeMoreFaq, type ModelCall } from '../services/faqMore';
 import { checkAndDeductCredits, refundCredits } from '../services/credits.service';
@@ -35,7 +36,7 @@ export function logoSource(url: string, supabaseUrl = process.env.NEXT_PUBLIC_SU
   return { kind: 'storage', path };
 }
 
-async function readLogo(url: string): Promise<Buffer | null> {
+export async function readLogo(url: string): Promise<Buffer | null> {
   const src = logoSource(url);
   if (!src) return null;
   if (src.kind === 'data') {
@@ -48,7 +49,12 @@ async function readLogo(url: string): Promise<Buffer | null> {
   return buf.length <= LOGO_MAX_BYTES ? buf : null;
 }
 
-/** POST /api/landing/:id/logo-colors → { colors: ['#..'], suggestion: { primary, accent, adjusted } | null } */
+/**
+ * POST /api/landing/:id/logo-colors → { colors: ['#..'], background: '#..' | null, backgroundIsBrand, monochrome,
+ * suggestion: { primary, accent, adjusted, from }, options: [{ id, name, primary, accent }] } (README part 182).
+ * The logo is read after its flat margin is cut away (logoTrim), so a logo photographed on a white page still
+ * gives the blush square it sits on as its background.
+ */
 export async function postLogoColors(req: Request, res: Response): Promise<void> {
   const { data: page, error } = await supabase.from('landing_pages').select('logo_url').eq('id', req.params.id).single();
   if (error || !page) { res.status(404).json({ error: 'הדף לא נמצא.' }); return; }
@@ -57,15 +63,20 @@ export async function postLogoColors(req: Request, res: Response): Promise<void>
   try {
     const buf = await readLogo(logoUrl);
     if (!buf) { res.status(422).json({ error: 'לא הצלחנו לקרוא את הלוגו. העלו אותו מחדש ונסו שוב.', code: 'unreadable' }); return; }
-    const { data } = await sharp(buf, { failOn: 'none' }).resize({ width: 64, height: 64, fit: 'inside' })
-      .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const colors = extractLogoColors(new Uint8Array(data), 3);
-    const suggestion = paletteFromLogo(colors);
-    if (!suggestion) { res.status(422).json({ error: 'לא מצאנו צבעים בלוגו (הוא לבן או שקוף). בחרו צבעים מוכנים.', code: 'no_colors' }); return; }
-    res.json({ colors, suggestion });
+    const result = await logoColorsOf(buf);
+    if (!result.suggestion) { res.status(422).json({ error: 'לא מצאנו צבעים בלוגו (הוא לבן או שקוף). בחרו צבעים מוכנים.', code: 'no_colors' }); return; }
+    res.json(result);
   } catch (err) {
     serverError(res, err, '[LOGO-COLORS]');
   }
+}
+
+/** The logo's colours from its bytes (exported for the tests). */
+export async function logoColorsOf(buf: Buffer) {
+  const trimmed = await trimLogo(buf);
+  const { data, info } = await sharp(trimmed.buffer, { failOn: 'none' }).resize({ width: 64, height: 64, fit: 'inside' })
+    .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return analyzeLogo(new Uint8Array(data), info.width, info.height, 3);
 }
 
 const claude: ModelCall = async (system, user) => {
