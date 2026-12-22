@@ -8,10 +8,11 @@ import { listBusinesses } from './seoBusinesses.service';
 import { ensureBusinessFromLocation } from './locationChange';
 import { accessFor } from './reviewAlerts.service';
 import { logActivity, missingTable, setAutomation } from './automation.service';
-import { type Readiness, type TruthCard, applyEdit, emptyCard, mergeFromGoogle, parseLocation, readiness, writeBackPlan } from './businessTruth';
+import { type Readiness, type TruthCard, type TruthService, applyEdit, emptyCard, mergeFromGoogle, parseLocation, readiness, writeBackPlan } from './businessTruth';
+import { type ManualBusiness, validateManualBusiness } from '../shared/manualBusiness';
 
 export class TruthError extends Error {
-  constructor(public readonly code: 'not_connected' | 'no_location' | 'not_migrated' | 'not_found' | 'not_ready' | 'quota_pending' | 'google', message = code) { super(message); }
+  constructor(public readonly code: 'not_connected' | 'no_location' | 'not_migrated' | 'not_found' | 'not_ready' | 'quota_pending' | 'google' | 'has_google', message = code) { super(message); }
 }
 
 export interface TruthView { card: TruthCard; readiness: Readiness; fetchedAt: string | null; approvedAt: string | null; location: string | null }
@@ -66,6 +67,20 @@ const realSync: SyncDeps = {
 };
 
 /**
+ * What a read from Google makes of the card we hold (pure). The same location: merged, approval kept. Another
+ * location: replaced, approval reset. GX-08 (README part 177): details the owner typed in by hand before the
+ * listing existed are merged with Google's (Google's fields win where it has them; the owner's services, hours
+ * and description fill the gaps), and wait for approval again: the owner compares once, then the posts start.
+ */
+export function cardAfterSync(prev: Pick<Row, 'location_name' | 'card' | 'approved_at'> | null, location: string, fresh: TruthCard): { card: TruthCard; approvedAt: string | null; manual: boolean } {
+  const same = !!prev && prev.location_name === location;
+  const manual = !!prev && !prev.location_name && isManualCard(prev.card);
+  const card = mergeFromGoogle(same || manual ? { ...emptyCard(), ...prev!.card } : null, fresh);
+  delete card.source;
+  return { card, approvedAt: same ? prev!.approved_at : null, manual };
+}
+
+/**
  * Reads the customer's card from Google and merges it over what we hold. A card that was already
  * approved stays approved: the customer agreed to how we work, not to one snapshot of the data.
  * If the customer connected a different location, the old card is replaced, and approval is reset.
@@ -91,11 +106,59 @@ export async function syncFromGoogle(email: string, now = new Date(), deps: Sync
   if (placeId) await ensureBusinessFromLocation(email, { placeId, title: typeof raw?.title === 'string' ? raw.title : '' });
   const prev = await getRow(email);
   const same = prev?.location_name === location;
-  const card = mergeFromGoogle(same ? { ...emptyCard(), ...prev!.card } : null, parseLocation(raw));
-  const row: Row = { owner_email: email, location_name: location, card, fetched_at: now.toISOString(), approved_at: same ? prev!.approved_at : null };
+  const { card, approvedAt, manual } = cardAfterSync(prev, location, parseLocation(raw));
+  const row: Row = { owner_email: email, location_name: location, card, fetched_at: now.toISOString(), approved_at: approvedAt };
   await putRow(row, now);
-  if (prev && same) void cardChanged(email, { ...emptyCard(), ...prev.card }, card);
-  if (!prev || !same) await logActivity(email, 'card_synced', 'קראנו את פרטי העסק מכרטיס העסק שלכם בגוגל', null, `sync:${location}`);
+  if (prev && (same || manual)) void cardChanged(email, { ...emptyCard(), ...prev.card }, card);
+  if (manual) await logActivity(email, 'card_synced', 'חיברתם את הכרטיס בגוגל, ואיחדתי אותו עם הפרטים שכתבתם', 'עברו על הפרטים ואשרו אותם פעם אחת, ואז אתחיל לפרסם.', `sync:${location}`);
+  else if (!prev || !same) await logActivity(email, 'card_synced', 'קראנו את פרטי העסק מכרטיס העסק שלכם בגוגל', null, `sync:${location}`);
+  return view(row);
+}
+
+// ── Details typed in by hand (GX-08, README part 177) ─────────────────────────
+
+export const isManualCard = (c: Partial<TruthCard> | null | undefined): boolean => c?.source === 'manual';
+
+/** Thrown with the per-field messages of src/shared/manualBusiness.ts. */
+export class ManualInputError extends Error {
+  constructor(public readonly errors: Partial<Record<string, string>>) { super('bad_manual'); }
+}
+
+/** The card a manual form makes. Kept apart from storage so the test reads it directly. */
+export function manualCard(v: ManualBusiness, prev: TruthCard | null): TruthCard {
+  const known = new Map((prev?.services ?? []).map((s) => [s.name.toLowerCase(), s]));
+  const services: TruthService[] = v.services.map((name) => ({ name, description: known.get(name.toLowerCase())?.description ?? '', source: 'customer' }));
+  return {
+    ...emptyCard(),
+    ...(prev ?? {}),
+    name: v.name, category: v.category, categories: prev?.categories ?? [],
+    city: v.city, address: prev?.address ?? '',
+    phone: v.phone,
+    // WhatsApp on another mobile number: kept as the second number (the site's contact panel shows both)
+    extraPhones: v.whatsapp && v.whatsapp !== v.phone ? [v.whatsapp] : [],
+    services, areas: [v.city, ...(prev?.areas ?? []).filter((a) => a !== v.city)].slice(0, 10),
+    hours: v.hours, description: v.description,
+    open: true,
+    source: 'manual',
+  };
+}
+
+/**
+ * POST /api/seo/truth/manual: the business details for an account WITHOUT a Google listing. Creates (or, while
+ * still manual, updates) the card and approves it, so the included site can be created now. Nothing is published
+ * anywhere: the posts and replies need a connected listing, and connecting merges and asks for approval again.
+ * Refused once the card was read from Google (has_google): from then on the Google screens edit it.
+ */
+export async function saveManual(email: string, input: unknown, now = new Date()): Promise<TruthView> {
+  const r = validateManualBusiness(input);
+  if (!r.ok || !r.value) throw new ManualInputError(r.errors);
+  const prev = await getRow(email);
+  if (prev && (prev.location_name || !isManualCard(prev.card))) throw new TruthError('has_google');
+  const before = prev ? { ...emptyCard(), ...prev.card } : null;
+  const row: Row = { owner_email: email, location_name: null, card: manualCard(r.value, before), fetched_at: prev?.fetched_at ?? null, approved_at: prev?.approved_at ?? now.toISOString() };
+  await putRow(row, now);
+  if (before) void cardChanged(email, before, row.card);
+  else await logActivity(email, 'card_approved', 'שמרתי את פרטי העסק שכתבתם', 'אפשר ליצור את האתר כבר עכשיו. הפוסטים בגוגל יתחילו אחרי שתחברו את הכרטיס בגוגל.', 'manual');
   return view(row);
 }
 

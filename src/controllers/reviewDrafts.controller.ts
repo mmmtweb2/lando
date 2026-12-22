@@ -3,6 +3,7 @@ import { DraftError, countQueued, dismiss, listPending, liveTexts, publish } fro
 import { CatchupError, approve, catchupStatus, runCatchup } from '../services/reviewCatchup.service';
 import { readHeartbeats } from '../services/opsMetrics.service';
 import { getConnection } from '../services/gbpStore';
+import { supabase } from '../config/supabase';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -133,4 +134,26 @@ export async function approveDraft(req: Request, res: Response): Promise<void> {
 export async function approvePositive(req: Request, res: Response): Promise<void> {
   if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
   try { res.json(await approve(req.authEmail, (req.body ?? {}).items, true)); } catch (e) { catchupFail(res, e); }
+}
+
+/**
+ * GET /api/seo/review-drafts/recent — "ענינו לאחרונה" (README part 177): the last 30 replies that went up to
+ * Google (by the owner, by Pagey's thank-you, or from the catch-up queue), newest first, with the words we answered.
+ */
+export async function recentReplies(req: Request, res: Response): Promise<void> {
+  if (!req.authEmail) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
+  try {
+    const { data, error } = await supabase.from('review_reply_drafts')
+      .select('id, rating, reviewer_first, draft, auto, published_at, review_created_at')
+      .eq('owner_email', req.authEmail).eq('status', 'published').not('published_at', 'is', null)
+      .order('published_at', { ascending: false }).limit(30);
+    if (error) {
+      if (/does not exist|schema cache|42P01|PGRST205/i.test(`${error.message} ${error.code ?? ''}`)) { res.json({ replies: [] }); return; }
+      throw new Error(error.message);
+    }
+    res.json({
+      replies: ((data ?? []) as Array<{ id: string; rating: number; reviewer_first: string | null; draft: string; auto: boolean; published_at: string; review_created_at: string | null }>)
+        .map((r) => ({ id: r.id, rating: r.rating, reviewer: r.reviewer_first, reply: r.draft, auto: r.auto, publishedAt: r.published_at, reviewedAt: r.review_created_at })),
+    });
+  } catch (e) { fail(res, e); }
 }

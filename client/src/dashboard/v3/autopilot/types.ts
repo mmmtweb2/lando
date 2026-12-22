@@ -16,11 +16,14 @@ export interface TruthCard {
   postOffer?: string;
   /** Google's own link for writing a review of the listing; empty until the listing was read */
   reviewUrl?: string;
+  /** 'manual' (GX-08, README part 177): typed in by hand, no Google listing yet. Absent on a card read from Google. */
+  source?: 'manual';
+  extraPhones?: string[];
 }
 export type CheckState = 'ok' | 'weak' | 'missing';
 export interface ReadinessCheck { key: string; state: CheckState; required: boolean; title: string; why: string }
 export interface Readiness { checks: ReadinessCheck[]; ready: boolean; done: number; total: number }
-export interface Truth { card: TruthCard; readiness: Readiness; fetchedAt: string | null; approvedAt: string | null }
+export interface Truth { card: TruthCard; readiness: Readiness; fetchedAt: string | null; approvedAt: string | null; /** the connected listing the card was read from; null for a card typed in by hand */ location?: string | null }
 
 /** The fields the customer may change here. A save sends only the ones that changed. */
 export type TruthPatch = Partial<Pick<TruthCard, 'phone' | 'website' | 'description' | 'notes' | 'areas' | 'postOffer'>> & { services?: { name: string; description: string }[]; hours?: TruthHours[] };
@@ -29,8 +32,12 @@ export type PostsMode = 'auto' | 'approve' | 'off';
 export type RepliesMode = 'auto_positive' | 'approve' | 'off';
 export type WebsiteMode = 'auto' | 'ask' | 'off';
 /** `websiteMode` (docs/gbp-sync-spec.md): absent on a server without the Google sync, and then not offered */
-export interface Automation { postsMode: PostsMode; repliesMode: RepliesMode; websiteMode?: WebsiteMode; consentAt: string | null; live: boolean; editWindowHours: number }
-export type AutomationPatch = { postsMode?: PostsMode; repliesMode?: RepliesMode; websiteMode?: WebsiteMode };
+export interface Automation {
+  postsMode: PostsMode; repliesMode: RepliesMode; websiteMode?: WebsiteMode; consentAt: string | null; live: boolean; editWindowHours: number;
+  /** "הפסקה זמנית של Pagey" (README part 177): when everything published by itself was paused; null = not paused; absent on an older server */
+  pausedAt?: string | null;
+}
+export type AutomationPatch = { postsMode?: PostsMode; repliesMode?: RepliesMode; websiteMode?: WebsiteMode; paused?: boolean };
 
 export interface Post {
   id: string; topic: string; body: string;

@@ -52,6 +52,12 @@ export interface TruthCard {
    * Absent on a card saved before part 168.
    */
   postOffer?: string;
+  /**
+   * 'manual' (GX-08, README part 177): the owner typed these details in by hand because the business has no
+   * Google listing yet. Such a card has no location; the first read from Google merges into it and asks for
+   * approval again. Absent on every card read from Google.
+   */
+  source?: 'manual';
 }
 
 export const MAX_SERVICES = 20;

@@ -80,6 +80,12 @@ export const ROWS: RowDef[] = [
   { id: 'home.ctx.blocked', tab: 'home', label: 'החיבור האוטומטי לגוגל עוד לא פתוח בחשבון שלכם', desc: 'זה לא תקלה, ושום דבר לא נמחק', opens: 'action', place: 'context', products: SEO, caps: [] },
   { id: 'home.ctx.gbperror', tab: 'home', label: 'לא הצלחנו לבדוק את החיבור לגוגל', desc: 'זה בדרך כלל זמני. שום דבר לא נמחק', opens: 'action', place: 'context', products: SEO, caps: ['GX-10'] },
   { id: 'home.ctx.listings', tab: 'home', label: 'עדכון הפרטים ב-Waze ובמקומות נוספים', desc: 'שיניתם פרטים. כדאי לעדכן גם שם', opens: 'screen', place: 'context', products: SEO, caps: [] },
+  // GX-08 (README part 177): a subscriber with no Google listing yet: a short guide, and the details by hand meanwhile
+  {
+    id: 'home.nocard', tab: 'home', label: 'אין לכם כרטיס בגוגל?', desc: 'איך פותחים אחד, ומה אפשר לעשות כבר היום', opens: 'sheet', place: 'context', products: SEO, ownerOnly: true, caps: ['GX-08'],
+    help: 'גוגל דורשת שבעלי העסק יפתחו את הכרטיס ויאמתו אותו בעצמם, וזה יכול לקחת כמה ימים. בינתיים אפשר לכתוב כאן את פרטי העסק, ו-Pagey ייצור את האתר כבר עכשיו.',
+  },
+  { id: 'home.manual', tab: 'home', label: 'כתיבת פרטי העסק ידנית', desc: 'שם, טלפון, שירותים ושעות. מהם Pagey יוצר את האתר', opens: 'sheet', place: 'context', products: SEO, ownerOnly: true, caps: ['GX-08', 'V4-05'] },
   { id: 'home.ctx.rating', tab: 'home', label: 'דירוג Pagey', desc: 'פעם אחת, אם תרצו', opens: 'inline', place: 'context', products: BOTH, caps: ['P67'] },
 
   // ── האתר שלי ────────────────────────────────────────────────────────────────────────
@@ -157,6 +163,13 @@ export const ROWS: RowDef[] = [
   { id: 'google.ctx.changed', tab: 'google', label: 'שונה בגוגל', desc: 'להשאיר את מה שבגוגל, או להחזיר את מה שהיה כאן', opens: 'sheet', place: 'context', products: SEO, caps: ['P10'] },
   { id: 'google.ctx.syncoff', tab: 'google', label: 'השינויים נשמרים כאן', desc: 'בקרוב הם יעברו לגוגל לבד', opens: 'inline', place: 'context', products: SEO, caps: [] },
   { id: 'google.ctx.approve', tab: 'google', label: 'אישור פרטי העסק', desc: 'כ-5 דקות. עד האישור שום דבר לא מתפרסם', opens: 'screen', place: 'context', products: SEO, caps: ['P06'] },
+  // GX-08 (README part 177): details typed in by hand, no listing connected yet
+  { id: 'google.ctx.manual', tab: 'google', label: 'חיבור הכרטיס בגוגל', desc: 'הפרטים שכתבתם שמורים. אחרי החיבור Pagey יתחיל לפרסם', opens: 'screen', place: 'context', products: SEO, ownerOnly: true, caps: ['GX-08'] },
+  { id: 'google.manual.edit', tab: 'google', label: 'עריכת פרטי העסק', desc: 'הפרטים שכתבתם ידנית, עד שהכרטיס בגוגל יחובר', opens: 'sheet', place: 'context', products: SEO, ownerOnly: true, caps: ['GX-08'] },
+  {
+    id: 'google.nocard', tab: 'google', label: 'פתיחת כרטיס בגוגל', desc: 'מדריך קצר: איך פותחים, ומה לצפות באימות', opens: 'sheet', place: 'context', products: SEO, caps: ['P05'],
+    help: 'הכרטיס בגוגל הוא מה שמופיע בחיפוש ובמפות. פותחים אותו בחינם באתר של גוגל, וגוגל מאמתת שהעסק שלכם. האימות לוקח בדרך כלל כמה ימים.',
+  },
   { id: 'google.hours', tab: 'google', label: 'שעות פתיחה וחגים', desc: 'שעות קבועות, וימים שבהם סגור או פתוח אחרת', opens: 'sheet', place: 'main', products: SEO, caps: ['P09', 'P11'] },
   { id: 'google.phone', tab: 'google', label: 'טלפון', desc: 'המספר שמופיע בגוגל ובאתר', opens: 'sheet', place: 'main', products: SEO, caps: ['P09'] },
   {
@@ -185,7 +198,10 @@ export const ROWS: RowDef[] = [
     id: 'google.basics', tab: 'google', label: 'שם, כתובת וסוג העסק הראשי', desc: 'משנים בגוגל עצמה. נראה לכם איך', opens: 'sheet', place: 'more', group: 'עוד בכרטיס', products: SEO, caps: [],
     help: 'גוגל לא מאפשרת לשנות את השם, הכתובת והסוג הראשי דרך Pagey. שינוי כזה עובר אצלם בדיקה. אחרי השינוי לחצו "קריאת הפרטים מגוגל מחדש".',
   },
-  { id: 'google.newpost', tab: 'google', label: 'פוסט על מבצע או חדשה', desc: 'כותבים בפוסט הבא מה חדש, ו-Pagey מפרסם', opens: 'sheet', place: 'more', group: 'עוד בכרטיס', products: SEO, caps: [] },
+  {
+    id: 'google.newpost', tab: 'google', label: 'פוסט על מבצע או חדשה', desc: 'כותבים בשורה מה חדש, ו-Pagey מנסח ומפרסם', opens: 'sheet', place: 'more', group: 'עוד בכרטיס', products: SEO, caps: ['V4-02'],
+    help: 'Pagey כותב את הפוסט רק ממה שכתבתם ומפרטי העסק. מבצע, מחיר או תאריך יופיעו רק אם כתבתם אותם. שום דבר לא עולה לפני שתאשרו.', helpName: 'פוסט על מבצע',
+  },
   { id: 'google.postdetails', tab: 'google', label: 'פרטים לכתיבת הפוסטים', desc: 'הצעה קבועה ומה מיוחד אצלכם. לא מוצג בגוגל', opens: 'sheet', place: 'more', group: 'עוד בכרטיס', products: SEO, caps: ['P08'] },
   {
     id: 'google.website', tab: 'google', label: 'האתר בכפתור "אתר" בגוגל', desc: 'להציג את האתר מ-Pagey? כן, אוטומטית / לשאול אותי קודם / לא', opens: 'sheet', place: 'more', group: 'האתר והכרטיס', products: SEO, caps: ['P16', 'P09'],
@@ -208,6 +224,17 @@ export const ROWS: RowDef[] = [
     id: 'google.connection', tab: 'google', label: 'החיבור לגוגל', desc: 'חיבור מחדש, החלפת כרטיס או חשבון, וניתוק', opens: 'screen', place: 'more', group: 'החיבור', products: SEO, caps: ['P01', 'P02', 'P03', 'P04', 'GX-12', 'GX-13'],
     help: 'אחרי ניתוק Pagey לא יפרסם פוסטים ולא יענה לביקורות. הפרטים, האתר והפניות נשמרים.', helpName: 'ניתוק הכרטיס בגוגל',
   },
+  // inside "החיבור לגוגל" (README part 177): one row per choice, each with what it does
+  { id: 'google.conn.reconnect', tab: 'google', label: 'חיבור הכרטיס בגוגל מחדש', desc: 'כשהחיבור פג או בוטל. הפרטים והאתר נשמרים', opens: 'action', place: 'more', group: 'החיבור', products: SEO, ownerOnly: true, caps: [] },
+  { id: 'google.conn.switchbiz', tab: 'google', label: 'החלפת הכרטיס', desc: 'כשבחשבון הגוגל יש יותר מעסק אחד', opens: 'sheet', place: 'more', group: 'החיבור', products: SEO, ownerOnly: true, caps: [] },
+  {
+    id: 'google.conn.switchaccount', tab: 'google', label: 'חיבור עם חשבון גוגל אחר', desc: 'כשהכרטיס מנוהל מחשבון גוגל אחר', opens: 'sheet', place: 'more', group: 'החיבור', products: SEO, ownerOnly: true, caps: [],
+    help: 'קודם מנתקים את החשבון הנוכחי, ואז גוגל מבקשת לבחור חשבון. אם תבחרו כרטיס של עסק אחר, תעברו על פרטי העסק ותאשרו אותם שוב לפני שמשהו מתפרסם.',
+  },
+  {
+    id: 'google.conn.disconnect', tab: 'google', label: 'ניתוק הכרטיס בגוגל', desc: 'Pagey יפסיק לפרסם ולענות. הפרטים, האתר והפניות נשמרים', opens: 'sheet', place: 'more', group: 'החיבור', products: SEO, ownerOnly: true, caps: [],
+    help: 'אחרי ניתוק Pagey לא יפרסם פוסטים ולא יענה לביקורות, וההרשאה שנתתם לגוגל מבוטלת. אפשר לחבר שוב בכל רגע.', helpName: 'ניתוק הכרטיס בגוגל',
+  },
   { id: 'google.offer.what', tab: 'google', label: 'מה כולל הקידום בגוגל', desc: 'פוסטים, תשובות לביקורות והכרטיס בגוגל. מנוי נפרד', opens: 'screen', place: 'main', products: PAGES, caps: [] },
   { id: 'google.offer.audit', tab: 'google', label: 'בדיקה חינמית של הכרטיס בגוגל', desc: 'מה חסר בכרטיס, תוך דקה', opens: 'external', place: 'main', products: PAGES, caps: [] },
   { id: 'google.offer.draft', tab: 'google', label: 'יצירת אתר מהפרטים בגוגל', desc: 'Pagey ממלא שם, טלפון, כתובת ושעות. אתם בודקים', opens: 'inline', place: 'main', products: PAGES, ownerOnly: true, caps: [] },
@@ -216,6 +243,11 @@ export const ROWS: RowDef[] = [
   {
     id: 'reviews.ctx.catchup', tab: 'reviews', label: 'הכנת תשובות לביקורות ישנות', desc: 'ביקורות מהשנה האחרונה שעוד לא נענו', opens: 'action', place: 'context', products: SEO, caps: ['P25'],
     help: 'Pagey מכין תשובה אישית לכל ביקורת מהשנה האחרונה שלא נענתה. שום דבר לא עולה לגוגל לפני שתאשרו, והתשובות עולות בהדרגה.',
+  },
+  { id: 'reviews.ctx.bulk', tab: 'reviews', label: 'אישור כל התשובות לביקורות הטובות', desc: 'תשובות מוכנות לביקורות של 4-5 כוכבים. קראו לפני האישור', opens: 'action', place: 'context', products: SEO, caps: [] },
+  {
+    id: 'reviews.ctx.copyonly', tab: 'reviews', label: 'חיבור הכרטיס בגוגל', desc: 'בינתיים מעתיקים כל תשובה ומדביקים אותה בגוגל', opens: 'screen', place: 'context', products: SEO, ownerOnly: true, caps: [],
+    help: 'כשהכרטיס מחובר וגוגל פותחת לנו פרסום, תשובה שתאשרו עולה לגוגל ישר מכאן. עד אז Pagey מכין את התשובה, ואתם מדביקים אותה בכרטיס בגוגל.', helpName: 'העתקה במקום פרסום',
   },
   {
     id: 'reviews.pending', tab: 'reviews', label: 'מחכות לאישור שלכם', desc: 'כל ביקורת עם תשובה מוכנה: אישור · עריכה · בלי תשובה', opens: 'inline', place: 'main', products: SEO, caps: ['P24', 'P32'],
@@ -229,7 +261,7 @@ export const ROWS: RowDef[] = [
     help: 'לקוח סורק את הקוד בטלפון ומגיע ישר לכתיבת ביקורת עליכם בגוגל. יש שלט A4 לדלפק או 4 כרטיסים קטנים לגזירה.',
   },
   { id: 'reviews.copylink', tab: 'reviews', label: 'העתקת הקישור לביקורת', desc: 'להדביק בכל מקום: מייל, אינסטגרם, חשבונית', opens: 'action', place: 'main', group: 'לקבל עוד ביקורות', products: SEO, caps: ['P26'] },
-  { id: 'reviews.answered', tab: 'reviews', label: 'ענינו לאחרונה', desc: 'התשובות שפורסמו בגוגל, מהחדשה לישנה', opens: 'screen', place: 'main', products: SEO, caps: [] },
+  { id: 'reviews.answered', tab: 'reviews', label: 'ענינו לאחרונה', desc: 'הביקורות שענינו עליהן, ומה ענינו לכל אחת', opens: 'screen', place: 'main', products: SEO, caps: ['V4-04'] },
   {
     id: 'reviews.how', tab: 'reviews', label: 'איך עונים לבד', desc: '4-5 כוכבים: תשובת תודה לבד. 1-3: תמיד מחכות לכם', opens: 'screen', place: 'main', products: SEO, caps: [],
     help: 'תשובה לביקורת של 1-3 כוכבים אף פעם לא מתפרסמת בלי אישור שלכם. תשובת תודה נשלחת גם לביקורות טובות מ-30 הימים האחרונים שלא נענו.', helpName: 'תשובות לביקורות',
@@ -256,6 +288,21 @@ export const ROWS: RowDef[] = [
     help: 'מי שתזמינו יוכל לנהל את הביקורות, הכרטיס בגוגל והאתר. הוא לא יראה חיוב ותשלומים, ולא יוכל למחוק, לפרסם בתשלום או לנתק את גוגל.', helpName: 'הזמנת עובד לחשבון',
   },
   { id: 'more.help', tab: 'more', label: 'עזרה', desc: 'איך זה עובד, וואטסאפ אלינו, שליחת הערה', opens: 'screen', place: 'main', products: BOTH, caps: ['P66', 'GX-23'] },
+  // inside "מה Pagey עושה לבד" (README part 177)
+  {
+    id: 'more.auto.pause', tab: 'more', label: 'הפסקה זמנית של Pagey', desc: 'למשל בחופשה. שום דבר לא מתפרסם לבד עד שתחזירו', opens: 'inline', place: 'context', products: SEO, caps: ['V4-01'],
+    help: 'בזמן ההפסקה Pagey ממשיך להכין פוסטים ותשובות, והם מחכים לכם. שום דבר לא עולה לגוגל לבד: לא פוסט, לא תשובת תודה ולא תשובות שאישרתם. "פרסום עכשיו" שלכם עדיין עובד.',
+  },
+  {
+    id: 'more.auto.posts', tab: 'more', label: 'פוסט שבועי בגוגל', desc: 'יוצא לבד אחרי 48 שעות / רק אחרי שתאשרו / בלי פוסטים', opens: 'inline', place: 'context', products: SEO, caps: [],
+    help: 'פוסט מתפרסם לבד 48 שעות אחרי שהוא מופיע כאן, ועד אז אפשר לערוך או לדלג. לא מפרסמים בשבת ובלילה.',
+  },
+  {
+    id: 'more.auto.replies', tab: 'more', label: 'תשובות לביקורות', desc: 'עונים לבד ל-4-5 כוכבים / כל תשובה מחכה לכם / בלי תשובות', opens: 'inline', place: 'context', products: SEO, caps: [],
+    help: 'תשובה לביקורת של 1-3 כוכבים אף פעם לא מתפרסמת בלי אישור שלכם. תשובת תודה נשלחת גם לביקורות טובות מ-30 הימים האחרונים שלא נענו.',
+  },
+  { id: 'more.receipts', tab: 'more', label: 'קבלות וחשבוניות', desc: 'בקרוב: כל הקבלות במקום אחד. בינתיים הן מגיעות במייל', opens: 'screen', place: 'context', products: BOTH, ownerOnly: true, caps: ['V4-03'] },
+  { id: 'more.loginemail', tab: 'more', label: 'שינוי המייל לכניסה', desc: 'בקרוב. בינתיים כתבו לנו בוואטסאפ ונחליף בשבילכם', opens: 'screen', place: 'context', products: BOTH, ownerOnly: true, caps: [] },
   { id: 'more.referral', tab: 'more', label: 'הזמנת חברים ל-Pagey', desc: 'על כל חבר שמפרסם אתר תקבלו קרדיטים', opens: 'sheet', place: 'more', products: PAGES, ownerOnly: true, caps: ['P61'] },
   { id: 'more.whatpromotes', tab: 'more', label: 'מה עוזר לעסק להופיע בגוגל', desc: 'הסבר קצר, בלי מילים טכניות', opens: 'sheet', place: 'more', products: SEO, caps: [] },
   { id: 'more.switch', tab: 'more', label: 'החלפת חשבון', desc: 'לחשבון אחר שנתנו לכם גישה אליו', opens: 'sheet', place: 'more', products: BOTH, caps: [] },

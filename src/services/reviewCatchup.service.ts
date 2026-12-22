@@ -26,7 +26,7 @@ import { getConnection } from './gbpStore';
 import { reportFailure } from './alerts';
 import { accessFor, draftReply, firstName, validReplyText } from './reviewAlerts.service';
 import { isEntitled } from './entitlements.service';
-import { autopilotEnabled, logActivity } from './automation.service';
+import { autopilotEnabled, isPaused, logActivity } from './automation.service';
 import { quietNow } from './gbpPosts';
 import { BACKFILL_DAYS, MAX_AUTO_PER_DAY, cleanReply, foreignText, publishedByUsToday, thanks, writeDraft } from './autoReplies.service';
 
@@ -223,6 +223,8 @@ export interface QueueDeps {
   /** Back to a pending draft: the owner sees it again and decides. */
   backToOwner(email: string, id: string): Promise<void>;
   log: typeof logActivity;
+  /** "הפסקה זמנית של Pagey" (README part 177): approved replies stay queued until the owner resumes. Absent = never paused. */
+  paused?(email: string): Promise<boolean>;
 }
 export interface QueueResult { accounts: number; published: number; failed: number }
 
@@ -233,6 +235,7 @@ export async function sweepQueued(now = new Date(), deps: QueueDeps = queueDeps)
     out.accounts++;
     try {
       if (!(await deps.entitled(email, now))) continue;
+      if (deps.paused && (await deps.paused(email))) continue;
       const budget = queueBudget(await deps.publishedToday(email, now), now);
       if (!budget) continue;
       const rows = await deps.queued(email, budget);
@@ -302,6 +305,7 @@ const realDeps: CatchupDeps = {
 };
 
 const queueDeps: QueueDeps = {
+  paused: isPaused,
   async accounts() {
     const { data, error } = await supabase.from('review_reply_drafts').select('owner_email').eq('status', 'queued').limit(2000);
     if (error) return []; // before migration 060 there is no queue

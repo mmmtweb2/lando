@@ -236,3 +236,57 @@ export function postPrompt(c: TruthCard, t: Topic, recentBodies: string[]): stri
     '</data>',
   ].join('\n');
 }
+
+// ── "פוסט על מבצע או חדשה" (README part 177) ──────────────────────────────────
+// The owner writes ONE line about what is new ("20% הנחה על ניקוי מזגנים עד סוף החודש"); Pagey writes the post
+// around it, and the owner approves. The line is the only new fact the post may add: it joins the card's facts
+// as the owner's own words, and the same guard as every weekly post (cleanPost) drops any other deal, price,
+// number or promise.
+
+export const PROMO_LINE_MIN = 4;
+export const PROMO_LINE_MAX = 120;
+
+/** The owner's line, cleaned; null when it is not one: empty, too long, several lines, a link, an e-mail or a phone number. */
+export function promoLine(v: unknown): string | null {
+  if (typeof v !== 'string' || v.length > PROMO_LINE_MAX * 2) return null;
+  // eslint-disable-next-line no-control-regex
+  const s = v.replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (s.length < PROMO_LINE_MIN || s.length > PROMO_LINE_MAX) return null;
+  if (/https?:\/\/|www\.|\S+@\S+/i.test(s) || BARE_DOMAIN.test(s)) return null;
+  if (/\d[\d\s()-]{6,}\d/.test(s) || s.replace(/\D/g, '').length >= 7) return null;
+  return s;
+}
+
+/** The card the promo post is written and checked against: the card, and the owner's line as the one allowed offer. */
+export const promoCard = (c: TruthCard, line: string): TruthCard => ({ ...c, postOffer: line });
+
+export function promoPrompt(c: TruthCard, line: string, recentBodies: string[]): string {
+  return [
+    `Topic: the owner's NEWS or OFFER, in the owner's own words: "${line}". Build the whole post around it. Use the owner's words word for word for anything they state (a discount, a date, a price, a new service). Add nothing they did not say: no other deal, price, date, number or promise.`,
+    '<data>',
+    factsText(c, { offer: true }),
+    recentBodies.length ? `\nRECENT POSTS (do not repeat):\n${recentBodies.slice(0, 3).map((b) => `- ${b.slice(0, 200)}`).join('\n')}` : '',
+    '</data>',
+  ].join('\n');
+}
+
+/** A plain, true promo post without a model: the owner's line, who they are and where, and an invitation. */
+export function promoFallback(c: TruthCard, line: string): string {
+  const where = c.areas.length ? ` ב${c.areas.slice(0, 3).join(', ')}` : '';
+  const contact = c.phone ? 'מוזמנים להתקשר, ונשמח לענות על כל שאלה.' : 'מוזמנים לפנות אלינו, ונשמח לענות על כל שאלה.';
+  const svc = c.services.length ? ` בין השירותים שלנו: ${c.services.slice(0, 3).map((s) => s.name).join(', ')}.` : '';
+  return `חדש אצל ${c.name}: ${line.replace(/[.\s]+$/, '')}.${svc} ${c.name}${c.category ? `, ${c.category}` : ''}${where}. ${contact}`;
+}
+
+/**
+ * The draft the owner approves: the model's when it passes the post guard, otherwise the plain one. Null only when
+ * neither passes (e.g. the line itself breaks a rule the guard keeps, such as "הכי זול").
+ */
+export async function writePromo(c: TruthCard, line: string, recentBodies: string[], write: (card: TruthCard, system: string, prompt: string) => Promise<string | null>): Promise<string | null> {
+  const card = promoCard(c, line);
+  let t: string | null = null;
+  try { t = cleanPost(await write(card, POST_SYSTEM, promoPrompt(card, line, recentBodies)), card, { offer: true }); } catch (e) {
+    console.error('[POSTS] promo writer failed, using the plain text:', e instanceof Error ? e.message.slice(0, 120) : 'unknown');
+  }
+  return t ?? cleanPost(promoFallback(card, line), card, { offer: true });
+}

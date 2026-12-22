@@ -28,6 +28,15 @@ export function sampleReviewsFetcher(): (input: string, init?: RequestInit) => P
     const method = (init?.method ?? 'GET').toUpperCase();
     const path = input.split('?')[0];
     if (path === '/api/seo/review-drafts') return json({ drafts, canPublish: false });
+    // README part 177: "ענינו לאחרונה"
+    if (path === '/api/seo/review-drafts/recent') {
+      const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+      return json({ replies: [
+        { id: 'sample-a1', rating: 5, reviewer: 'רונית', reply: 'רונית, תודה רבה על המילים החמות! שמחנו לעזור, ונשמח לראות אותך שוב.', auto: true, publishedAt: ago(20), reviewedAt: ago(30) },
+        { id: 'sample-a2', rating: 4, reviewer: 'משה', reply: 'משה, תודה שכתבת לנו. שמחים שהתיקון עבר בזמן, ותמיד אפשר להתקשר אם משהו עולה.', auto: false, publishedAt: ago(70), reviewedAt: ago(90) },
+        { id: 'sample-a3', rating: 5, reviewer: null, reply: 'תודה רבה על הביקורת! שמחנו לעזור.', auto: true, publishedAt: ago(200), reviewedAt: ago(210) },
+      ] });
+    }
     const draft = /^\/api\/seo\/review-drafts\/([^/]+)\/(publish|dismiss)$/.exec(path);
     if (draft) { drafts = drafts.filter((d) => d.id !== draft[1]); return json({ ok: true }); }
     if (path === '/api/seo/businesses') return json({ businesses: [{ id: 'sample-business', name: 'אינסטלציה אבי כהן', google_place_id: 'sample-place' }] });

@@ -68,6 +68,44 @@ export async function setAutomation(email: string, patch: { postsMode?: PostsMod
   return next;
 }
 
+// ── "הפסקה זמנית של Pagey" (README part 177, migration 068) ──────────────────
+// One switch over everything published by itself: while paused the post, reply and catch-up sweeps publish
+// nothing (posts and drafts are still prepared and wait). Kept apart from getAutomation, so an account before
+// migration 068 reads exactly as before.
+
+export class PauseError extends Error { constructor(public readonly code: 'not_migrated') { super(code); } }
+const noPausedCol = (e: { message?: string; code?: string } | null): boolean => !!e && (/paused_at/.test(e.message ?? '') || e.code === '42703');
+
+/** When the owner paused Pagey, or null (not paused, no row, or migration 068 not run yet). Never throws on a missing column. */
+export async function getPausedAt(email: string): Promise<string | null> {
+  const { data, error } = await supabase.from('seo_automation').select('paused_at').eq('owner_email', email).maybeSingle();
+  if (error) {
+    if (noPausedCol(error) || missingTable(error.message, error.code)) return null;
+    throw new Error(error.message);
+  }
+  return (data as { paused_at?: string | null } | null)?.paused_at ?? null;
+}
+
+/** For the sweeps: a read that fails must not publish, so it counts as paused (the next sweep tries again). */
+export async function isPaused(email: string): Promise<boolean> {
+  try { return (await getPausedAt(email)) !== null; } catch (e) {
+    console.error('[AUTOMATION] pause check failed, treating as paused:', e instanceof Error ? e.message.slice(0, 120) : 'unknown');
+    return true;
+  }
+}
+
+/** Pause (stamps now, keeps an earlier stamp) or resume (clears). Throws PauseError('not_migrated') before 068. */
+export async function setPaused(email: string, paused: boolean, now = new Date()): Promise<string | null> {
+  const cur = await getAutomation(email);
+  const was = await getPausedAt(email);
+  const at = paused ? (was ?? now.toISOString()) : null;
+  const { error } = await supabase.from('seo_automation').upsert({
+    owner_email: email, posts_mode: cur.postsMode, replies_mode: cur.repliesMode, consent_at: cur.consentAt, paused_at: at, updated_at: now.toISOString(),
+  }, { onConflict: 'owner_email' });
+  if (error) { if (noPausedCol(error)) throw new PauseError('not_migrated'); throw new Error(error.message); }
+  return at;
+}
+
 // ── Activity log ─────────────────────────────────────────────────────────────
 
 export type ActivityKind =

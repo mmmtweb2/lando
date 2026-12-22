@@ -21,11 +21,11 @@ import { reportFailure } from './alerts';
 import { accessFor } from './reviewAlerts.service';
 import { isEntitled } from './entitlements.service';
 import { recordHeartbeat, withHeartbeat } from './opsMetrics.service';
-import { type PostsMode, autopilotEnabled, getAutomation, logActivity, missingTable } from './automation.service';
+import { type PostsMode, autopilotEnabled, getAutomation, isPaused, logActivity, missingTable } from './automation.service';
 import { type TruthCard, emptyCard } from './businessTruth';
 import {
   EDIT_WINDOW_HOURS, MAX_ATTEMPTS, POST_SYSTEM, RETRY_HOURS, STALE_DAYS, type Topic, cleanPost, ctaFor, ctaUrl, fallbackPost, isOfferTopic, isOfferWeek, nextOpenTime, offerTopic, pickTopic,
-  postPrompt, publishAfter, quietNow, weekKey,
+  postPrompt, promoLine, publishAfter, quietNow, weekKey, writePromo,
 } from './gbpPosts';
 import { businessPageId } from './seoPageAddon.service';
 import { shareUrl } from './subdomain.service';
@@ -59,6 +59,11 @@ export interface SweepDeps {
   /** Housekeeping for one account: see `tidy` below. */
   tidy(email: string, location: string, keepId: string | null, now: Date): Promise<void>;
   log: typeof logActivity;
+  /**
+   * "הפסקה זמנית של Pagey" (README part 177): while paused nothing is written or published for the account
+   * (a "will go out in two days" post would be a promise we do not keep). Absent = never paused.
+   */
+  paused?(email: string): Promise<boolean>;
 }
 export interface SweepResult { accounts: number; planned: number; published: number; waiting: number; failed: number }
 
@@ -112,6 +117,7 @@ export async function sweepPosts(now = new Date(), deps: SweepDeps = realDeps): 
     try {
       const ctx = await deps.context(email);
       if (!ctx || ctx.mode === 'off') continue;
+      if (deps.paused && (await deps.paused(email))) { out.waiting++; continue; }
 
       // 1. This week's post, once. It replaces any older post that is still waiting: there is one
       //    "post of the week", never a queue that could later go out all at once.
@@ -299,6 +305,7 @@ const realDeps: SweepDeps = {
     if (keepId) await dropped('superseded', mine().eq('approved', false).neq('id', keepId).lt('created_at', new Date(now.getTime() - EDIT_WINDOW_HOURS * HOUR).toISOString()).select('id'));
   },
   log: logActivity,
+  paused: isPaused,
 };
 
 /**
@@ -322,7 +329,7 @@ export function startPostsSweep(): void {
 // ── Owner actions (dashboard) ────────────────────────────────────────────────
 
 export class PostError extends Error {
-  constructor(public readonly code: 'not_found' | 'bad_text' | 'not_scheduled' | 'not_connected' | 'quota_pending' | 'google' | 'not_migrated', message = code) { super(message); }
+  constructor(public readonly code: 'not_found' | 'bad_text' | 'not_scheduled' | 'not_connected' | 'quota_pending' | 'google' | 'not_migrated' | 'bad_line' | 'not_written', message = code) { super(message); }
 }
 
 export interface PostView {
@@ -420,4 +427,54 @@ export async function publishNow(email: string, id: string, now = new Date()): P
   await recordPublished(realDeps, id, name, now, { approved: true });
   await logActivity(email, 'post_published', 'פרסמתם פוסט בכרטיס העסק שלכם בגוגל', p.body.slice(0, 160), `published:${id}`);
   return toView({ ...p, status: 'published', published_at: now.toISOString() });
+}
+
+// ── "פוסט על מבצע או חדשה" (README part 177) ──────────────────────────────────
+
+/** POST /api/seo/posts/promo/draft {line}: Pagey's draft around the owner's one line. Nothing is saved. */
+export async function draftPromo(email: string, rawLine: unknown, write: SweepDeps['write'] = modelWrite): Promise<string> {
+  const line = promoLine(rawLine);
+  if (!line) throw new PostError('bad_line');
+  const card = await cardOf(email);
+  if (!card.name) throw new PostError('not_found');
+  const text = await writePromo(card, line, (await recentPosts(email)).map((r) => r.body), write);
+  if (!text) throw new PostError('not_written');
+  return text;
+}
+
+/**
+ * POST /api/seo/posts/promo {text}: the owner approved the promo post (their wording now). It becomes the post
+ * that waits: the scheduled one is replaced, or a new one is added. Approved, so it goes out at the next sweep
+ * in any posts mode (the sweeps respect "הפסקה זמנית"), and "פרסום הפוסט עכשיו" works on it as on any post.
+ */
+export async function savePromo(email: string, raw: unknown, now = new Date()): Promise<PostView> {
+  const body = ownerText(raw);
+  if (!body) throw new PostError('bad_text');
+  const [conn, { data: t, error: te }] = await Promise.all([
+    getConnection(email),
+    supabase.from('business_truth').select('card, location_name, approved_at').eq('owner_email', email).maybeSingle(),
+  ]);
+  if (te) { if (missing(te)) throw new PostError('not_migrated'); throw new Error(te.message); }
+  const truth = t as { card: TruthCard; location_name: string | null; approved_at: string | null } | null;
+  if (!conn?.location_name || !truth?.approved_at || truth.location_name !== conn.location_name) throw new PostError('not_connected');
+  const card = { ...emptyCard(), ...truth.card };
+  const iso = now.toISOString();
+  const patch = { body, topic: 'promo', edited: true, approved: true, publish_after: iso, updated_at: iso };
+  const recent = await recentPosts(email);
+  const waiting = recent.find((r) => r.status === 'scheduled' && r.location_name === conn.location_name);
+  let row: PostRow | null = null;
+  if (waiting) {
+    const { data, error } = await supabase.from('gbp_posts').update(patch).eq('id', waiting.id).eq('owner_email', email).eq('status', 'scheduled').select(COLS).maybeSingle();
+    if (error) throw new Error(error.message);
+    row = (data as PostRow | null) ?? null;
+  }
+  if (!row) {
+    const wk = weekKey(now);
+    const key = recent.some((r) => r.week_key === wk) ? `${wk}:promo:${now.getTime()}` : wk;
+    const { data, error } = await supabase.from('gbp_posts').insert({ owner_email: email, location_name: conn.location_name, week_key: key, cta: ctaFor(card), ...patch }).select(COLS).maybeSingle();
+    if (error) { if (missing(error)) throw new PostError('not_migrated'); throw new Error(error.message); }
+    row = data as PostRow;
+  }
+  await logActivity(email, 'post_planned', 'אישרתם פוסט על מה שחדש אצלכם', 'הוא יתפרסם בכרטיס בגוגל בסבב הבא, תוך כמה שעות.', `promo:${row.id}`);
+  return toView(row);
 }

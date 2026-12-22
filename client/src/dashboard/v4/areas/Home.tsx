@@ -21,6 +21,7 @@ import { editorHref } from '../routing';
 import { bidi, Help, Pill, Sheet, useToast } from '../ui';
 import { PostSheet, ShareSite, useSavedBusiness } from '../parts';
 import { useReviewStats } from '../stats';
+import { NoCardRows, isManualTruth } from '../screens/NoCard';
 import { endNotice, type Entitlement } from '../me';
 import { taskCopy } from '../task';
 import type { V4Lead } from '../types';
@@ -155,6 +156,8 @@ export default function HomeArea() {
             onHome={() => { seo.endFinishing(); go({ tab: 'home' }); }}
             onSettings={() => go({ tab: 'more', screen: 'automation' })} onBusiness={() => go({ tab: 'google', screen: 'approve' })} onPlan={() => go({ tab: 'more', screen: 'settings' })}
           />
+          {/* GX-08 (README part 177): no Google listing yet: a short guide, and the details by hand meanwhile */}
+          {!seo.finishing && setupStep(seo.auto, false) === 1 && !member && <NoCardRows seo={seo} />}
         </div>
       );
     }
@@ -192,13 +195,20 @@ export default function HomeArea() {
     onClick: async () => { setConsentBusy(true); const e = await auto!.approve(); setConsentBusy(false); toast(e ?? 'תודה. חזרתי לעבוד בשבילכם.'); if (!e) ctx.reloadMe(); },
   } : null;
 
+  // GX-08 (README part 177): details typed in by hand, no listing yet: the one thing left is connecting it (never "נותק")
+  const manual = !!seo && approved && auto!.truth.status === 'ok' && isManualTruth(auto!.truth.data);
+  const manualTask = manual && !member ? {
+    title: 'חיבור הכרטיס בגוגל', text: 'פרטי העסק שמורים, ואפשר ליצור את האתר כבר עכשיו. אחרי שתפתחו ותחברו את הכרטיס בגוגל, אתחיל לפרסם פוסטים ולענות לביקורות.',
+    cta: 'חיבור הכרטיס בגוגל', onClick: () => go({ tab: 'google' }),
+  } : null;
+
   // ── status chips ──
   const siteState = !site ? { text: pages.length > 1 ? `${pages.length} אתרים` : 'עוד אין אתר', tone: 'info' as const }
     : site.paused_at && site.status !== 'frozen' ? { text: 'מוסתר מלקוחות', tone: 'warn' as const }
     : site.status === 'published' ? { text: 'פתוח ללקוחות', tone: 'ok' as const }
       : site.status === 'frozen' ? { text: 'מוסתר מלקוחות', tone: 'warn' as const } : { text: 'עוד לא פורסם', tone: 'warn' as const };
   const views = pages.filter((p) => p.status === 'published').reduce((s, p) => s + (p.view_count ?? 0), 0);
-  const gState = !auto?.gbp ? { text: 'בודקים…', tone: 'info' as const } : auto.gbp.failed ? { text: 'לא נבדק', tone: 'warn' as const } : lost ? { text: 'צריך חיבור', tone: 'warn' as const } : { text: 'תקין', tone: 'ok' as const };
+  const gState = manual ? { text: 'עוד לא מחובר', tone: 'warn' as const } : !auto?.gbp ? { text: 'בודקים…', tone: 'info' as const } : auto.gbp.failed ? { text: 'לא נבדק', tone: 'warn' as const } : lost ? { text: 'צריך חיבור', tone: 'warn' as const } : { text: 'תקין', tone: 'ok' as const };
 
   // ── shortcuts: the same sheet / editor as the row in its area ──
   const ed = (focus: Parameters<typeof editorHref>[1]) => (site ? editorHref(site.slug, focus) : null);
@@ -245,7 +255,7 @@ export default function HomeArea() {
 
       <div className="v4-home-grid">
         <div>
-          <Task note={note} onAct={act} override={consent} counts={{ pendingReplies: seo?.pendingReplies ?? 0, newLeads: weekLeads.length }} />
+          <Task note={note} onAct={act} override={consent ?? manualTask} counts={{ pendingReplies: seo?.pendingReplies ?? 0, newLeads: weekLeads.length }} />
           <div className="v4-status" data-pages={product === 'pages' ? 'true' : undefined} data-row="home.status">
             {product === 'seo' && (
               <a className="v4-card v4-st" href="?area=google" onClick={(e) => { e.preventDefault(); go({ tab: 'google' }); }}>

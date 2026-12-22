@@ -3,7 +3,6 @@ import {
   CalendarClock, Camera, Clock, ExternalLink, FileText, Gauge, Globe, Images, Info, Link2Off, List, MapPin, Megaphone, NotebookPen, Phone, PlugZap,
   RefreshCw, Shapes, Sparkles, Tags, Plus,
 } from 'lucide-react';
-import GbpCard from '../../../components/GbpCard';
 import BusinessAuditCard from '../../../components/BusinessAuditCard';
 import PromoteScreen from '../../shell/PromoteScreen';
 import BusinessCardScreen from '../../v3/autopilot/BusinessCardScreen';
@@ -21,9 +20,12 @@ import { useV4 } from '../DashboardV4';
 import { row, shows } from '../ia';
 import { Group, MoreOptions, Row, Rows, Screen, Sheet, useToast, type Tone } from '../ui';
 import { GoogleFields, GooglePhotos, PostDetails, PostSheet } from '../parts';
+import Connection from '../screens/Connection';
+import PromoPost from '../screens/PromoPost';
+import { ManualForm, NoCardGuide, isManualTruth } from '../screens/NoCard';
 
 const TONE: Record<FieldStatus, Tone> = { live: 'ok', pending: 'info', google_changed: 'warn', local_only: 'info' };
-type SheetId = 'hours' | 'phone' | 'services' | 'areas' | 'description' | 'photos' | 'posts' | 'attributes' | 'categories' | 'basics' | 'newpost' | 'postdetails' | 'pagelink' | `changed:${FieldKey}` | null;
+type SheetId = 'hours' | 'phone' | 'services' | 'areas' | 'description' | 'photos' | 'posts' | 'attributes' | 'categories' | 'basics' | 'newpost' | 'postdetails' | 'pagelink' | 'manual' | 'nocard' | `changed:${FieldKey}` | null;
 
 /** The pages-only account: what the promotion product is, as three rows (actions.md 2.3). */
 function Offer() {
@@ -54,52 +56,21 @@ function Offer() {
   );
 }
 
-/** GX-12: one account works for one business; say it where the connection is chosen. */
-function OneBusinessNote() {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    let live = true;
-    authFetch('/api/seo/businesses').then((r) => (r.ok ? r.json() : { businesses: [] }))
-      .then((b: { businesses?: unknown[] }) => { if (live) setN((b.businesses ?? []).length); }).catch(() => undefined);
-    return () => { live = false; };
-  }, []);
-  if (n < 2) return null;
-  return (
-    <Notice kind="info">
-      <strong>חשבון אחד = עסק אחד.</strong> הפוסטים, התשובות לביקורות והאתר עובדים לעסק שמחובר כאן. לעסק נוסף פותחים חשבון נפרד במייל אחר, ומוסיפים אתכם אליו ב"עוד › צוות".
-    </Notice>
-  );
-}
-
 export default function GoogleArea() {
   const ctx = useV4();
   const { seo, member, go, route, site, product } = ctx;
   const toast = useToast();
   const [sheet, setSheet] = useState<SheetId>(null);
   const approved = !!seo && isApproved(seo.auto);
-  const state = useGbpProfile(seo?.preview ?? false, approved);
+  const manualCard = !!seo && seo.auto.truth.status === 'ok' && isManualTruth(seo.auto.truth.data);
+  const state = useGbpProfile(seo?.preview ?? false, approved && !manualCard);
 
   if (product === 'pages' || !seo) return <Offer />;
   const { auto } = seo;
   const back = { backLabel: 'חזרה לגוגל', onBack: () => go({ tab: 'google' }) };
 
   // ── screens inside the area (the existing screens, reached from their rows) ──
-  if (route.screen === 'connection') {
-    const r = row('google.connection');
-    return (
-      <Screen title={r.label} sub={r.desc} {...back}>
-        <div className="v4-legacy v4-stack" data-row="google.connection">
-          <OneBusinessNote />
-          {member ? <p className="v4-lead">החיבור לגוגל נשאר אצל בעלי החשבון.</p> : <GbpCard onChosen={(c) => {
-            auto.reload();
-            // GX-13: another listing after the approval: its details wait for approval again before anything is published
-            if (c.needsApproval) { toast('הכרטיס הוחלף. עברו על הפרטים ואשרו שוב, ואז אמשיך לפרסם.'); go({ tab: 'google', screen: 'approve' }); }
-          }} />}
-          <p className="v4-sub">{r.help}</p>
-        </div>
-      </Screen>
-    );
-  }
+  if (route.screen === 'connection') return <Connection seo={seo} />;
   if (route.screen === 'competitors') {
     return <Screen title={row('google.competitors').label} sub={row('google.competitors').desc} {...back}><div className="v4-legacy" data-row="google.competitors"><BusinessAuditCard connectedView /></div></Screen>;
   }
@@ -113,6 +84,22 @@ export default function GoogleArea() {
           <BusinessCardScreen auto={auto} bare onSettings={() => go({ tab: 'more', screen: 'automation' })} onProfile={() => go({ tab: 'google', screen: 'connection' })} pageSlug={site?.slug ?? null} />
         </div>
       </Screen>
+    );
+  }
+
+  // GX-08 (README part 177): details typed in by hand, no listing connected yet: connect, edit them, or open a listing
+  if (manualCard) {
+    return (
+      <div className="v4-google v4-narrow">
+        <p className="v4-sub">הפרטים שכתבתם שמורים, והאתר יכול לצאת מהם כבר עכשיו. פוסטים ותשובות לביקורות יתחילו אחרי שהכרטיס בגוגל יחובר.</p>
+        <Rows>
+          {!member && <Row id="google.ctx.manual" icon={PlugZap} strong onClick={() => go({ tab: 'google', screen: 'connection' })} />}
+          {!member && <Row id="google.manual.edit" icon={NotebookPen} onClick={() => setSheet('manual')} />}
+          <Row id="google.nocard" icon={Info} onClick={() => setSheet('nocard')} />
+        </Rows>
+        <Sheet open={sheet === 'manual'} title={row('google.manual.edit').label} onClose={() => setSheet(null)}><ManualForm seo={seo} onSaved={() => setSheet(null)} /></Sheet>
+        <Sheet open={sheet === 'nocard'} title={row('google.nocard').label} onClose={() => setSheet(null)}><NoCardGuide /></Sheet>
+      </div>
     );
   }
 
@@ -217,6 +204,7 @@ export default function GoogleArea() {
 
       {/* sheets: one question, one "שמירה" each (the earlier screen's editors) */}
       <Sheet open={sheet === 'hours'} title={titleOf.hours} onClose={() => setSheet(null)}>{fieldSheet(titleOf.hours, ['hours', 'specialHours'])}</Sheet>
+      {/* TODO(stage 2 merge): open the shared ContactSheet (v4/sheets/ContactSheet.tsx) for phone and hours once it is on main */}
       <Sheet open={sheet === 'phone'} title={titleOf.phone} onClose={() => setSheet(null)}>
         {fieldSheet(titleOf.phone, ['phone'], site ? <p className="v4-sub v4-mt">מספר הוואטסאפ באתר: <a href={`/p/${encodeURIComponent(site.slug)}?edit=1&focus=contact`}>פרטי הקשר באתר</a>.</p> : undefined)}
       </Sheet>
@@ -229,9 +217,7 @@ export default function GoogleArea() {
       ))}
       <Sheet open={sheet === 'photos'} title="תמונות בכרטיס" onClose={() => setSheet(null)}><GooglePhotos state={state} pageSlug={site?.slug ?? null} /></Sheet>
       <Sheet open={sheet === 'posts'} title="פוסטים" onClose={() => setSheet(null)}><PostSheet seo={seo} lead={row('google.posts').desc + '.'} /></Sheet>
-      <Sheet open={sheet === 'newpost'} title={row('google.newpost').label} onClose={() => setSheet(null)}>
-        <PostSheet seo={seo} history={false} lead='יש מבצע או חדשה? פתחו את "עריכת הפוסט" בפוסט הבא, כתבו מה חדש ושמרו. הוא יתפרסם בזמן שלו, או מיד ב"פרסום הפוסט עכשיו".' />
-      </Sheet>
+      <Sheet open={sheet === 'newpost'} title={row('google.newpost').label} onClose={() => setSheet(null)}><PromoPost seo={seo} /></Sheet>
       <Sheet open={sheet === 'postdetails'} title={row('google.postdetails').label} onClose={() => setSheet(null)}><PostDetails seo={seo} /></Sheet>
       <Sheet open={sheet === 'categories'} title={row('google.categories').label} onClose={() => setSheet(null)}>
         <div className="dv3-skin"><SecondaryCategories preview={seo.preview} /></div>

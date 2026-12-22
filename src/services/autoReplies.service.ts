@@ -27,7 +27,7 @@ import { reportFailure } from './alerts';
 import { accessFor, draftReply, firstName } from './reviewAlerts.service';
 import { isEntitled } from './entitlements.service';
 import { recordHeartbeat, withHeartbeat } from './opsMetrics.service';
-import { type RepliesMode, autopilotEnabled, getAutomation, logActivity, missingTable } from './automation.service';
+import { type RepliesMode, autopilotEnabled, getAutomation, isPaused, logActivity, missingTable } from './automation.service';
 import { BARE_DOMAIN, quietNow } from './gbpPosts';
 
 const HOUR = 3_600_000;
@@ -176,6 +176,8 @@ export interface ReplyDeps {
   send(email: string, account: string, location: string, reviewId: string, text: string): Promise<void>;
   markPublished(email: string, reviewId: string, now: Date): Promise<void>;
   log: typeof logActivity;
+  /** "הפסקה זמנית של Pagey" (README part 177): drafts are still prepared, nothing is published by itself. Absent = never paused. */
+  paused?(email: string): Promise<boolean>;
 }
 export interface ReplySweepResult { accounts: number; published: number; drafted: number; failed: number }
 
@@ -216,7 +218,8 @@ export async function sweepReplies(now = new Date(), deps: ReplyDeps = realDeps)
       }
       // Published by us with nobody in between: our own words only, and never at a quiet time
       // (the reviews stay untouched and the next sweep answers them).
-      for (const r of quietNow(now) ? [] : todo.auto) {
+      const paused = deps.paused ? await deps.paused(email) : false;
+      for (const r of quietNow(now) || paused ? [] : todo.auto) {
         const text = thanks(r, got.business, got.services);
         if (!(await deps.claim(row(r, text, true)))) continue;
         try {
@@ -325,6 +328,7 @@ const realDeps: ReplyDeps = {
     if (error) throw new Error(error.message);
   },
   log: logActivity,
+  paused: isPaused,
 };
 
 export function startReplySweep(): void {

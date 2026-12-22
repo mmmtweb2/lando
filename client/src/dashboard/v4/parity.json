@@ -626,10 +626,10 @@
  {
   "id": "GX-08",
   "feature": "מנוי בלי כרטיס בגוגל: אין פרטי עסק ואין דף",
-  "today": "נופל בין הכיסאות · גבוה",
+  "today": "תוקן (חלק 177): מדריך לפתיחת כרטיס, ופרטי העסק ידנית כדי ליצור את האתר כבר עכשיו",
   "tab": "home",
-  "row": "home.setup",
-  "stage": 2
+  "row": "home.nocard",
+  "stage": 1
  },
  {
   "id": "GX-09",
@@ -762,5 +762,45 @@
   "stage": 2,
   "status": "done",
   "done": "README 176: POST /api/landing/:id/pause, מיגרציה 067, עמוד \"האתר בהפסקה קצרה\""
+ },
+ {
+  "id": "V4-01",
+  "feature": "הפסקה זמנית של Pagey: שום דבר לא מתפרסם לבד עד שמחזירים",
+  "today": "חדש (חלק 177)",
+  "tab": "more",
+  "row": "more.auto.pause",
+  "stage": 1
+ },
+ {
+  "id": "V4-02",
+  "feature": "פוסט על מבצע או חדשה: שורה אחת, Pagey מנסח, אישור",
+  "today": "חדש (חלק 177)",
+  "tab": "google",
+  "row": "google.newpost",
+  "stage": 1
+ },
+ {
+  "id": "V4-03",
+  "feature": "קבלות וחשבוניות",
+  "today": "בקרוב (חלק 177): שורה במסך ההגדרות",
+  "tab": "more",
+  "row": "more.receipts",
+  "stage": 1
+ },
+ {
+  "id": "V4-04",
+  "feature": "ענינו לאחרונה: הביקורות שענינו עליהן ומה ענינו",
+  "today": "חדש (חלק 177)",
+  "tab": "reviews",
+  "row": "reviews.answered",
+  "stage": 1
+ },
+ {
+  "id": "V4-05",
+  "feature": "פרטי העסק ידנית למנוי בלי כרטיס בגוגל",
+  "today": "חדש (חלק 177)",
+  "tab": "home",
+  "row": "home.manual",
+  "stage": 1
  }
 ]

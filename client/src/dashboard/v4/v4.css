@@ -263,3 +263,37 @@ html.v4-lg .v4-help-btn { width: 52px; height: 52px; }
 .v4 .v4-h1:focus, .v4 .v4-h1:focus-visible, .v4-sh-head h2:focus-visible { outline: none; }
 @media (max-width: 899px) { .v4-lead-acts { padding-inline-start: 0; } }
 @media (max-width: 899px) { .v4-switch { display: none; } }
+
+/* ── stage 3 (README part 177): reviews list, forms, choices. Additive only. ── */
+.v4-iline { display: flex; align-items: center; gap: 10px; margin: 0; }
+.v4-okc { color: var(--v4-ok); }
+.v4-err { margin: -4px 2px 0; color: var(--v4-red); font: 600 .94rem/1.4 var(--v4-f); }
+.v4-rvlist { list-style: none; margin: 0; padding: 0; }
+.v4-rv { padding: 14px 16px; border-bottom: 1px solid var(--v4-line); display: flex; flex-direction: column; gap: 8px; }
+.v4-rv:last-child { border-bottom: 0; }
+.v4-rv-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.v4-rv-top .v4-t { display: inline; }
+.v4-rv-top .v4-s { display: inline; margin-inline-start: auto; }
+.v4-stars { display: inline-flex; gap: 2px; color: #B45309; }
+.v4-stars [data-off=true] { color: #94A3B8; }
+.v4-rv-text { margin: 0; padding: 10px 12px; border-radius: 12px; background: #F6F8FB; font-size: .94rem; color: var(--v4-ink); }
+.v4-reply { border-inline-start: 3px solid var(--v4-pri-line); padding-inline-start: 12px; }
+.v4-reply .v4-msg { white-space: pre-wrap; }
+.v4-rv-acts > .v4-btn { flex: 1 1 150px; }
+.v4-field { display: flex; flex-direction: column; gap: 6px; font: 600 .94rem/1.3 var(--v4-f); color: var(--v4-ink); }
+.v4-field input, .v4-field select, .v4-field textarea {
+  min-height: var(--tap); width: 100%; border: 1.5px solid #9AA6B8; border-radius: 12px; padding: 10px 12px;
+  font: 400 1rem/1.4 var(--v4-f); color: var(--v4-ink); background: #fff;
+}
+.v4-field textarea { min-height: 120px; resize: vertical; }
+.v4-field [aria-invalid=true] { border-color: var(--v4-red); }
+.v4-form { gap: 12px; }
+.v4-choice { position: relative; padding: 14px 16px; margin: 0; min-width: 0; }
+.v4-choice-head { padding-inline-end: 48px; margin-bottom: 8px; }
+.v4-choice-help { position: absolute; top: 8px; inset-inline-end: 8px; }
+.v4-choice-opts { display: flex; flex-direction: column; gap: 8px; }
+.v4-choice-opts label { display: flex; gap: 12px; align-items: flex-start; min-height: 56px; padding: 10px 12px; border: 1.5px solid var(--v4-line); border-radius: 14px; cursor: pointer; }
+.v4-choice-opts label[data-on=true] { border-color: var(--v4-pri); background: var(--v4-pri-soft); }
+.v4-choice-opts input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--v4-pri); }
+.v4-pause { display: flex; align-items: center; gap: 8px; }
+.v4-pause .v4-switchrow { flex: 1; min-width: 0; }
