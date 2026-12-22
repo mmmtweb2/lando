@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { DraftError, countQueued, dismiss, listPending, liveTexts, publish } from '../services/reviewAlerts.service';
-import { CatchupError, approve, catchupStatus, runCatchup } from '../services/reviewCatchup.service';
+import { CatchupError, approve, catchupStatus, describeError, runCatchup } from '../services/reviewCatchup.service';
 import { readHeartbeats } from '../services/opsMetrics.service';
 import { getConnection } from '../services/gbpStore';
 import { supabase } from '../config/supabase';
@@ -108,7 +108,8 @@ export async function getCatchup(req: Request, res: Response): Promise<void> {
     res.json({ available: false, count: 0, old: 0, ...(reason ? { reason } : {}) });
   } catch (e) {
     // README part 174: a failure is said on the screen ("לא הצלחנו לבדוק ביקורות ישנות"), never hidden as "nothing to do".
-    console.error('[REVIEW-CATCHUP] status failed:', e instanceof Error ? e.message.slice(0, 120) : 'unknown');
+    // README part 180: the real reason (e.g. "google reviews:http_429:RESOURCE_EXHAUSTED" or "google accounts:http_429…").
+    console.error(`[REVIEW-CATCHUP] status failed: ${describeError(e)}`);
     res.json({ available: false, count: 0, old: 0, failed: true });
   }
 }

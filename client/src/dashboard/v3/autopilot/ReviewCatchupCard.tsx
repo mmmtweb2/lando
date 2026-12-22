@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { MessageSquareReply } from 'lucide-react';
 import { authFetch } from '../../../lib/api';
 import { CATCHUP } from '../autopilotCopy';
+import { type CatchupStatus, loadCatchupStatus } from './catchupStatus';
 
 // "עונים על ביקורות ישנות" (README part 164): shown only while the business has unanswered reviews
 // older than the regular window (up to 12 months). One press prepares a draft for each; nothing is
 // published here. The drafts appear in the list below, where the owner approves them.
 
 type Fetcher = typeof authFetch;
-interface Status { available: boolean; count: number; old: number; reason?: 'no_location' | 'location_missing'; failed?: boolean }
+type Status = CatchupStatus;
 
 export default function ReviewCatchupCard({ fetcher = authFetch, onDrafted, onChooseBusiness }: { fetcher?: Fetcher; onDrafted: () => void; onChooseBusiness?: () => void }) {
   const [s, setS] = useState<Status | null>(null);
@@ -20,11 +21,8 @@ export default function ReviewCatchupCard({ fetcher = authFetch, onDrafted, onCh
   useEffect(() => {
     let live = true;
     // README part 174: a check that failed (network, server, Google) shows a visible error with a retry,
-    // instead of the card vanishing as if there were nothing to answer.
-    const failed: Status = { available: false, count: 0, old: 0, failed: true };
-    fetcher('/api/seo/review-catchup').then((r) => (r.ok ? r.json() : failed))
-      .then((b: Status | null) => { if (live) setS(b ?? failed); })
-      .catch(() => { if (live) setS(failed); });
+    // instead of the card vanishing as if there were nothing to answer. Part 180: after one quiet retry (~4s).
+    void loadCatchupStatus(fetcher, () => live).then((b) => { if (live) setS(b); });
     return () => { live = false; };
   }, [fetcher, tick]);
 

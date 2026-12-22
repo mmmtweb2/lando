@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { supabase } from '../src/config/supabase';
 import { encryptToken } from '../src/services/gbpCrypto';
 import { allowRun, readGoogleError, resetRunGuard, runDiagnosis, verdictOf, type Step } from '../src/services/gbpDiagnose.service';
+import { setReadRetryForTests } from '../src/services/gbpGoogle';
+setReadRetryForTests({ sleep: async () => undefined }); // README part 180: 429 retries without waiting
 
 const KEY = 'ab'.repeat(32);
 const setEnv = () => Object.assign(process.env, {

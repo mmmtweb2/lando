@@ -23,6 +23,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { supabase } from '../config/supabase';
 import { GbpError, type GbpReview, listLocations, listReviews, postReply } from './gbpGoogle';
 import { getConnection } from './gbpStore';
+import { cachedLocations } from './gbpLocationCache';
 import { reportFailure } from './alerts';
 import { accessFor, draftReply, firstName } from './reviewAlerts.service';
 import { isEntitled } from './entitlements.service';
@@ -300,7 +301,7 @@ const realDeps: ReplyDeps = {
     const access = await accessFor(email);
     const c = await getConnection(email);
     if (!access || !c?.location_name) return null;
-    const l = (await listLocations(access)).find((x) => x.name === c.location_name);
+    const l = (await cachedLocations(email, access)).find((x) => x.name === c.location_name);
     if (!l?.account) return null;
     const { data } = await supabase.from('business_truth').select('card').eq('owner_email', email).maybeSingle();
     const services = (((data as { card?: { services?: { name?: unknown }[] } } | null)?.card?.services) ?? []).map((x) => (typeof x?.name === 'string' ? x.name : '')).filter(Boolean);

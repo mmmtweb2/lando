@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { GBP_CALLBACK_PATH, gbpAllowedFor, gbpConnectEnabled, gbpOAuthConfig } from '../config/gbp';
 import { decryptToken, encryptToken, newBrowserNonce, signState, stateMatchesBrowser, verifyState } from '../services/gbpCrypto';
 import {
-  GbpError, accessTokenFrom, authUrl, discoverLocations, exchangeCode, fetchTotals, listLocations, pickLocation, revokeToken,
+  GbpError, accessTokenFrom, authUrl, exchangeCode, fetchTotals, listLocations, pickLocation, revokeToken,
 } from '../services/gbpGoogle';
 import {
   GbpStoreError, deleteConnection, getConnection, markNeedsReconnect, noteDiscovery, saveConnection, setLocation,
@@ -11,6 +11,7 @@ import { addBusiness, listBusinesses, removeBusiness } from '../services/seoBusi
 import { placeMatch } from '../services/gbpPlaceMatch';
 import { afterLocationChosen, ensureBusinessFromLocation, onLocationSwitched } from '../services/locationChange';
 import { PlacesError, fetchPlace } from '../services/places.service';
+import { cachedDiscovery } from '../services/gbpLocationCache';
 
 // Stage 6.3: the customer connects their own Google account so the dashboard can show the numbers
 // of their Business Profile. Off unless GBP_CONNECT_ENABLED=true and the settings are valid.
@@ -149,7 +150,7 @@ export async function stats(req: Request, res: Response): Promise<void> {
       if (e instanceof GbpError && e.code === 'revoked') { await markNeedsReconnect(email, 'revoked'); res.status(409).json({ error: 'צריך להתחבר מחדש.', code: 'needs_reconnect' }); return; }
       throw e;
     }
-    const found = await discoverLocations(access);
+    const found = await cachedDiscovery(email, access); // README part 180: shared, 10 minutes
     const locs = found.locations;
     const businesses = await listBusinesses(email);
     const placeIds = businesses.map((b) => b.google_place_id).filter((x): x is string => !!x);

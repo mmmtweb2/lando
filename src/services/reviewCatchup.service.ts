@@ -21,7 +21,8 @@
 //     (entitled) account, checked again at publish time. The owner's own "publish" button is unchanged.
 
 import { supabase } from '../config/supabase';
-import { GbpError, type GbpReview, listLocations, listReviewsPaged, postReply } from './gbpGoogle';
+import { GbpError, type GbpReview, listReviewsPaged, postReply } from './gbpGoogle';
+import { cachedLocations } from './gbpLocationCache';
 import { getConnection } from './gbpStore';
 import { reportFailure } from './alerts';
 import { accessFor, draftReply, firstName, validReplyText } from './reviewAlerts.service';
@@ -39,6 +40,8 @@ export const MAX_CATCHUP_PER_RUN = 30;
 export const QUEUE_PER_SWEEP = 2;
 const MAX_QUEUE_ACCOUNTS = 100;
 const STATUS_TTL_MS = 10 * 60_000;
+/** A good answer is shown instead of a failed check for up to a day (README part 180). */
+export const STALE_OK_MS = 24 * HOUR;
 
 // ── Pure logic ───────────────────────────────────────────────────────────────
 
@@ -135,16 +138,41 @@ export class CatchupError extends Error {
 
 const running = new Set<string>();
 const statusCache = new Map<string, { at: number; value: { count: number; old: number } }>();
+/** The last good answer per account, kept longer than statusCache: shown when a check fails (Google quota, a page that failed). */
+const lastGood = new Map<string, { at: number; value: { count: number; old: number } }>();
+
+/** Tests only. */
+export function clearCatchupStatus(): void { statusCache.clear(); lastGood.clear(); }
 
 export async function catchupStatus(email: string, now = new Date(), deps: CatchupDeps = realDeps): Promise<{ count: number; old: number } | null> {
   const hit = statusCache.get(email);
   if (hit && now.getTime() - hit.at < STATUS_TTL_MS) return hit.value;
-  const got = await deps.reviews(email, now);
-  if (!got) return null;
-  const open = got.reviews.filter((r) => !r.hasReply);
-  const value = catchupSummary(open, await deps.handled(email, open.map((r) => r.id)), now);
-  statusCache.set(email, { at: now.getTime(), value });
-  return value;
+  try {
+    const got = await deps.reviews(email, now);
+    if (!got) { lastGood.delete(email); return null; }
+    const open = got.reviews.filter((r) => !r.hasReply);
+    const value = catchupSummary(open, await deps.handled(email, open.map((r) => r.id)), now);
+    statusCache.set(email, { at: now.getTime(), value });
+    lastGood.set(email, { at: now.getTime(), value });
+    if (lastGood.size > 5000) lastGood.delete(lastGood.keys().next().value as string);
+    return value;
+  } catch (e) {
+    // README part 180: a failed check (usually Google's quota, HTTP 429) shows the last good answer of the
+    // last 24 hours instead of a warning. Without one the error goes up and the screen says it (part 174).
+    const stale = lastGood.get(email);
+    if (stale && now.getTime() - stale.at < STALE_OK_MS) {
+      console.warn('[REVIEW-CATCHUP] check failed, showing the last good answer:', describeError(e));
+      return stale.value;
+    }
+    throw e;
+  }
+}
+
+/** Short and safe for the log: GbpError's code and Google's short reason (e.g. "google reviews:http_429:RESOURCE_EXHAUSTED"). */
+export function describeError(e: unknown): string {
+  if (e instanceof GbpError) return `${e.code} ${e.message.slice(0, 200)}`;
+  if (e instanceof Error) return `${e.name} ${e.message.slice(0, 200)}`;
+  return 'unknown';
 }
 
 /** Prepares drafts for up to MAX_CATCHUP_PER_RUN unhandled reviews. Returns how many were made and how many are left. */
@@ -153,6 +181,7 @@ export async function runCatchup(email: string, now = new Date(), deps: CatchupD
   running.add(email);
   try {
     statusCache.delete(email);
+    lastGood.delete(email); // the count changes now: an old answer would offer reviews already prepared
     const got = await deps.reviews(email, now);
     if (!got) throw new CatchupError('not_connected');
     const open = got.reviews.filter((r) => !r.hasReply);
@@ -275,7 +304,7 @@ const realDeps: CatchupDeps = {
     const access = await accessFor(email);
     const c = await getConnection(email);
     if (!access || !c?.location_name) return null;
-    const l = (await listLocations(access)).find((x) => x.name === c.location_name);
+    const l = (await cachedLocations(email, access)).find((x) => x.name === c.location_name);
     if (!l?.account) return null;
     const { data } = await supabase.from('business_truth').select('card').eq('owner_email', email).maybeSingle();
     const services = (((data as { card?: { services?: { name?: unknown }[] } } | null)?.card?.services) ?? []).map((x) => (typeof x?.name === 'string' ? x.name : '')).filter(Boolean);
@@ -327,7 +356,7 @@ const queueDeps: QueueDeps = {
     const access = await accessFor(email);
     const c = await getConnection(email);
     if (!access || !c?.location_name) return null;
-    const l = (await listLocations(access)).find((x) => x.name === c.location_name);
+    const l = (await cachedLocations(email, access)).find((x) => x.name === c.location_name);
     return l?.account ? { account: l.account, location: l.name } : null;
   },
   async send(email, account, location, reviewId, text) {

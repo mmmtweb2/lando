@@ -10,6 +10,9 @@ import * as gbp from '../src/controllers/gbp.controller';
 import * as drafts from '../src/controllers/reviewDrafts.controller';
 import { encryptToken } from '../src/services/gbpCrypto';
 import { resetRunGuard, runDiagnosis } from '../src/services/gbpDiagnose.service';
+import { clearLocationCache } from '../src/services/gbpLocationCache';
+import { setReadRetryForTests } from '../src/services/gbpGoogle';
+setReadRetryForTests({ sleep: async () => undefined }); // README part 180: 429 retries without waiting
 
 const KEYHEX = 'cd'.repeat(32);
 Object.assign(process.env, {
@@ -121,7 +124,7 @@ const multi = locs({
   const logs: string[] = []; const log = console.log; console.log = (...a: unknown[]) => { logs.push(a.map(String).join(' ')); };
 
   // 7a) zero locations
-  g.fetch = fake(TOKEN, (u) => (u.includes('/v1/accounts?') ? J(200, { accounts: [{ name: 'accounts/1', type: 'PERSONAL' }] }) : null), locs({}));
+  clearLocationCache(); g.fetch = fake(TOKEN, (u) => (u.includes('/v1/accounts?') ? J(200, { accounts: [{ name: 'accounts/1', type: 'PERSONAL' }] }) : null), locs({}));
   let r = res(); await gbp.stats(req(), r);
   assert.equal(r.code, 200);
   assert.deepEqual(r.body, { needsChoice: true, locations: [], noLocations: true, chosenMissing: false, accounts: 1 });
@@ -130,7 +133,7 @@ const multi = locs({
   assert.deepEqual(r.body, { enabled: true, connected: true, needsReconnect: false, hasLocation: false }, '"connected" now says there is no business');
 
   // 7b) several, none chosen: a picker with all of them
-  g.fetch = fake(TOKEN, accountsPaged, multi);
+  clearLocationCache(); g.fetch = fake(TOKEN, accountsPaged, multi);
   r = res(); await gbp.stats(req(), r);
   assert.equal(r.body.needsChoice, true); assert.equal(r.body.noLocations, false); assert.equal(r.body.chosenMissing, false);
   assert.deepEqual(r.body.locations.map((l: Row) => l.title), ['סניף מרכז', 'סניף צפון', 'מספרה']);
@@ -139,14 +142,14 @@ const multi = locs({
   // 7c) the choice is saved, and the next look shows its numbers (and the list, to choose again)
   r = res(); await gbp.chooseLocation(req({ body: { location: 'locations/41' } }), r);
   assert.deepEqual(r.body, { ok: true, needsApproval: false }); assert.equal(conns[0].location_name, 'locations/41'); assert.equal(conns[0].last_error, null, 'a choice clears the note');
-  g.fetch = fake(TOKEN, accountsPaged, multi, (u) => (u.includes('businessprofileperformance') ? J(200, {}) : null));
+  clearLocationCache(); g.fetch = fake(TOKEN, accountsPaged, multi, (u) => (u.includes('businessprofileperformance') ? J(200, {}) : null));
   r = res(); await gbp.stats(req(), r);
   assert.equal(r.body.location.name, 'locations/41'); assert.equal(r.body.locations.length, 3, '"בחירת העסק מחדש" has the list');
   r = res(); await gbp.status(req(), r); assert.equal(r.body.hasLocation, true);
 
   // 7d) chosen but missing: the card was removed from this Google user
   conns[0].location_name = 'locations/999';
-  g.fetch = fake(TOKEN, accountsPaged, multi);
+  clearLocationCache(); g.fetch = fake(TOKEN, accountsPaged, multi);
   r = res(); await gbp.stats(req(), r);
   assert.equal(r.body.needsChoice, true); assert.equal(r.body.chosenMissing, true); assert.equal(r.body.locations.length, 3);
   assert.match(conns[0].last_error, /chosen location not found/);
@@ -166,7 +169,7 @@ const multi = locs({
 
   // 8) the old-review catch-up says why it has nothing, instead of hiding
   conns[0].location_name = null;
-  g.fetch = fake(TOKEN, accountsPaged, multi);
+  clearLocationCache(); g.fetch = fake(TOKEN, accountsPaged, multi);
   r = res(); await drafts.getCatchup(req(), r);
   assert.deepEqual(r.body, { available: false, count: 0, old: 0, reason: 'no_location' });
   conns[0].location_name = 'locations/999';
