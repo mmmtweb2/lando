@@ -5,7 +5,7 @@ import { isDesignV3 } from '../lib/designChoice';
 import { PRICING, perPage } from '../config/pricing';
 import { Helmet } from 'react-helmet-async';
 import { motion, AnimatePresence, useScroll, useSpring, useReducedMotion, useTransform, useInView } from 'framer-motion';
-import { Loader2, MapPin, Mail, Phone, Pencil, Check, ChevronDown, ExternalLink as ExternalLinkIcon, Camera, Upload, Sparkles, EyeOff, Eye, LayoutDashboard, Clock, Share2, Star, Zap, Gem, Award, Target, Layers, Compass, ChevronLeft, X, Plus, Tag, ImagePlus, MoreHorizontal } from 'lucide-react';
+import { Loader2, MapPin, Mail, Phone, Pencil, Check, ChevronDown, ExternalLink as ExternalLinkIcon, Camera, Upload, Sparkles, EyeOff, Eye, LayoutDashboard, Clock, Share2, Star, Zap, Gem, Award, Target, Layers, Compass, ChevronLeft, X, Plus, Tag, ImagePlus, MoreHorizontal, Palette } from 'lucide-react';
 import { useUser } from '../context/UserContext';
 import WalletBadge from '../components/WalletBadge';
 import { authFetch } from '../lib/api';
@@ -38,6 +38,9 @@ import { PageRefreshButton } from '../components/PageRefreshDialog';
 import { REFRESH, type RefreshApplied } from '../lib/pageRefresh';
 import { includedPageCopy, type BillingAccess } from '../lib/billingState';
 import ContactEditPanel from '../components/ContactEditPanel';
+import DesignPanel, { type LogoColors } from '../components/DesignPanel';
+import { FaqItemTools, FaqListTools, type FaqEditApi } from '../components/FaqEditTools';
+import { addFaq, cleanFaq, moveFaq, removeFaq, type FaqItem } from '../lib/faqEdit';
 import type { SaveOutcome } from '../components/ContactEditPanel';
 import { buildWhatsAppUrl, contactErrorsFromServer, contactLinks, isContactEditPath, isCtaMethod, type ContactDraft, type ContactErrors } from '../lib/pageContact';
 
@@ -923,6 +926,7 @@ function EditableText({
   isEditing,
   className = '',
   style,
+  placeholder,
 }: {
   as?: string;
   value: string;
@@ -930,6 +934,8 @@ function EditableText({
   isEditing: boolean;
   className?: string;
   style?: React.CSSProperties;
+  /** Shown in an empty field while editing (README part 171: a new FAQ question). */
+  placeholder?: string;
 }) {
   const elRef = useRef<HTMLElement>(null);
 
@@ -960,6 +966,7 @@ function EditableText({
     },
     contentEditable: true,
     suppressContentEditableWarning: true,
+    'data-ph': placeholder,
     onFocus: (e: React.FocusEvent<HTMLElement>) => {
       e.currentTarget.style.boxShadow = 'inset 0 0 0 2px rgb(99,102,241)';
     },
@@ -1201,6 +1208,13 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
   const [catError, setCatError] = useState<string | null>(null);
   const [catOffer, setCatOffer] = useState(false);
   const [logoOpen, setLogoOpen] = useState(false);
+  // README part 171: "צבעים מהלוגו" opens the design panel and asks for the logo's colours right away.
+  const [designFromLogo, setDesignFromLogo] = useState(false);
+  // README part 171: the FAQ after an add / delete / reorder / AI suggestion, until "שמור שינויים" (null = unchanged).
+  const [faqDraft, setFaqDraft] = useState<FaqItem[] | null>(null);
+  const [faqBusy, setFaqBusy] = useState(false);
+  const [faqNote, setFaqNote] = useState<FaqEditApi['note']>(null);
+  useEffect(() => { if (!isEditingMode) { setFaqDraft(null); setFaqNote(null); setPaletteOpen(false); } }, [isEditingMode]);
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -1453,6 +1467,69 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
   const setEdit = (path: string, value: string) =>
     setEdits((prev) => ({ ...prev, [path]: value }));
 
+  // ── README part 171: FAQ add / delete / reorder / "עוד 3 שאלות" (pending until "שמור שינויים") ──
+  // The list as the owner sees it now: the changed list (or the stored one) with the typed edits on top.
+  const faqNow = (): FaqItem[] => (faqDraft ?? page.ai_content?.faq ?? []).map((f, i) => ({
+    question: edits[`faq.${i}.question`] ?? f.question,
+    answer: edits[`faq.${i}.answer`] ?? f.answer,
+  }));
+  // A change to the list folds the typed edits into it first (they are keyed by position, which changes).
+  const changeFaq = (fn: (list: FaqItem[]) => FaqItem[]) => {
+    const next = fn(faqNow());
+    setEdits((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith('faq.'))));
+    setFaqDraft(next);
+    setFaqNote(null);
+  };
+  async function moreFaq() {
+    if (!page || faqBusy) return;
+    setFaqBusy(true);
+    setFaqNote(null);
+    try {
+      const existing = cleanFaq(faqNow());
+      const r = await authFetch(`/api/landing/${page.id}/faq-more`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ existing, cost: CREDIT_COSTS.TEXT_SECTION }),
+      });
+      const b = await r.json().catch(() => ({})) as { faq?: FaqItem[]; credits?: number; error?: string };
+      if (!r.ok || !b.faq) throw new Error(b.error ?? 'הכתיבה נכשלה. נסו שוב.');
+      const added = b.faq;
+      changeFaq((list) => added.reduce((l, f) => addFaq(l, f), list));
+      setFaqNote({ kind: 'ok', text: `נוספו ${added.length} שאלות בסוף הרשימה. קראו אותן, תקנו אם צריך, ושמרו.` });
+      if (typeof b.credits === 'number') setCredits(b.credits);
+      setCreditsRefreshKey((k) => k + 1);
+    } catch (e) {
+      setFaqNote({ kind: 'error', text: e instanceof Error ? e.message : 'הכתיבה נכשלה. נסו שוב.' });
+    } finally {
+      setFaqBusy(false);
+    }
+  }
+  const faqList = faqDraft ?? page.ai_content?.faq ?? [];
+  const faqEdit: FaqEditApi | null = isEditingMode && canEdit && !activeTr ? {
+    count: faqList.length,
+    add: () => changeFaq((l) => addFaq(l)),
+    remove: (i) => changeFaq((l) => removeFaq(l, i)),
+    move: (i, dir) => changeFaq((l) => moveFaq(l, i, dir)),
+    more: () => { void moreFaq(); },
+    busy: faqBusy,
+    note: faqNote,
+    cost: CREDIT_COSTS.TEXT_SECTION,
+  } : null;
+
+  // ── README part 171: the logo's colours, read on the server (no cross-origin canvas) ──
+  async function loadLogoColors(): Promise<LogoColors> {
+    const r = await authFetch(`/api/landing/${page!.id}/logo-colors`, { method: 'POST' });
+    const b = await r.json().catch(() => ({})) as Partial<LogoColors> & { error?: string };
+    if (!r.ok || !b.suggestion || !b.colors) throw new Error(b.error ?? 'לא הצלחנו לקרוא את הלוגו.');
+    return { colors: b.colors, suggestion: b.suggestion };
+  }
+  const openDesign = (fromLogo = false) => {
+    setDesignFromLogo(fromLogo);
+    setPaletteOpen(true);
+    setLogoOpen(false);
+    setCatOpen(false);
+    setMoreOpen(false);
+  };
+
   // Opens the publish flow from a "Publish" click. Always fetches a FRESH balance
   // snapshot first (never trusts stale state) so the confirmation the user sees
   // reflects their actual page-credit balance at this exact moment, then routes
@@ -1652,7 +1729,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     const keepPending = () => { if (extra && Object.keys(extra).length) setEdits((prev) => ({ ...prev, ...extra })); };
     // Images, sections, languages and colours already applied are saved on the spot: with nothing
     // pending, the button just confirms (fix 01.12: it used to stay disabled and confuse owners).
-    if (Object.keys(pending).length === 0 && !colorOverrides.primary && !colorOverrides.accent) {
+    if (Object.keys(pending).length === 0 && !colorOverrides.primary && !colorOverrides.accent && !faqDraft) {
       setSaveStatus('saved');
       setTimeout(() => setSaveStatus('idle'), 2500);
       return { ok: true };
@@ -1673,7 +1750,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         const d = await r.json() as { translations: PageTranslation[] };
         setPage((prev) => prev ? { ...prev, translations: d.translations } : prev);
         setEdits(contactEdits);
-        if (!colorOverrides.primary && !colorOverrides.accent && !Object.keys(contactEdits).length) {
+        if (!colorOverrides.primary && !colorOverrides.accent && !faqDraft && !Object.keys(contactEdits).length) {
           setSaveStatus('saved');
           if (!opts.keepEditing) setIsEditingMode(false);
           setTimeout(() => setSaveStatus('idle'), 2500);
@@ -1686,7 +1763,10 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         return { ok: false };
       }
     }
-    const updated = applyEdits(page.ai_content, activeTr ? contactEdits : pending);
+    // README part 171: a changed FAQ list (added / deleted / reordered) is the base the typed edits apply to.
+    const base = faqDraft && !activeTr ? { ...page.ai_content, faq: faqDraft } : page.ai_content;
+    const updated = applyEdits(base, activeTr ? contactEdits : pending);
+    if (faqDraft && !activeTr) updated.faq = cleanFaq(updated.faq ?? []);
     // Merge global palette edits (primary drives both primary+secondary for coherence).
     if (colorOverrides.primary) {
       updated.design_system = { ...updated.design_system, primary_color: colorOverrides.primary, secondary_color: colorOverrides.primary };
@@ -1723,6 +1803,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       setEdits({});
       setContactErrors({});
       setColorOverrides({});
+      setFaqDraft(null);
+      setFaqNote(null);
       setPaletteOpen(false);
       setSaveStatus('saved');
       // Auto-exit edit mode on a successful save — previously it stayed open
@@ -2820,8 +2902,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     );
   }
   function renderFaq() {
-    const faq = ai_content.faq ?? [];
-    if (!faq.length) return null;
+    const faq = faqList;
+    if (!faq.length && !faqEdit) return null;
     return (
       <motion.section className="px-6 py-16" style={sectionBg ?? { backgroundColor: '#f8fafc' }}
         variants={V.classic.container} initial="hidden" whileInView="visible" {...VIEW}>
@@ -2840,11 +2922,12 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
                     <EditableText as="p" className="font-semibold text-slate-800 text-sm"
                       value={getEdit(`faq.${i}.question`, item.question)}
                       onCommit={(v) => setEdit(`faq.${i}.question`, v)}
-                      isEditing={true} />
+                      isEditing={true} placeholder="כתבו כאן את השאלה" />
                     <EditableText as="p" className="text-sm text-slate-500 leading-relaxed"
                       value={getEdit(`faq.${i}.answer`, item.answer)}
                       onCommit={(v) => setEdit(`faq.${i}.answer`, v)}
-                      isEditing={true} />
+                      isEditing={true} placeholder="וכאן את התשובה" />
+                    {faqEdit && <FaqItemTools api={faqEdit} i={i} />}
                   </div>
                 ) : (
                   <>
@@ -2877,6 +2960,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
               </motion.div>
             ))}
           </div>
+          {faqEdit && <FaqListTools api={faqEdit} />}
         </div>
       </motion.section>
     );
@@ -2977,7 +3061,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     if (ai_content.benefits?.length) comp.push('benefits_list');
     if (ai_content.process_steps?.length) comp.push('process_horizontal');
     if (ai_content.testimonials?.length) comp.push('testimonials_grid');
-    if (ai_content.faq?.length) comp.push('faq_accordion');
+    if (faqList.length || faqEdit) comp.push('faq_accordion');
     comp.push('cta_banner');
     return comp;
   }
@@ -4424,7 +4508,8 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       process: ai_content.process_steps ?? [],
       // real Google reviews replace the typed testimonials, never mixed with them (README part 143)
       testimonials: realReviewsShown ? [] : ai_content.testimonials ?? [],
-      faq: ai_content.faq ?? [],
+      faq: faqList,
+      faqEdit,
       badges: (ai_content.trust_badges ?? []).map((b) => b.label),
       template: isHealth ? 'health' : 'general',
       order: pageOrder,
@@ -5117,7 +5202,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
             </Link>
             <button
               onClick={() => {
-                if (isEditingMode) setEdits({});
+                if (isEditingMode) { setEdits({}); setFaqDraft(null); }
                 setIsEditingMode((v) => !v);
               }}
               className="flex min-h-[44px] items-center gap-2 px-3 sm:px-4 rounded-xl text-sm font-semibold transition active:scale-95"
@@ -5164,6 +5249,17 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
                   {rewriteStatus === 'rewriting' ? 'כותב...' : `כתיבה מחדש הכל (${CREDIT_COSTS.TEXT_FULL_PAGE} ✦)`}
                 </button>
               </div>
+              {/* README part 171: colours (ready, from the logo, own) and the opening image. Phones: in "עוד". */}
+              <button type="button" onClick={() => openDesign(false)} data-design-open
+                className="hidden sm:flex flex-shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                <Palette size={12} aria-hidden />
+                עיצוב וצבעים
+              </button>
+              <button type="button" onClick={() => openDesign(true)} data-logo-colors-open
+                className="hidden lg:flex flex-shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                <Camera size={12} aria-hidden />
+                צבעים מהלוגו
+              </button>
               {/* README part 166: phone, WhatsApp, email, address, hours and the main button. Phones: in "עוד". */}
               <button type="button" onClick={() => setContactOpen(true)} data-contact-open
                 className="hidden sm:flex flex-shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
@@ -5175,7 +5271,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
                 <PageRefreshButton
                   pageId={page.id}
                   short
-                  blockedReason={Object.keys(edits).length ? REFRESH.saveFirst : null}
+                  blockedReason={Object.keys(edits).length || faqDraft ? REFRESH.saveFirst : null}
                   className="hidden sm:flex flex-shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition"
                   onApplied={(r) => void afterRefresh(r)}
                 />
@@ -5227,6 +5323,18 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
                 <Phone size={16} aria-hidden />
                 פרטי קשר
               </button>
+              <button type="button" data-design-open
+                onClick={() => openDesign(false)}
+                className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-right text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                <Palette size={16} aria-hidden />
+                עיצוב וצבעים
+              </button>
+              <button type="button" data-logo-colors-open
+                onClick={() => openDesign(true)}
+                className="flex min-h-[48px] items-center gap-3 rounded-xl bg-slate-50 px-4 text-right text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                <Camera size={16} aria-hidden />
+                צבעים מהלוגו
+              </button>
               {!activeTr && (
                 <>
                   <button type="button" disabled={rewriteStatus === 'rewriting'}
@@ -5264,7 +5372,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           onClose={() => setContactOpen(false)}
           onSave={(changes) => save(changes, { keepEditing: true })}
           onSaved={() => { setContactErrors({}); setContactOpen(false); }}
-          otherPending={Object.keys(edits).some((k) => !isContactEditPath(k)) || !!colorOverrides.primary || !!colorOverrides.accent}
+          otherPending={Object.keys(edits).some((k) => !isContactEditPath(k)) || !!colorOverrides.primary || !!colorOverrides.accent || !!faqDraft}
         />
       )}
 
@@ -5276,33 +5384,28 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
       {isEditingMode && (
         <>
           <button
-            onClick={() => { setPaletteOpen((v) => !v); setLogoOpen(false); }}
-            title="צבעי הדף"
-            aria-label="פתיחת עורך הצבעים"
+            onClick={() => { if (paletteOpen) setPaletteOpen(false); else openDesign(false); }}
+            title="עיצוב וצבעים"
+            aria-label="פתיחת עיצוב וצבעים"
+            aria-expanded={paletteOpen}
             className="fixed top-20 right-4 z-50 w-11 h-11 rounded-full bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg flex items-center justify-center text-lg hover:scale-105 transition"
           >
             🎨
           </button>
           {paletteOpen && (
-            <div className="fixed top-[4.75rem] right-4 z-50 w-44 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl p-4 flex flex-col gap-3" dir="rtl">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-700">🎨 צבעי הדף</p>
-                <button onClick={() => setPaletteOpen(false)} aria-label="סגירה" className="w-5 h-5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs leading-none">×</button>
-              </div>
-              <label className="flex items-center justify-between text-sm text-slate-600">
-                ראשי
-                <input type="color" value={primary}
-                  onChange={(e) => setColorOverrides((c) => ({ ...c, primary: e.target.value }))}
-                  className="w-9 h-9 rounded-lg cursor-pointer border border-slate-200 bg-transparent" />
-              </label>
-              <label className="flex items-center justify-between text-sm text-slate-600">
-                הדגשה
-                <input type="color" value={secondaryAccent}
-                  onChange={(e) => setColorOverrides((c) => ({ ...c, accent: e.target.value }))}
-                  className="w-9 h-9 rounded-lg cursor-pointer border border-slate-200 bg-transparent" />
-              </label>
-              <p className="text-[11px] text-slate-400 leading-tight">השינוי נשמר עם "שמור שינויים"</p>
-            </div>
+            <DesignPanel
+              key={designFromLogo ? 'logo' : 'design'}
+              primary={primary}
+              accent={secondaryAccent}
+              logoUrl={logo_url}
+              pending={!!colorOverrides.primary || !!colorOverrides.accent}
+              startWithLogo={designFromLogo && !!logo_url}
+              onColors={(c) => setColorOverrides((prev) => ({ ...prev, ...c }))}
+              onClose={() => { setPaletteOpen(false); setDesignFromLogo(false); }}
+              onReplaceHero={() => { setPaletteOpen(false); openImageModal('hero'); }}
+              onOpenLogo={() => { setPaletteOpen(false); setLogoOpen(true); }}
+              loadLogoColors={loadLogoColors}
+            />
           )}
           <button
             onClick={() => { setLogoOpen((v) => !v); setPaletteOpen(false); }}
@@ -5336,6 +5439,12 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
                 {logo_url ? 'החלפת לוגו' : 'העלאת לוגו'}
               </button>
               {logo_url && (
+                <button type="button" onClick={() => openDesign(true)} data-logo-colors-open
+                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-800 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50">
+                  <Palette size={13} aria-hidden /> צבעים מהלוגו
+                </button>
+              )}
+              {logo_url && (
                 <button
                   onClick={handleLogoRemove}
                   disabled={logoBusy}
@@ -5353,7 +5462,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
             <PageRefreshButton
               pageId={page.id}
               iconOnly
-              blockedReason={Object.keys(edits).length ? REFRESH.saveFirst : null}
+              blockedReason={Object.keys(edits).length || faqDraft ? REFRESH.saveFirst : null}
               className={`sm:hidden fixed top-20 ${multilingual ? 'right-[14rem]' : 'right-[10.75rem]'} z-50 w-11 h-11 rounded-full bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg flex items-center justify-center text-slate-600 disabled:opacity-50 transition`}
               onApplied={(r) => void afterRefresh(r)}
             />

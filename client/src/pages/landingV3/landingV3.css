@@ -519,3 +519,6 @@
 .lp3 .more-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-top:20px;padding:10px 22px;border:1.5px solid var(--ink);border-radius:var(--pill);background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:800;cursor:pointer}
 .lp3 .more-btn:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .lp3 .more-btn:focus-visible{outline:3px solid var(--primary-ink);outline-offset:3px}
+/* README part 171: an empty question or answer in the editor shows what to type */
+.lp3 [data-ph]:empty::before{content:attr(data-ph);color:var(--muted);opacity:.75}
+.lp3 .faq .faq-item-tools{font-family:var(--body)}

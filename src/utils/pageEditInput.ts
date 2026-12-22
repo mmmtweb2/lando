@@ -6,6 +6,7 @@
 // be saved after fixing a headline. A changed contact field must pass the same rule as in the wizard
 // (src/shared/pageInput.ts); any other changed text is only length-bounded.
 import { FIELD_LABELS, fieldError, type FieldErrors, type PageInputField } from '../shared/pageInput';
+import { faqListError } from '../shared/faqEdit';
 
 /** The longest single text the editor may store (an about paragraph is ~600 characters). */
 export const EDIT_TEXT_MAX = 5000;
@@ -58,6 +59,12 @@ export function validateContentEdit(prev: unknown, next: unknown): EditErrors {
   if (size > EDIT_CONTENT_MAX_BYTES) return { ai_content: 'הדף גדול מדי לשמירה.' };
 
   const errors: EditErrors = {};
+  // README part 171: the owner adds, removes and reorders questions; at most FAQ_MAX, each a question + answer.
+  const prevFaq = isObj(prev) && Array.isArray(prev.faq) ? prev.faq : [];
+  if (JSON.stringify(next.faq ?? null) !== JSON.stringify(isObj(prev) ? prev.faq ?? null : null)) {
+    const e = faqListError(next.faq, prevFaq.length);
+    if (e) errors.faq = e;
+  }
   const changed: Array<[string, string]> = [];
   changedStrings(prev, next, '', changed);
   for (const [path, value] of changed) {

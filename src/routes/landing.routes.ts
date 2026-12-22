@@ -11,6 +11,7 @@ import { prefillFromGoogle } from '../controllers/landingPrefill.controller';
 import { addTranslation, editTranslation, listTranslations, publishTranslation, refreshTranslation, removeTranslation } from '../controllers/landingTranslation.controller';
 import { getGooglePhotos, postGooglePhotos } from '../controllers/pageGoogle.controller';
 import { postRefreshApply, postRefreshPreview } from '../controllers/pageRefresh.controller';
+import { postLogoColors, postMoreFaq } from '../controllers/editorTools.controller';
 
 const router = Router();
 
@@ -100,6 +101,10 @@ router.post('/:id/renewal-opt-out', requireAuth, requireOwnPage, requireAccountO
 router.post('/:id/publish', requireAuth, requireOwnPage, requireAccountOwner, publishLandingPage);
 router.patch('/:id/category', requireAuth, requireOwnPage, updatePageCategory);
 router.post('/:id/regenerate-text', requireAuth, requireOwnPage, aiLimiter, regenerateText);
+// README part 171: editor suggestions (nothing is saved until "שמור שינויים"). Logo colours are free; more FAQ costs like a section rewrite.
+const logoColorsLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, message: 'יותר מדי בקשות. נסו שוב בעוד דקה.' });
+router.post('/:id/logo-colors', requireAuth, requireOwnPage, logoColorsLimiter, postLogoColors);
+router.post('/:id/faq-more', requireAuth, requireOwnPage, aiLimiter, postMoreFaq);
 router.post('/:id/use-ai-edit', requireAuth, requireOwnPage, aiLimiter, useAiEdit);
 router.post('/:id/update-image-upload', requireAuth, requireOwnPage, handleSingleImageUpload, updateImageUpload);
 router.post('/:id/update-logo', requireAuth, requireOwnPage, handleSingleImageUpload, updateLogo);
