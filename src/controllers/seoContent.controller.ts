@@ -4,7 +4,10 @@
 
 import { Request, Response } from 'express';
 import { generateKit, renderKitHtml, renderKitText } from '../services/seoContent';
-import { suggestPhrases, cleanLabel, validateSettings, MAX_AREAS } from '../services/seoPhrases';
+import { suggestPhrases, cleanLabel, validateSettings, MAX_AREAS, MAX_PHRASES } from '../services/seoPhrases';
+import { getTruth } from '../services/businessTruth.service';
+import { getBreakdown } from '../services/serviceBreakdown.service';
+import { allIdeas } from '../services/phrasePlan';
 import {
   MAX_KITS_PER_BUSINESS, PlanStoreError, addKit, getOwnedBusiness, listKits, removeKit, saveSettings,
   type StoredKit,
@@ -43,8 +46,13 @@ function bizId(req: Request, res: Response): string | null {
   return id;
 }
 
-/** POST /api/seo/phrases/suggest { businessType, serviceAreas } — stateless. */
-export function suggest(req: Request, res: Response): void {
+/**
+ * POST /api/seo/phrases/suggest { businessType, serviceAreas }.
+ * README part 178: when the account has a business card, the specific search pages from it come first
+ * ("פתיחת סתימות דחוף בנס ציונה", the same ideas as "עמודים לחיפושים בגוגל"); then the type in each area.
+ * Never the old generic templates.
+ */
+export async function suggest(req: Request, res: Response): Promise<void> {
   const t = cleanLabel(req.body?.businessType, 2, 40);
   const areas: string[] = [];
   for (const a of Array.isArray(req.body?.serviceAreas) ? req.body.serviceAreas : []) {
@@ -55,7 +63,16 @@ export function suggest(req: Request, res: Response): void {
     res.status(400).json({ error: 'צריך תחום עסק ואזור שירות אחד לפחות.' });
     return;
   }
-  res.json({ phrases: suggestPhrases(t, areas) });
+  let specific: string[] = [];
+  try {
+    const truth = req.authEmail ? await getTruth(req.authEmail) : null;
+    if (truth) {
+      const b = await getBreakdown(req.authEmail!, { card: truth.card }).catch(() => null);
+      specific = allIdeas(truth.card, b).map((i) => i.phrase).filter((p) => cleanLabel(p, 3, 80));
+    }
+  } catch { specific = []; }
+  const phrases = [...new Set([...specific, ...suggestPhrases(t, areas)])].slice(0, MAX_PHRASES);
+  res.json({ phrases });
 }
 
 /** GET /api/seo/businesses/:id/plan — saved settings + generated kits. */

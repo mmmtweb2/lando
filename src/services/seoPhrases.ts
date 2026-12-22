@@ -1,7 +1,9 @@
 // Stage 8.1 — service areas and long-tail phrases. Pure, no I/O.
 //
-// Phrases are built from templates over what the CUSTOMER typed (business type + areas), not
-// from Places data and not from an LLM: they are predictable, free, and cannot invent anything.
+// Phrases are built from what the CUSTOMER typed (business type + areas), not from Places data and not
+// from an LLM: they are predictable, free, and cannot invent anything.
+
+import { inArea, nameProblems } from './phraseQuality';
 
 export const MAX_AREAS = 5;
 export const MAX_PHRASES = 5;
@@ -62,28 +64,20 @@ export function validateSettings(input: unknown): SettingsResult {
   return { ok: true, value: { businessType, serviceAreas, phrases, facts } };
 }
 
-/** "ב" + place name, e.g. חיפה -> בחיפה. */
-const inCity = (c: string) => `ב${c}`;
-
-const TEMPLATES: Array<(t: string, c: string) => string> = [
-  (t, c) => `${t} ${inCity(c)}`,
-  (t, c) => `${t} מומלץ ${inCity(c)}`,
-  (t, c) => `שירותי ${t} ${inCity(c)}`,
-  (t, c) => `${t} באזור ${c}`,
-  (t, c) => `איך בוחרים ${t} ${inCity(c)}`,
-];
-
 /**
- * Up to MAX_PHRASES suggestions, interleaved across areas so every area gets its core phrase
- * before any area gets a second variation.
+ * Up to MAX_PHRASES suggestions: the business type in each area ("אינסטלטור בחיפה"), nothing more.
+ *
+ * README part 178: the old templates ("X מומלץ ב...", "שירותי X ב...", "X באזור ...", "איך בוחרים X ב...") were
+ * the generic names the founder complained about: the same page by meaning, with a word nobody searches for or a
+ * claim. They are gone; every suggestion also passes the name filter (phraseQuality.nameProblems). The specific
+ * pages ("פתיחת סתימות דחוף בנס ציונה") come from the business card: see the /phrases/suggest controller.
  */
 export function suggestPhrases(businessType: string, areas: string[]): string[] {
   const out: string[] = [];
-  for (const tpl of TEMPLATES) {
-    for (const area of areas) {
-      if (out.length >= MAX_PHRASES) return out;
-      out.push(tpl(businessType, area));
-    }
+  for (const area of areas) {
+    if (out.length >= MAX_PHRASES) break;
+    const p = `${businessType.trim()} ${inArea(area)}`;
+    if (!nameProblems(p).length && !out.includes(p)) out.push(p);
   }
   return out;
 }

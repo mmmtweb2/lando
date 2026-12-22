@@ -6,7 +6,8 @@ import {
   breakdownByRules, contentWords, current, factsBlob, factsHash, fieldOf, isUmbrella, meaningKey, mergeModelAnswer, readBreakdown,
   sameMeaning, type ServiceBreakdown,
 } from '../src/services/serviceBreakdown';
-import { admit, allIdeas, mainPhrase, suggest } from '../src/services/phrasePlan';
+import { admit, allIdeas, mainPhrase, needDetails, suggest } from '../src/services/phrasePlan';
+import * as Q from './_phrase-quality-fixtures';
 import { forgottenWithCandidates, splitUmbrellas, type PolishedService } from '../src/services/businessPolish';
 import { fieldWideQuestion, normalizeChildText } from '../src/services/seoChildPage';
 import { type BreakdownDeps, dismissCandidates, getBreakdown, resetBreakdownMemory } from '../src/services/serviceBreakdown.service';
@@ -69,14 +70,16 @@ async function main() {
 
   // ── phrase pages: per sub-service x city, specific, deduped, never the main topic, never a candidate ──
   const before = suggest(BROWS, []).ideas.map((i) => i.phrase);
-  assert.ok(before.includes('עיצוב גבות בראשון לציון'), 'BEFORE: the main topic was offered as a page');
-  for (const [id, card] of fixtures.map(([i, c]) => [i, c] as const)) {
+  assert.ok(!before.includes('עיצוב גבות בראשון לציון'), 'no breakdown given: the rules\' breakdown is used, never the main topic (README part 178)');
+  // README part 178: a sub-service needs facts of its own for a page, so this loop runs on the richer part-178 fixtures
+  for (const [id, card] of [['brows', Q.BROWS], ['dental', Q.DENTAL], ['plumbing', Q.PLUMBER]] as const) {
     const b = breakdownByRules(card);
     const plan = suggest(card, [], b);
     const main = mainPhrase(card, b);
     assert.ok(plan.ideas.length >= 3, `${id}: several ideas`);
     for (const i of plan.ideas) {
       assert.ok(!sameMeaning(i.phrase, main), `${id}: never the main page's phrase (${i.phrase})`);
+      if (i.intent === 'shabbat' || i.intent === 'evening') continue;   // part 178: the business itself + its hours ("רופא שיניים בשעות הערב")
       assert.ok(!isUmbrella(i.service, card), `${id}: never the umbrella service alone`);
       assert.ok(b.offered.some((s) => sameMeaning(s.name.replace(/\s*\([^)]*\)/, ''), i.service)), `${id}: only offered sub-services`);
       assert.ok(!b.candidates.some((c) => sameMeaning(c.name, i.service)), `${id}: never an unconfirmed candidate`);
@@ -93,17 +96,21 @@ async function main() {
     assert.equal(admit(card, first.phrase, [reworded], b), 'too_similar');
   }
   const after = suggest(BROWS, [], breakdownByRules(BROWS)).ideas.map((i) => i.phrase);
-  assert.deepEqual(after, ['הרמת גבות בראשון לציון', 'מיקרובליידינג בראשון לציון', 'צביעת גבות בחינה בראשון לציון', 'עיצוב גבות בשעווה בראשון לציון', 'עיצוב גבות בחוט בראשון לציון', 'הרמת גבות בחולון']);
+  // part 178: only "הרמת גבות" has facts of its own here; the others are named in a list ("צריך עוד פרטים")
+  assert.deepEqual(after, ['הרמת גבות בראשון לציון', 'הרמת גבות בחולון']);
+  assert.deepEqual(needDetails(BROWS, breakdownByRules(BROWS)).map((x) => x.service), ['מיקרובליידינג', 'צביעת גבות בחינה', 'עיצוב גבות בשעווה', 'עיצוב גבות בחוט']);
   assert.equal(suggest(BROWS, [], breakdownByRules(BROWS)).cap, 10, '5 sub-services and 2 areas: room for 10');
   // only the umbrella is known: never the main topic in the main area
   const thin: TruthCard = { ...BROWS, services: [svc('עיצוב גבות', 'עיצוב גבות מותאם לכל פנים, בסטודיו שקט')], description: '' };
   const tb = breakdownByRules(thin);
   assert.deepEqual(tb.offered, []);
-  assert.deepEqual(allIdeas(thin, tb).map((i) => i.phrase), ['עיצוב גבות בחולון'], 'nothing specific: only the second area');
+  assert.deepEqual(allIdeas(thin, tb).map((i) => i.phrase), [], 'nothing specific: no search page (part 178: the main topic in another city is a doorway page)');
   // a confirmed candidate (now a service) becomes an idea; before that it never is
   const confirmed: TruthCard = { ...BROWS, services: [...BROWS.services, svc('טיפול לגבות דלילות', '', 'customer')] };
   assert.ok(!allIdeas(BROWS, breakdownByRules(BROWS)).some((i) => i.service.includes('דלילות')));
-  assert.ok(allIdeas(confirmed, breakdownByRules(confirmed)).some((i) => i.service === 'טיפול לגבות דלילות'), 'confirmed: it is a fact now');
+  assert.ok(needDetails(confirmed, breakdownByRules(confirmed)).some((x) => x.service === 'טיפול לגבות דלילות'), 'confirmed but only named: it asks for details');
+  const described: TruthCard = { ...BROWS, services: [...BROWS.services, svc('טיפול לגבות דלילות', 'סדרה של שלושה מפגשים עם סרום מחזק ועיסוי, למילוי אזורים ריקים', 'customer')] };
+  assert.ok(allIdeas(described, breakdownByRules(described)).some((i) => i.service === 'טיפול לגבות דלילות'), 'confirmed and described: it is a page now');
   assert.ok(!breakdownByRules(confirmed).candidates.some((c) => c.key === 'sparse'), 'confirmed: no longer asked');
 
   // ── the model pass: the guard keeps only what the facts show ──

@@ -10,6 +10,7 @@
 import { NO_FABRICATION_RULE, parseJsonLoose } from './ai.service';
 import { FAQ_MIN_OWNER_TEXT, SPELLING_RULE, hasMixedScript } from './pageHonesty';
 import { FAQ_AI_BATCH, FAQ_MAX, isDuplicateQuestion, type FaqItem } from '../shared/faqEdit';
+import { bannedIn } from './phraseQuality';
 
 export interface FaqFacts {
   businessName: string;
@@ -83,6 +84,7 @@ FAQ RULES (CRITICAL):
 - Every answer states ONLY what the FACTS block says. If the facts do not answer a question, do not ask it.
 - No prices, discounts, durations, guarantees, policies, delivery times or availability unless the FACTS state them word for word.
 - No promises ("הכי טוב", "מובטח", "תמיד"), no superlatives, no invented numbers.
+- No filler that fits any business ("צוות מנוסה", "שירות מקצועי ואיכותי", "שביעות רצון", "יחס אישי") and no "why choose us" question.
 - Do not repeat or rephrase a question from the EXISTING list.
 - Question: up to 12 Hebrew words. Answer: up to 30 Hebrew words, plain and calm. Address the reader in plural (אתם).
 - If fewer than ${count} questions can be answered truthfully from the facts, return fewer.
@@ -122,6 +124,8 @@ export function cleanMoreFaq(raw: unknown, existing: FaqItem[], facts: FaqFacts,
     if (!question || !answer || question.length > QUESTION_MAX || answer.length > ANSWER_MAX) continue;
     const text = `${question} ${answer}`;
     if (hasMixedScript(text)) continue;
+    // README part 178: a filler answer ("צוות מנוסה ומקצועי", "שביעות רצון") is not an answer
+    if (bannedIn(text, factText).length) continue;
     if (PRICE.test(text) && !PRICE.test(factText)) continue;
     if (digitsIn(text).some((d) => !factText.includes(d) && !factCompact.includes(d))) continue;
     if (isDuplicateQuestion(question, existing) || isDuplicateQuestion(question, out)) continue;

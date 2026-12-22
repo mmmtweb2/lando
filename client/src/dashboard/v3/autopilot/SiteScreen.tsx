@@ -209,7 +209,7 @@ export function PhrasesBlock({ auto, data }: { auto: Autopilot; data: Phrases })
             <ul className="dv4-phrases">
               {data.ideas.map((i) => (
                 <li key={i.phrase} data-busy={busy === i.phrase}>
-                  <span className="dv4-phrase-name">{i.phrase}<small>{SITE.ideaFor(i.service, i.area)}</small></span>
+                  <span className="dv4-phrase-name">{i.phrase}<small>{i.why ? SITE.ideaWhy(i.why) : SITE.ideaFor(i.service, i.area)}</small></span>
                   <button type="button" className="dv3-btn dv3-btn-ghost dv3-a-small" disabled={busy !== null} onClick={() => void create(i)}>
                     {busy === i.phrase ? SITE.creating : SITE.createPhrase}<span className="sr-only"> {i.phrase}</span>
                   </button>
@@ -220,6 +220,20 @@ export function PhrasesBlock({ auto, data }: { auto: Autopilot; data: Phrases })
           </>
         )}
       </div>
+      {!isMemberView() && (data.needDetails?.length ?? 0) > 0 && (
+        <div>
+          <h4>{SITE.needDetailsTitle}</h4>
+          <p className="dv4-quiet">{SITE.needDetailsWhy}</p>
+          <ul className="dv4-phrases">
+            {data.needDetails!.map((n) => (
+              <li key={n.service}>
+                <span className="dv4-phrase-name">{n.service}</span>
+                <Link className="dv3-btn dv3-btn-ghost dv3-a-small" to={SITE.detailsHref}>{SITE.addDetails}<span className="sr-only"> {n.service}</span></Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div aria-live="polite" className="dv4-live">
         {busy && (
           <div className="dv4-progress" role="status">

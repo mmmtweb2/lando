@@ -2,10 +2,11 @@ import type { Request, Response } from 'express';
 import { supabase } from '../config/supabase';
 import { CardInputError, landingInputFromCard } from '../services/businessTruth';
 import { createLandingPage } from './landing.controller';
-import { admit, suggest } from '../services/phrasePlan';
+import { admit, needDetails, suggest } from '../services/phrasePlan';
+import { pageFactsFor } from '../services/phraseQuality';
 import { factsText } from '../services/businessTruth';
-import { buildChildContent, generateChildText } from '../services/seoChildPage';
-import { childUrl, getOwnedParentPage, insertChild, listChildren } from '../services/seoChildStore';
+import { ChildQualityError, buildChildContent, generateChildText } from '../services/seoChildPage';
+import { childTexts, childUrl, getOwnedParentPage, insertChild, listChildren } from '../services/seoChildStore';
 import { underKitLimit } from './seoContent.controller';
 import { logActivity } from '../services/automation.service';
 import { businessPageId } from '../services/seoPageAddon.service';
@@ -244,6 +245,8 @@ export async function getPhrases(req: Request, res: Response): Promise<void> {
       hasPage: !!parent, parentPublished: parent?.status === 'published',
       pages: parent ? kids.map((k) => ({ id: k.id, phrase: k.target_keyword, title: k.hero_title, url: childUrl(parent, k) })) : [],
       ideas: plan.ideas, cap: plan.cap, left: plan.left,
+      // README part 178: sub-services the owner offers but wrote too little about for a page of their own
+      needDetails: t ? needDetails(t.card, b) : [],
     });
   } catch (e) { fail(res, e); }
 }
@@ -254,6 +257,10 @@ const PHRASE_HE: Record<string, [number, string]> = {
   too_similar: [409, 'כבר יש לכם דף כמעט זהה. דפים שחוזרים על עצמם מזיקים לקידום ולא עוזרים לו.'],
   limit: [409, 'הגעתם למספר הדפים שמתאים לעסק שלכם. הוספת שירותים או אזורים בפרטי העסק פותחת דפים נוספים.'],
 };
+
+/** README part 178: the page could not be written with enough facts of its own, so it was not made. */
+export const NEEDS_DETAILS_HE = (service: string) =>
+  `צריך עוד פרטים על השירות "${service}" כדי לכתוב לו עמוד משלו: איך הוא נעשה, כמה זמן הוא לוקח, למי הוא מתאים. הוסיפו תיאור לשירות בפרטי העסק ונסו שוב.`;
 
 /** POST /api/seo/truth/phrases {phrase} — creates one phrase page, only for a phrase we offered. */
 export async function createPhrasePage(req: Request, res: Response): Promise<void> {
@@ -274,9 +281,12 @@ export async function createPhrasePage(req: Request, res: Response): Promise<voi
     try {
       generated = await generateChildText(parent.ai_content, {
         businessName: parent.business_name, businessType: t.card.category, area: ok.area, phrase, facts: factsText(t.card),
-        service: ok.service, mainTopic: b?.mainTopic || undefined,
-      });
+        service: ok.service, mainTopic: b?.mainTopic || undefined, page: pageFactsFor(t.card, b, ok),
+      }, { others: await childTexts(parent.id) });
     } catch (e) {
+      if (e instanceof ChildQualityError) {
+        res.status(422).json({ error: NEEDS_DETAILS_HE(ok.service), code: 'needs_details', service: ok.service }); return;
+      }
       console.error('[AUTOPILOT] phrase page generation failed:', e instanceof Error ? e.message.slice(0, 160) : 'unknown');
       res.status(502).json({ error: 'יצירת הדף נכשלה. נסו שוב בעוד רגע.' }); return;
     }
