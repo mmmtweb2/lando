@@ -245,6 +245,9 @@ export interface LogoPalette {
   /** 'logo': from the logo's own colours; 'background': the accent comes from the logo's background tint;
    *  'mono': a black logo with nothing to take a colour from, the accent is the first of `options`. */
   from: 'logo' | 'background' | 'mono';
+  /** README part 183: the page background ("surface") that goes with this pair: the logo's own background
+   *  tint when it is a brand colour, otherwise a very light tint of the pair. Absent: keep the page's default. */
+  surface?: string;
 }
 
 export interface LogoAnalysis {
@@ -279,18 +282,104 @@ export function analyzeLogo(rgba: ArrayLike<number>, width: number, height: numb
   const none: LogoAnalysis = { colors, background, backgroundIsBrand, monochrome, suggestion: null, options: [] };
   if (!monochrome) {
     const p = paletteFromLogo(colors);
-    return { ...none, suggestion: p && { ...p, from: 'logo' } };
+    return { ...none, suggestion: p && withSurface({ ...p, from: 'logo' }) };
   }
   // The mark: the darkest of the logo's own colours (black text), or near-black when it gave none.
   const mark = [...colors].sort((a, b) => contrastRatio(b, '#ffffff') - contrastRatio(a, '#ffffff'))[0] ?? null;
   if (backgroundIsBrand) {
     const accent = deepenTint(background!);
-    if (!mark) return { ...none, suggestion: { primary: accent, accent: background!, adjusted: false, from: 'background' } };
+    const surface = surfaceFromBackground(background!);
+    if (!mark) return { ...none, suggestion: { primary: accent, accent: background!, adjusted: false, from: 'background', surface } };
     const primary = readablePrimary(mark);
-    return { ...none, suggestion: { primary, accent, adjusted: primary !== mark, from: 'background' } };
+    return { ...none, suggestion: { primary, accent, adjusted: primary !== mark, from: 'background', surface } };
   }
   if (!mark) return none; // white on transparent: nothing to go on
   const primary = readablePrimary(mark);
   const options = MONO_PALETTES.map((p) => ({ ...p, primary }));
-  return { ...none, options, suggestion: { primary, accent: options[0].accent, adjusted: primary !== mark, from: 'mono' } };
+  return { ...none, options, suggestion: withSurface({ primary, accent: options[0].accent, adjusted: primary !== mark, from: 'mono' }) };
+}
+
+const withSurface = (p: LogoPalette): LogoPalette => {
+  const surface = tintSurface(p.primary, p.accent);
+  return surface ? { ...p, surface } : p;
+};
+
+// ── README part 183: the page's background tint ("surface") ────────────────────────────────────────
+// Stored in ai_content.design_system.surface_color (no migration). The page paints its background with it and
+// derives the alternate bands, the cards and the scrolled header from it; text colours are checked against the
+// darker band so body text keeps AA. A page without one looks exactly as before.
+
+/** t = 0 → a, t = 1 → b. */
+export function mixHex(a: string, b: string, t: number): string {
+  const A = hexToRgb(a), B = hexToRgb(b);
+  return rgbToHex([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]);
+}
+
+/** The text colours a light page normally uses (heading, body, muted). */
+export const PAGE_TEXT = { head: '#1e293b', body: '#475569', muted: '#64748b' } as const;
+/** The lightest a surface may be dark: anything darker is not a page background and is ignored. */
+export const SURFACE_MIN_LIGHTNESS = 0.82;
+
+/** A usable surface colour (a pale #rrggbb), or null: what the page draws only when it is safe to. */
+export function usableSurface(v: unknown): string | null {
+  const c = normalizeHex(v);
+  if (!c) return null;
+  return rgbToHsl(hexToRgb(c))[2] >= SURFACE_MIN_LIGHTNESS ? c : null;
+}
+
+/** `fg` moved toward black until it reads at AA on `bg`. */
+function readableOn(fg: string, bg: string): string {
+  if (contrastRatio(fg, bg) >= AA_CONTRAST) return fg;
+  for (let t = 0.1; t <= 1.0001; t += 0.1) {
+    const c = mixHex(fg, '#000000', t);
+    if (contrastRatio(c, bg) >= AA_CONTRAST) return c;
+  }
+  return '#000000';
+}
+
+export interface SurfaceShades {
+  /** The page background and the plain bands. */
+  page: string;
+  /** The alternate bands: a touch darker, same hue. */
+  alt: string;
+  /** Cards and panels on the bands: a touch lighter. */
+  card: string;
+  /** Heading / body / muted text, each AA on the darker band (and so on the page and the cards). */
+  text: { head: string; body: string; muted: string };
+}
+
+/** The shades a page draws from one surface colour. */
+export function surfaceShades(surface: string): SurfaceShades {
+  const page = normalizeHex(surface) ?? '#ffffff';
+  const [h, s, l] = rgbToHsl(hexToRgb(page));
+  const alt = hslToHex(h, s, Math.max(0, l - 0.035));
+  const card = mixHex(page, '#ffffff', 0.6);
+  return {
+    page, alt, card,
+    text: { head: readableOn(PAGE_TEXT.head, alt), body: readableOn(PAGE_TEXT.body, alt), muted: readableOn(PAGE_TEXT.muted, alt) },
+  };
+}
+
+/**
+ * A logo's pale background (blush, cream) as the page's surface: the same colour when it is light enough,
+ * otherwise lightened toward white until it is, so the bands and text stay readable.
+ */
+export function surfaceFromBackground(hex: string): string {
+  const c = normalizeHex(hex) ?? '#ffffff';
+  for (let t = 0; t <= 1.0001; t += 0.05) {
+    const m = mixHex(c, '#ffffff', t);
+    if (rgbToHsl(hexToRgb(m))[2] >= 0.88 && contrastRatio(PAGE_TEXT.body, surfaceShades(m).alt) >= AA_CONTRAST) return m;
+  }
+  return '#ffffff';
+}
+
+/**
+ * A very light tint of a pair (presets, a colourful logo): the primary's hue, or the accent's when the primary
+ * is black or grey. null when neither has a hue (keep the page's default background).
+ */
+export function tintSurface(primary: string, accent?: string): string | null {
+  const pick = [primary, accent].map((c) => normalizeHex(c)).find((c): c is string => !!c && isChromatic(c));
+  if (!pick) return null;
+  const [h, s] = rgbToHsl(hexToRgb(pick));
+  return hslToHex(h, Math.min(0.5, Math.max(0.2, s * 0.6)), 0.965);
 }

@@ -8,7 +8,7 @@
 //     because an invented "15 years of experience" on a customer's own site is the worst failure;
 //   • output is shape-validated, length-capped and HTML-escaped when rendered.
 
-import Anthropic from '@anthropic-ai/sdk';
+import { aiClient } from './aiErrors';
 import { NO_FABRICATION_RULE, parseJsonLoose } from './ai.service';
 import { esc } from './seoRender';
 import { bannedIn, stripFiller } from './phraseQuality';
@@ -180,7 +180,7 @@ export async function generateKit(input: KitInput): Promise<ContentKit> {
     console.warn('[SEO] ANTHROPIC_API_KEY not set — returning a minimal mock kit');
     return normalizeKit(mockKit(input), input);
   }
-  const client = new Anthropic({ apiKey });
+  const client = aiClient({ apiKey });
   const user = [
     `Target phrase: ${input.phrase}`,
     `Business type: ${input.businessType}`,

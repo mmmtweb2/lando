@@ -1,6 +1,6 @@
 // Database and model I/O for page languages (README part 142). The rules live in landingLanguages.ts (pure).
 // Every read here tolerates a database without migration 054: the feature is simply not there.
-import Anthropic from '@anthropic-ai/sdk';
+import { aiClient } from './aiErrors';
 import { supabase } from '../config/supabase';
 import type { AiContent } from './ai.service';
 import {
@@ -99,7 +99,7 @@ function anthropicCall(model: string, maxTokens: number): TranslateCall {
   return async (system, user) => {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) throw new Error('no ANTHROPIC_API_KEY');
-    const client = new Anthropic({ apiKey });
+    const client = aiClient({ apiKey });
     const r = await client.messages.create({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] });
     return r.content[0]?.type === 'text' ? r.content[0].text : '';
   };

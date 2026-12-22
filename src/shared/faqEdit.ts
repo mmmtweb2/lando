@@ -69,3 +69,15 @@ export function faqListError(list: unknown, prevLength = 0): string | null {
   if (list.length > FAQ_MAX && list.length > prevLength) return FAQ_MESSAGES.tooMany;
   return null;
 }
+
+/**
+ * README part 183: what "הוסיפו לי עוד שאלות" says when the answer is not the server's own JSON (a proxy's
+ * error page, a timeout). The server's message always wins when there is one.
+ */
+export function faqMoreFallback(status: number): string {
+  if (status === 401) return 'פג תוקף ההתחברות. התחברו מחדש ונסו שוב.';
+  if (status === 402) return 'אין מספיק קרדיטים בחשבון.';
+  if (status === 429) return 'יותר מדי בקשות בזמן קצר. נסו שוב בעוד כמה דקות.';
+  if (status === 502 || status === 503 || status === 504) return 'שירות הכתיבה לא זמין כרגע. הקרדיטים לא נוצלו. נסו שוב בעוד דקה.';
+  return 'הכתיבה נכשלה. הקרדיטים לא נוצלו. נסו שוב.';
+}

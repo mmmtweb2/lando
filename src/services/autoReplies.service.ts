@@ -19,7 +19,7 @@
 //   • Stores no review text (same rule as migration 038).
 //   • UNVERIFIED against live Google until API access exists: covered by tests with fake responses.
 
-import Anthropic from '@anthropic-ai/sdk';
+import { aiClient } from './aiErrors';
 import { supabase } from '../config/supabase';
 import { GbpError, type GbpReview, listLocations, listReviews, postReply } from './gbpGoogle';
 import { getConnection } from './gbpStore';
@@ -255,7 +255,7 @@ export async function sweepReplies(now = new Date(), deps: ReplyDeps = realDeps)
 export async function writeDraft(system: string, prompt: string): Promise<string | null> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return null;
-  const r = await new Anthropic({ apiKey }).messages.create({ model: 'claude-haiku-4-5', max_tokens: 300, system, messages: [{ role: 'user', content: prompt }] });
+  const r = await aiClient({ apiKey }).messages.create({ model: 'claude-haiku-4-5', max_tokens: 300, system, messages: [{ role: 'user', content: prompt }] });
   return r.content[0]?.type === 'text' ? r.content[0].text : null;
 }
 

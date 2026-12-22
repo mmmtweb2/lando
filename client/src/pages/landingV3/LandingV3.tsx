@@ -78,6 +78,8 @@ export interface V3Ctx {
   closing: { headline: string; subline: string; waMessage: string | null };
   // palette / type
   primary: string; secondary: string; accent: string; bgTint?: string;
+  /** README part 183: the owner's background tint; when set it IS the paper. */
+  surface?: string;
   headingFont: string; bodyFont: string;
   vibe: 'luxury' | 'playful' | 'warm' | 'corporate' | 'tech';
   // behaviour
@@ -264,7 +266,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
   const [moreSvc, setMoreSvc] = useState(false);
   const [moreFaq, setMoreFaq] = useState(false);
   const dial = DIALS[c.vibe] ?? DIALS.corporate;
-  const pal = useMemo(() => buildPalette(c.primary, c.accent, c.bgTint), [c.primary, c.accent, c.bgTint]);
+  const pal = useMemo(() => buildPalette(c.primary, c.accent, c.bgTint, c.surface), [c.primary, c.accent, c.bgTint, c.surface]);
 
   const rootStyle = {
     '--paper': pal.paper, '--ink': pal.ink, '--primary': pal.primary, '--primary-ink': pal.primaryInk,

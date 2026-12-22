@@ -41,7 +41,11 @@ textarea.v4f-input { resize: vertical; }
 .v4-dots i { width: 24px; height: 24px; border-radius: 12px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15, 23, 42, .15); display: block; }
 .v4-dots i + i { margin-inline-start: -6px; }
 
-.v4-mini { border: 1px solid var(--v4-line); border-radius: 16px; overflow: hidden; background: #fff; }
+.v4-mini { border: 1px solid var(--v4-line); border-radius: 16px; overflow: hidden; background: var(--ms, #fff); }
+/* README part 183: the site's background tint (surface) in the preview: the page, and a darker band for the list. */
+.v4-mini-top { background: var(--ms, #fff); }
+.v4-mini-svc { background: var(--ms-alt, #fff); }
+.v4-dots i.v4-dot-sf { border: 1px solid rgba(15, 23, 42, .18); }
 .v4-mini-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: .88rem; border-bottom: 1px solid var(--v4-line); }
 .v4-mini-top img, .v4-mini-top > span { width: 26px; height: 26px; border-radius: 8px; object-fit: contain; background: var(--mp); color: #fff; display: grid; place-items: center; font-weight: 800; }
 .v4-mini-hero { min-height: 128px; background-size: cover; background-position: center; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 10px; padding: 14px; }
