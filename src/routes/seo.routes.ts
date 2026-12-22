@@ -1,5 +1,5 @@
 import { getJourney, postAccountEvent, postActivate, postSetupComplete, putBusiness, putPendingProfile, startJourney } from '../controllers/journey.controller';
-import { approveDraft, approvePositive, dismissDraft, getCatchup, listDrafts, postCatchup, publishDraft } from '../controllers/reviewDrafts.controller';
+import { approveDraft, approvePositive, dismissDraft, getCatchup, listDrafts, postCatchup, publishDraft, recentReplies } from '../controllers/reviewDrafts.controller';
 import { getBusinessReviewMessage, getBusinessServices, putBusinessReviewMessage, putBusinessServices } from '../controllers/businessServices.controller';
 import express, { Router } from 'express';
 import { requireAuth } from '../middleware/auth.middleware';
@@ -93,6 +93,8 @@ router.post('/journey/activate', journeyLimiter, requireAuth, postActivate);
 router.post('/journey/event', journeyLimiter, requireAuth, postAccountEvent);
 
 router.get('/review-drafts', rrLimiter, requireAuth, requireProduct('seo_autopilot'), listDrafts);
+// "ענינו לאחרונה" (README part 177): the replies that went up, with our words.
+router.get('/review-drafts/recent', rrLimiter, requireAuth, requireProduct('seo_autopilot'), recentReplies);
 router.post('/review-drafts/:id/publish', rrLimiter, requireAuth, requireProduct('seo_autopilot'), publishDraft);
 router.post('/review-drafts/:id/dismiss', rrLimiter, requireAuth, requireProduct('seo_autopilot'), dismissDraft);
 // Catching up on old reviews (README part 164, migration 060): drafts only; approved replies are queued.
@@ -148,6 +150,8 @@ router.get('/truth', ...autoGated, auto.getCard);
 router.put('/truth', ...autoGated, auto.putCard);
 router.post('/truth/sync', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), auto.syncCard);
 router.post('/truth/approve', ...autoGated, auto.approveCard);
+// GX-08 (README part 177): the details of a business with no Google listing yet, typed in by hand (owner only).
+router.post('/truth/manual', autoLimiter, requireAuth, requireAccountOwner, requireProduct('seo_autopilot'), auto.postManualCard);
 // A complete draft landing page from the card. Each call can cost an AI generation: tight limit,
 // on top of the monthly creation cap inside the creation code itself.
 const pageFromCardLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, message: 'יותר מדי בקשות. נסו שוב בעוד שעה.' });
@@ -163,6 +167,10 @@ router.get('/posts', ...autoGated, auto.getPosts);
 router.put('/posts/:id', ...autoGated, auto.putPost);
 router.post('/posts/:id/publish', gbpLimiter, requireAuth, requireProduct('seo_autopilot'), auto.publishPost);
 router.post('/posts/:id/skip', ...autoGated, auto.skipPostNow);
+// "פוסט על מבצע או חדשה" (README part 177): one line from the owner → Pagey's draft (each can cost a model call) → approve.
+const promoLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, message: 'יותר מדי בקשות. נסו שוב בעוד שעה.', key: (req) => `promo:${req.authEmail ?? req.ip}` });
+router.post('/posts/promo/draft', promoLimiter, requireAuth, requireProduct('seo_autopilot'), auto.draftPromoPost);
+router.post('/posts/promo', ...autoGated, auto.savePromoPost);
 router.get('/activity', ...autoGated, auto.getActivity);
 
 // The customer's Google listing, edited from here (docs/gbp-sync-spec.md; migration 050). Writes reach

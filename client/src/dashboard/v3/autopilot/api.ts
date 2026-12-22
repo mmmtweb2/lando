@@ -144,7 +144,12 @@ export function sampleApi(): AutopilotApi {
       return copy(s.truth);
     },
     automation: async () => copy(s.automation),
-    setAutomation: async (patch) => { Object.assign(s.automation, patch); return copy(s.automation); },
+    setAutomation: async (patch) => {
+      const { paused, ...modes } = patch;
+      Object.assign(s.automation, modes);
+      if (paused !== undefined) s.automation.pausedAt = paused ? (s.automation.pausedAt ?? now()) : null;
+      return copy(s.automation);
+    },
     posts: async () => copy(s.posts),
     editPost: async (id, text) => {
       if (text.trim().length < 20) throw new ApiError('הטקסט קצר מדי, ארוך מדי או כולל קישור.', 'bad_text');

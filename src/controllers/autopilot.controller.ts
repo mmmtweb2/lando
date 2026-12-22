@@ -9,9 +9,9 @@ import { childUrl, getOwnedParentPage, insertChild, listChildren } from '../serv
 import { underKitLimit } from './seoContent.controller';
 import { logActivity } from '../services/automation.service';
 import { businessPageId } from '../services/seoPageAddon.service';
-import { TruthError, approve, getTruth, saveEdit, syncFromGoogle, writeBackToGoogle } from '../services/businessTruth.service';
-import { PHOTOS_MODES, POSTS_MODES, REPLIES_MODES, WEBSITE_MODES, autopilotEnabled, getAutomation, listActivity, setAutomation } from '../services/automation.service';
-import { PostError, editPost, listPosts, planPostFor, publishNow, skipPost } from '../services/gbpPosts.service';
+import { ManualInputError, TruthError, approve, getTruth, saveEdit, saveManual, syncFromGoogle, writeBackToGoogle } from '../services/businessTruth.service';
+import { PHOTOS_MODES, POSTS_MODES, PauseError, REPLIES_MODES, WEBSITE_MODES, autopilotEnabled, getAutomation, getPausedAt, listActivity, setAutomation, setPaused } from '../services/automation.service';
+import { PostError, draftPromo, editPost, listPosts, planPostFor, publishNow, savePromo, skipPost } from '../services/gbpPosts.service';
 import { EDIT_WINDOW_HOURS } from '../services/gbpPosts';
 import { needsConsentOf } from '../services/accountNotices';
 import { dismissCandidates, getBreakdown } from '../services/serviceBreakdown.service';
@@ -42,6 +42,7 @@ function fail(res: Response, e: unknown): void {
       not_ready: [409, 'חסרים פרטים שבלעדיהם אי אפשר להתחיל. השלימו אותם ונסו שוב.'],
       quota_pending: [503, 'גוגל עדיין לא פתחה לנו את הגישה לפרטי הכרטיס. אפשר למלא את הפרטים כאן בינתיים.'],
       google: [502, 'לא הצלחנו לקרוא את הפרטים מגוגל. נסו שוב בעוד כמה דקות.'],
+      has_google: [409, 'הפרטים כבר נקראו מהכרטיס בגוגל. משנים אותם באזור "גוגל".'],
     };
     res.status(m[e.code][0]).json({ error: m[e.code][1], code: e.code }); return;
   }
@@ -54,9 +55,16 @@ function fail(res: Response, e: unknown): void {
       quota_pending: [503, 'גוגל עדיין לא פתחה לנו את הפרסום. הפוסט שמור ויתפרסם מיד כשזה יתאפשר.'],
       google: [502, 'לא הצלחנו להעביר את הפוסט לגוגל. הוא שמור, וננסה שוב בעוד כמה שעות.'],
       not_migrated: [503, 'החלק הזה עדיין לא הופעל.'],
+      bad_line: [400, 'כתבו שורה אחת קצרה (עד 120 תווים), בלי קישורים ובלי מספר טלפון.'],
+      not_written: [422, 'לא הצלחתי לכתוב מהשורה הזו פוסט שעומד בכללים. נסו לנסח אותה אחרת, בלי "הכי" ובלי הבטחות.'],
     };
     res.status(m[e.code][0]).json({ error: m[e.code][1], code: e.code }); return;
   }
+  if (e instanceof ManualInputError) {
+    const first = Object.values(e.errors)[0] ?? 'בקשה לא תקינה.';
+    res.status(400).json({ error: first, code: 'bad_input', fields: e.errors }); return;
+  }
+  if (e instanceof PauseError) { res.status(503).json({ error: 'ההפסקה הזמנית תיפתח בקרוב. בינתיים אפשר לכבות פוסטים ותשובות בנפרד.', code: 'not_migrated' }); return; }
   console.error('[AUTOPILOT]', e instanceof Error ? `${e.name}: ${e.message.slice(0, 200)}` : 'unknown');
   res.status(500).json({ error: 'משהו השתבש. נסו שוב.' });
 }
@@ -68,7 +76,7 @@ export async function getCard(req: Request, res: Response): Promise<void> {
     const truth = await getTruth(req.authEmail);
     // needsConsent (README part 175, GX-04): approved before, but the consent to publish was cleared when the
     // product ended. "אשרו שוב שנפרסם בשמכם": approving again (POST /truth/approve) restores it; the server never does.
-    const needsConsent = truth?.approvedAt ? needsConsentOf(truth.approvedAt, (await getAutomation(req.authEmail)).consentAt) : false;
+    const needsConsent = truth?.approvedAt && truth.card.source !== 'manual' ? needsConsentOf(truth.approvedAt, (await getAutomation(req.authEmail)).consentAt) : false;
     res.json({ truth, needsConsent });
   } catch (e) {
     if (e instanceof TruthError && e.code === 'not_migrated') { res.json({ truth: null, notReady: true }); return; }
@@ -88,6 +96,17 @@ export async function putCard(req: Request, res: Response): Promise<void> {
   try { res.json({ truth: await saveEdit(req.authEmail, req.body) }); } catch (e) { fail(res, e); }
 }
 
+/**
+ * POST /api/seo/truth/manual {name, category, categoryOther?, city, phone, whatsapp?, services, hours?, description?}
+ * GX-08 (README part 177): the details of a business that has no Google listing yet, typed in by hand. Checked
+ * with the page wizard's rules (src/shared/manualBusiness.ts). Saved approved, with no location, so the included
+ * site can be created now; nothing is published until the listing is connected (that merges and asks again).
+ */
+export async function postManualCard(req: Request, res: Response): Promise<void> {
+  if (!req.authEmail) return needAuth(res);
+  try { res.json({ truth: await saveManual(req.authEmail, req.body) }); } catch (e) { fail(res, e); }
+}
+
 /** POST /api/seo/truth/approve — "הפרטים נכונים, תתחילו לעבוד". */
 export async function approveCard(req: Request, res: Response): Promise<void> {
   if (!req.authEmail) return needAuth(res);
@@ -104,20 +123,36 @@ export async function approveCard(req: Request, res: Response): Promise<void> {
 /** GET /api/seo/automation — `live` is false while the operator switch is off (nothing is published yet). */
 export async function getSettings(req: Request, res: Response): Promise<void> {
   if (!req.authEmail) return needAuth(res);
-  try { res.json({ ...(await getAutomation(req.authEmail)), live: autopilotEnabled(), editWindowHours: EDIT_WINDOW_HOURS }); } catch (e) { fail(res, e); }
+  try { res.json({ ...(await getAutomation(req.authEmail)), pausedAt: await getPausedAt(req.authEmail), live: autopilotEnabled(), editWindowHours: EDIT_WINDOW_HOURS }); } catch (e) { fail(res, e); }
 }
 
-/** PUT /api/seo/automation {postsMode?, repliesMode?, websiteMode?, photosMode?} */
+/**
+ * PUT /api/seo/automation {postsMode?, repliesMode?, websiteMode?, photosMode?, paused?}
+ * `paused` (README part 177, migration 068): "הפסקה זמנית של Pagey" — true stops everything published by itself
+ * until false. Sent alone or with the modes; the answer always carries `pausedAt` (null = not paused).
+ */
 export async function putSettings(req: Request, res: Response): Promise<void> {
   if (!req.authEmail) return needAuth(res);
   const b = (req.body ?? {}) as Record<string, unknown>;
-  const posts = b.postsMode, replies = b.repliesMode, website = b.websiteMode, photos = b.photosMode;
+  const posts = b.postsMode, replies = b.repliesMode, website = b.websiteMode, photos = b.photosMode, paused = b.paused;
+  if (paused !== undefined && typeof paused !== 'boolean') { res.status(400).json({ error: 'בקשה לא תקינה.', code: 'bad_input' }); return; }
+  if (paused !== undefined && posts === undefined && replies === undefined && website === undefined && photos === undefined) {
+    try {
+      const pausedAt = await setPaused(req.authEmail, paused);
+      res.json({ ...(await getAutomation(req.authEmail)), pausedAt, live: autopilotEnabled(), editWindowHours: EDIT_WINDOW_HOURS });
+    } catch (e) { fail(res, e); }
+    return;
+  }
   if ((posts !== undefined && !POSTS_MODES.includes(posts as never)) || (replies !== undefined && !REPLIES_MODES.includes(replies as never))
     || (website !== undefined && !WEBSITE_MODES.includes(website as never)) || (photos !== undefined && !PHOTOS_MODES.includes(photos as never))
     || (posts === undefined && replies === undefined && website === undefined && photos === undefined)) {
     res.status(400).json({ error: 'בקשה לא תקינה.', code: 'bad_input' }); return;
   }
-  try { res.json({ ...(await setAutomation(req.authEmail, { postsMode: posts as never, repliesMode: replies as never, websiteMode: website as never, photosMode: photos as never })), live: autopilotEnabled(), editWindowHours: EDIT_WINDOW_HOURS }); } catch (e) { fail(res, e); }
+  try {
+    const next = await setAutomation(req.authEmail, { postsMode: posts as never, repliesMode: replies as never, websiteMode: website as never, photosMode: photos as never });
+    const pausedAt = paused !== undefined ? await setPaused(req.authEmail, paused) : await getPausedAt(req.authEmail);
+    res.json({ ...next, pausedAt, live: autopilotEnabled(), editWindowHours: EDIT_WINDOW_HOURS });
+  } catch (e) { fail(res, e); }
 }
 
 /** GET /api/seo/posts — the last 12 posts, newest first. */
@@ -285,4 +320,16 @@ export async function postDismissSubservices(req: Request, res: Response): Promi
     if (!b) { fail(res, new TruthError('not_found')); return; }
     res.json(subservicesView(b));
   } catch (e) { fail(res, e); }
+}
+
+/** POST /api/seo/posts/promo/draft {line} — README part 177: Pagey's draft around the owner's one line. Nothing is saved. */
+export async function draftPromoPost(req: Request, res: Response): Promise<void> {
+  if (!req.authEmail) return needAuth(res);
+  try { res.json({ text: await draftPromo(req.authEmail, (req.body ?? {}).line) }); } catch (e) { fail(res, e); }
+}
+
+/** POST /api/seo/posts/promo {text} — the owner approved it: it becomes the post that waits, approved. */
+export async function savePromoPost(req: Request, res: Response): Promise<void> {
+  if (!req.authEmail) return needAuth(res);
+  try { res.json({ ok: true, post: await savePromo(req.authEmail, (req.body ?? {}).text) }); } catch (e) { fail(res, e); }
 }

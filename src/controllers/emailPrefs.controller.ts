@@ -112,11 +112,13 @@ export async function getMyStatus(req: Request, res: Response): Promise<void> {
   try {
     const [entitlement, truth, auto] = await Promise.all([
       getEntitlementView(email),
-      supabase.from('business_truth').select('approved_at').eq('owner_email', email).maybeSingle(),
+      supabase.from('business_truth').select('approved_at, card').eq('owner_email', email).maybeSingle(),
       getAutomation(email).catch(() => null),
     ]);
     if (truth.error && !missingTable(truth.error.message, truth.error.code)) throw new Error(truth.error.message);
-    const approvedAt = (truth.data as { approved_at: string | null } | null)?.approved_at ?? null;
+    // A card the owner typed in by hand (GX-08, README part 177) has no Google listing yet: nothing to consent to.
+    const t = truth.data as { approved_at: string | null; card?: { source?: string } | null } | null;
+    const approvedAt = t?.card?.source === 'manual' ? null : t?.approved_at ?? null;
     res.json({
       entitlement,
       needsConsent: auto ? needsConsentOf(approvedAt, auto.consentAt) : false,

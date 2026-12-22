@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   Bot, CircleHelp, Inbox, LogOut, Mail, MessageCircle, Settings, Sparkles, Users, Wallet, Gift, Lightbulb, ArrowLeftRight, BookOpen,
-  MonitorSmartphone, BellRing,
+  MonitorSmartphone, BellRing, Receipt, AtSign,
 } from 'lucide-react';
 import { authFetch } from '../../../lib/api';
 import TeamAccessCard from '../../../components/TeamAccessCard';
 import FeedbackBox from '../../FeedbackBox';
 import WhatPromotes from '../../WhatPromotes';
-import AutomationScreen from '../../v3/autopilot/AutomationScreen';
+import Automation from '../screens/Automation';
 import ActivityFeed from '../../v3/autopilot/ActivityFeed';
 import { PostHistory } from '../../v3/autopilot/NextPostCard';
 import { useV4 } from '../DashboardV4';
@@ -15,6 +15,7 @@ import { row, shows } from '../ia';
 import { MoreOptions, Row, Rows, Screen, SecH, Sheet, useToast } from '../ui';
 import Inquiries from '../screens/Inquiries';
 import { allEmailsOff, parseEmailPrefs, type EmailPrefItem } from '../me';
+import { pauseLine } from '../replies';
 import { teamApi, TeamApiError } from '../../../lib/team';
 import { getActingAccount } from '../../../lib/actingAccount';
 
@@ -120,6 +121,13 @@ function Settings_() {
           <ul className="v4-card v4-rows"><Row id="more.emails" icon={BellRing} onClick={() => setEmails(true)} desc={ctx.me?.monthlyDigest ? `סיכום חודשי, ${row('more.emails').desc}` : undefined} /></ul>
         )}
         <div className="v4-legacy">{settingsScreen}</div>
+        {/* README part 177: receipts are not in the product yet, and the login email is auth: both say "בקרוב", honestly */}
+        {!member && (
+          <Rows label="עוד בהגדרות">
+            <Row id="more.receipts" icon={Receipt} disabled pill={{ tone: 'info', text: 'בקרוב' }} />
+            <Row id="more.loginemail" icon={AtSign} disabled pill={{ tone: 'info', text: 'בקרוב' }} />
+          </Rows>
+        )}
       </div>
       <Sheet open={emails && !!ep.items} title={row('more.emails').label} onClose={() => setEmails(false)}>
         <p className="v4-lead">בחרו אילו מיילים יגיעו אליכם. הכנת התשובות והפוסטים ממשיכה גם בלי מיילים.</p>
@@ -148,18 +156,15 @@ export default function MoreArea() {
 
   if (route.screen === 'inquiries') return <Inquiries />;
   if (route.screen === 'settings') return <Settings_ />;
-  if (route.screen === 'automation' && seo) {
-    return (
-      <Screen title={row('more.automation').label} sub={row('more.automation').desc} {...back}>
-        <div className="dv2 dv3 dv4 v4-legacy" data-row="more.automation"><AutomationScreen auto={seo.auto} onCard={() => go({ tab: 'google' })} /></div>
-      </Screen>
-    );
-  }
+  if (route.screen === 'automation' && seo) return <Automation seo={seo} />;
   if (route.screen === 'activity' && seo) {
     const n = seo.auto.numbers;
     return (
       <Screen title={row('more.activity').label} sub={row('more.activity').desc} {...back}>
         <div className="dv2 dv3 dv4 v4-legacy v4-stack" data-row="more.activity">
+          {seo.auto.automation.status === 'ok' && seo.auto.automation.data.pausedAt && (
+            <p className="v4-card v4-pad" role="status">{pauseLine(seo.auto.automation.data.pausedAt)} <a href="?area=automation" onClick={(e) => { e.preventDefault(); go({ tab: 'more', screen: 'automation' }); }}>החזרת Pagey לעבודה</a></p>
+          )}
           {/* GX-21: Google's numbers are said, or said to be unavailable, never silently missing */}
           {n && <p className="v4-card v4-pad">ב-30 הימים האחרונים, דרך הכרטיס בגוגל: <strong>{n.calls}</strong> שיחות · <strong>{n.directions}</strong> בקשות הגעה · <strong>{(n.impressions ?? 0).toLocaleString('he-IL')}</strong> צפיות.</p>}
           {!n && seo.auto.numbersFailed && <p className="v4-card v4-pad" role="status">המספרים מגוגל (שיחות והגעה) לא זמינים כרגע. גוגל מעדכנת אותם באיחור של כמה ימים. נסו שוב מחר.</p>}
@@ -224,7 +229,8 @@ export default function MoreArea() {
         <Row id="more.inquiries" icon={Inbox} onClick={() => go({ tab: 'more', screen: 'inquiries' })}
           desc={leads ? `${week} השבוע${fresh ? ` · ${fresh} חדשות` : ''}` : undefined}
           pill={fresh ? { tone: 'info', text: fresh === 1 ? 'חדשה אחת' : `${fresh} חדשות` } : null} />
-        {show('more.automation') && <Row id="more.automation" icon={Bot} onClick={() => go({ tab: 'more', screen: 'automation' })} />}
+        {show('more.automation') && <Row id="more.automation" icon={Bot} onClick={() => go({ tab: 'more', screen: 'automation' })}
+          pill={seo?.auto.automation.status === 'ok' && seo.auto.automation.data.pausedAt ? { tone: 'warn', text: 'Pagey מושהה' } : null} />}
         {show('more.activity') && <Row id="more.activity" icon={Sparkles} onClick={() => go({ tab: 'more', screen: 'activity' })} desc={actWeek ? `השבוע: ${actWeek === 1 ? 'דבר אחד' : `${actWeek} דברים`}` : undefined} />}
         <Row id="more.settings" icon={Settings} onClick={() => go({ tab: 'more', screen: 'settings' })} desc={ctx.large ? `${row('more.settings').desc} · תצוגה גדולה פעילה` : undefined} />
         {show('more.credits') && <Row id="more.credits" icon={Wallet} onClick={() => go({ tab: 'more', screen: 'credits' })} />}

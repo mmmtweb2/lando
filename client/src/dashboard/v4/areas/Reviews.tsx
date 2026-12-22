@@ -1,28 +1,28 @@
-import { useState } from 'react';
-import { Bot, Code2, Link as LinkIcon, MessageCircle, MessageSquareText, Printer, RefreshCw, Star, Users, Globe, Megaphone } from 'lucide-react';
-import ReviewDraftsCard from '../../../components/ReviewDraftsCard';
+import { useCallback, useEffect, useState } from 'react';
+import { Bot, Code2, Link as LinkIcon, MessageCircle, MessageSquareReply, MessageSquareText, Printer, RefreshCw, Star, Users, Globe, Megaphone } from 'lucide-react';
 import ReviewRequestsCard, { NO_BUSINESS } from '../../../components/ReviewRequestsCard';
 import ReviewMessageEditor from '../../../components/ReviewMessageEditor';
 import { signPath } from '../../../lib/reviewSign';
 import { useReviewMessage } from '../../../lib/useReviewMessage';
 import ReviewKit from '../../v3/autopilot/ReviewKit';
 import ReviewsEmbed from '../../v3/autopilot/ReviewsEmbed';
-import ReviewCatchupCard from '../../v3/autopilot/ReviewCatchupCard';
-import ActivityFeed from '../../v3/autopilot/ActivityFeed';
 import { PageLinkSection } from '../../v3/autopilot/PageLinkSection';
 import { isApproved } from '../../v3/autopilot/mode';
-import { KIT, REVIEWS_AREA } from '../../v3/autopilotCopy';
+import { CATCHUP, KIT } from '../../v3/autopilotCopy';
+import { relTime } from '../../v3/autopilot/format';
 import { useV4 } from '../DashboardV4';
 import { row, shows } from '../ia';
 import { editorHref } from '../routing';
 import { MoreOptions, Row, Rows, Screen, SecH, Sheet, useToast } from '../ui';
 import { useSavedBusiness } from '../parts';
 import { useReviewStats } from '../stats';
+import PendingReplies, { Stars } from '../screens/PendingReplies';
 import type { SeoData } from '../types';
 
-// ביקורות (actions.md 2.4). The promotion product: what waits for approval first (the existing drafts card,
-// in place), then the three ways to get more reviews, then the rest under "עוד אפשרויות". The pages-only
-// account gets one row: what the promotion product does for reviews.
+// ביקורות (actions.md 2.4, README part 177). The promotion product: what waits for approval first (in v4's own
+// list, with words that follow what can really be published), the old reviews without an answer as a context row,
+// then the three ways to get more reviews, "ענינו לאחרונה" and "איך עונים לבד", and the rest under
+// "עוד אפשרויות". The pages-only account gets one row: what the promotion product does for reviews.
 
 type SheetId = 'whatsapp' | 'nosign' | 'onsite' | 'embed' | 'requests' | 'message' | null;
 
@@ -45,14 +45,122 @@ function Offer() {
   );
 }
 
+interface CatchupStatus { available: boolean; count: number; old: number; reason?: 'no_location' | 'location_missing'; failed?: boolean }
+
+/**
+ * "הכנת תשובות לביקורות ישנות": a context row only while there is something to prepare. A check that failed says
+ * so with a retry (never vanishes as if there were nothing); no chosen listing says that, with the way to choose.
+ */
+function CatchupRow({ seo, onDrafted }: { seo: SeoData; onDrafted: () => void }) {
+  const { go } = useV4();
+  const toast = useToast();
+  const [s, setS] = useState<CatchupStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+  const fetcher = seo.reviewsFetch;
+  useEffect(() => {
+    let live = true;
+    const failed: CatchupStatus = { available: false, count: 0, old: 0, failed: true };
+    fetcher('/api/seo/review-catchup').then((r) => (r.ok ? r.json() : failed))
+      .then((b: CatchupStatus | null) => { if (live) setS(b ?? failed); })
+      .catch(() => { if (live) setS(failed); });
+    return () => { live = false; };
+  }, [fetcher, tick]);
+  if (!s) return null;
+  if (s.failed) {
+    return (
+      <div className="v4-card v4-banner" data-tone="warn" role="alert" data-row="reviews.ctx.catchup">
+        <h2><MessageSquareReply size={20} aria-hidden />{row('reviews.ctx.catchup').label}</h2>
+        <p>{CATCHUP.loadFailed} זה בדרך כלל זמני.</p>
+        <button type="button" className="v4-btn v4-sec v4-auto" onClick={() => { setS(null); setTick((t) => t + 1); }}><RefreshCw size={18} aria-hidden />ניסיון חוזר</button>
+      </div>
+    );
+  }
+  if (s.reason) {
+    return <Rows><Row id="reviews.ctx.catchup" icon={MessageSquareReply} strong label="בחירת העסק בחשבון הגוגל" desc={s.reason === 'location_missing' ? 'העסק שבחרתם כבר לא מופיע בחשבון הגוגל המחובר' : 'החשבון מחובר, אבל עוד לא נבחר העסק'} onClick={() => go({ tab: 'google', screen: 'connection' })} /></Rows>;
+  }
+  if (!s.available || s.old <= 0) return null;
+  const run = async () => {
+    setBusy(true);
+    try {
+      const r = await fetcher('/api/seo/review-catchup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const b = await r.json().catch(() => ({})) as { drafted?: number; error?: string };
+      if (!r.ok) { toast(b.error ?? CATCHUP.failed); return; }
+      toast(CATCHUP.done(b.drafted ?? 0));
+      onDrafted();
+      setTick((t) => t + 1);
+    } catch { toast(CATCHUP.failed); } finally { setBusy(false); }
+  };
+  return (
+    <Rows>
+      <Row id="reviews.ctx.catchup" icon={MessageSquareReply} strong disabled={busy}
+        value={s.old === 1 ? 'ביקורת אחת בלי תשובה' : `${s.old} ביקורות בלי תשובה`}
+        desc={busy ? `${CATCHUP.busy} ${CATCHUP.busyHint}` : undefined} onClick={() => void run()} />
+    </Rows>
+  );
+}
+
+interface Recent { id: string; rating: number; reviewer: string | null; reply: string; auto: boolean; publishedAt: string }
+
+/** "ענינו לאחרונה ›": the reviews we answered, newest first, with what we answered (GET /api/seo/review-drafts/recent). */
+function Answered({ seo }: { seo: SeoData }) {
+  const { go } = useV4();
+  const [st, setSt] = useState<Recent[] | 'loading' | 'error'>('loading');
+  const [tick, setTick] = useState(0);
+  const fetcher = seo.reviewsFetch;
+  useEffect(() => {
+    let live = true;
+    fetcher('/api/seo/review-drafts/recent').then((r) => { if (!r.ok) throw new Error('load'); return r.json(); })
+      .then((b: { replies?: Recent[] }) => { if (live) setSt(b.replies ?? []); })
+      .catch(() => { if (live) setSt('error'); });
+    return () => { live = false; };
+  }, [fetcher, tick]);
+  const r = row('reviews.answered');
+  return (
+    <Screen title={r.label} sub={r.desc} backLabel="חזרה לביקורות" onBack={() => go({ tab: 'reviews' })}>
+      <div data-row="reviews.answered" className="v4-stack">
+        {st === 'loading' && <p className="v4-card v4-pad" role="status" aria-busy="true">טוען…</p>}
+        {st === 'error' && (
+          <div className="v4-card v4-banner" data-tone="warn" role="alert">
+            <p>לא הצלחנו לטעון את התשובות. זה לא אומר שהן נעלמו.</p>
+            <button type="button" className="v4-btn v4-sec v4-auto" onClick={() => { setSt('loading'); setTick((t) => t + 1); }}>ניסיון חוזר</button>
+          </div>
+        )}
+        {Array.isArray(st) && st.length === 0 && <p className="v4-card v4-pad v4-empty">עוד לא עלתה מכאן תשובה לגוגל. תשובות שתאשרו, ותשובות התודה ש-Pagey שולח לבד, יופיעו כאן.</p>}
+        {Array.isArray(st) && st.length > 0 && (
+          <ul className="v4-card v4-rvlist">
+            {st.map((x) => (
+              <li key={x.id} className="v4-rv">
+                <div className="v4-rv-top">
+                  <span className="v4-t">{x.reviewer ?? 'לקוח'}</span>
+                  <Stars n={x.rating} />
+                  <span className="v4-s">{relTime(x.publishedAt)}</span>
+                </div>
+                <div className="v4-reply">
+                  <span className="v4-k">{x.auto ? 'Pagey ענה לבד' : 'אישרתם ועלה לגוגל'}</span>
+                  <p className="v4-msg">{x.reply}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="v4-sub">את הביקורות עצמן רואים בכרטיס בגוגל. כאן מופיעות התשובות שעלו מ-Pagey.</p>
+      </div>
+    </Screen>
+  );
+}
+
 export default function ReviewsArea() {
   const { seo, product, member, go, route, site } = useV4();
   const toast = useToast();
   const [sheet, setSheet] = useState<SheetId>(null);
   const [reload, setReload] = useState(0);
+  const [waiting, setWaiting] = useState<number | null>(null);
   const stats = useReviewStats(seo);
   const cardName = seo?.auto.truth.status === 'ok' ? seo.auto.truth.data?.card.name ?? null : null;
   const biz = useSavedBusiness(seo?.reviewsFetch, cardName);
+  const reloadData = seo?.data.reload;
+  const onChange = useCallback(() => { reloadData?.(); }, [reloadData]);
 
   if (product === 'pages' || !seo) return <Offer />;
   const { auto } = seo;
@@ -60,16 +168,7 @@ export default function ReviewsArea() {
   const link = card?.reviewUrl?.trim() ?? '';
   const approved = isApproved(auto);
 
-  if (route.screen === 'answered') {
-    const replies = auto.activity.status === 'ok'
-      ? { status: 'ok' as const, data: auto.activity.data.filter((a) => a.kind === 'reply_published') }
-      : auto.activity;
-    return (
-      <Screen title={row('reviews.answered').label} sub={row('reviews.answered').desc} backLabel="חזרה לביקורות" onBack={() => go({ tab: 'reviews' })}>
-        <div className="dv2 dv3 dv4 v4-legacy" data-row="reviews.answered"><ActivityFeed activity={replies} onRetry={auto.reload} onAutomation={() => go({ tab: 'more', screen: 'automation' })} /></div>
-      </Screen>
-    );
-  }
+  if (route.screen === 'answered') return <Answered seo={seo} />;
 
   const copy = async () => {
     if (!link) { toast('הקישור לביקורת יופיע אחרי שהכרטיס בגוגל ייקרא.'); return; }
@@ -77,32 +176,26 @@ export default function ReviewsArea() {
   };
   const signHref = biz.status === 'ok' && biz.id ? signPath(biz.id) : undefined;
   const show = (id: string) => shows(row(id), product, member);
+  const n = waiting ?? seo.pendingReplies;
 
   return (
     <div className="v4-reviews v4-narrow">
       {stats && <p className="v4-sub v4-headline"><bdi dir="ltr">{stats.rating.toLocaleString('he-IL', { maximumFractionDigits: 1 })}</bdi> ★ · {stats.count.toLocaleString('he-IL')} ביקורות בגוגל</p>}
 
-      {/* contextual: old reviews without an answer (with a visible error and a retry when the check fails) */}
-      {approved && (
-        <div className="v4-ctx dv2 dv3 dv4 v4-legacy" data-row="reviews.ctx.catchup">
-          <ReviewCatchupCard fetcher={seo.reviewsFetch} onDrafted={() => setReload((n) => n + 1)} onChooseBusiness={() => go({ tab: 'google', screen: 'connection' })} />
-        </div>
-      )}
+      {/* contextual: old reviews without an answer (a visible error and a retry when the check fails) */}
+      {approved && <div className="v4-ctx"><CatchupRow seo={seo} onDrafted={() => setReload((x) => x + 1)} /></div>}
 
-      <SecH>{row('reviews.pending').label}{seo.pendingReplies > 0 ? ` (${seo.pendingReplies})` : ''}</SecH>
+      <SecH>{row('reviews.pending').label}{n > 0 ? ` (${n})` : ''}</SecH>
       <p className="v4-sub v4-desc">{row('reviews.pending').desc}</p>
-      <div className="dv2 dv3 dv4 v4-legacy dv4-touch" data-row="reviews.pending">
-        <ReviewDraftsCard
-          fetcher={seo.reviewsFetch} reload={reload} title={REVIEWS_AREA.draftsTitle} emptyText={REVIEWS_AREA.draftsEmpty} hint={REVIEWS_AREA.draftsHint}
-          onChange={() => seo.data.reload()}
-        />
-      </div>
+      <PendingReplies seo={seo} reload={reload} onChange={onChange} onCount={setWaiting} />
 
       <SecH>לקבל עוד ביקורות</SecH>
       <Rows label="לקבל עוד ביקורות">
         <Row id="reviews.whatsapp" icon={MessageCircle} onClick={() => setSheet('whatsapp')} />
         {signHref ? <Row id="reviews.sign" icon={Printer} href={signHref} external /> : <Row id="reviews.sign" icon={Printer} onClick={() => setSheet('nosign')} />}
         <Row id="reviews.copylink" icon={LinkIcon} onClick={() => void copy()} />
+      </Rows>
+      <Rows>
         <Row id="reviews.answered" icon={MessageSquareText} onClick={() => go({ tab: 'reviews', screen: 'answered' })} />
         <Row id="reviews.how" icon={Bot} onClick={() => go({ tab: 'more', screen: 'automation' })} />
       </Rows>
@@ -117,6 +210,7 @@ export default function ReviewsArea() {
       </MoreOptions>
 
       <Sheet open={sheet === 'whatsapp'} title="שליחה בוואטסאפ" onClose={() => setSheet(null)} wideBody>
+        <p className="v4-lead">הודעה כללית עם קישור לכל מי שתרצו, או בקשה אישית ללקוח עם תזכורת אחת אחרי שבוע. ההודעה יוצאת מהוואטסאפ שלכם.</p>
         <div className="dv2 dv3 dv4 v4-legacy">
           <ReviewKit auto={auto} onBusiness={() => { setSheet(null); go({ tab: 'google' }); }} fetcher={seo.reviewsFetch}
             personal={<ReviewRequestsCard fetcher={seo.reviewsFetch} embedded={{ title: KIT.personalTitle, lead: KIT.personalLead, hasEditor: true }} />} />
@@ -128,7 +222,7 @@ export default function ReviewsArea() {
       </Sheet>
       <Sheet open={sheet === 'onsite'} title={row('reviews.onsite').label} onClose={() => setSheet(null)}>
         <div className="dv2 dv3 dv4 v4-legacy"><PageLinkSection preview={seo.preview} /></div>
-        {site && <p className="v4-sub v4-mt">להסתרת הביקורות מהאתר: <a href={editorHref(site.slug, 'sections')}>הסתרת חלקים באתר</a>.</p>}
+        {site && <p className="v4-sub v4-mt">להסתרת הביקורות מהאתר: <a href={editorHref(site.slug, 'sections')}>הסתרת חלקים באתר</a>. להחזרה, אותו מקום.</p>}
       </Sheet>
       <Sheet open={sheet === 'embed'} title={row('reviews.embed').label} onClose={() => setSheet(null)}>
         <div className="dv2 dv3 dv4 v4-legacy"><ReviewsEmbed fetcher={seo.reviewsFetch} preview={seo.preview} open /></div>

@@ -142,7 +142,9 @@ function SeoLoader({ base }: { base: Omit<V4Ctx, 'seo'> }) {
   const [seen, setSeen] = useState(hmode);
   if (hmode !== seen) {
     setSeen(hmode);
-    if (seen === 'pending' && hmode === 'approved') { setFinishing(true); if (!isPreview) writeFinish(base.email); }
+    // a card typed in by hand (GX-08, README part 177) is not "from here we work": nothing is published until Google is connected
+    const manual = auto.truth.status === 'ok' && auto.truth.data?.card.source === 'manual';
+    if (seen === 'pending' && hmode === 'approved' && !manual) { setFinishing(true); if (!isPreview) writeFinish(base.email); }
   }
   const endFinishing = useCallback(() => { setFinishing(false); if (!isPreview) clearFinish(base.email); }, [isPreview, base.email]);
   // The automatic product is not open for this account (switched off on our side): the earlier dashboard, as before.
