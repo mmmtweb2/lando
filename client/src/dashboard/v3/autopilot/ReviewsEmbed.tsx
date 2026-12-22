@@ -3,6 +3,7 @@ import { Check, Copy, Eye } from 'lucide-react';
 import { authFetch } from '../../../lib/api';
 import { reviewsWidget } from '../../../lib/reviewRequestMsg';
 import { KIT, REVIEWS_AREA } from '../autopilotCopy';
+import { NO_BUSINESS } from '../../../components/ReviewRequestsCard';
 
 // "הצגת ביקורות באתר שלכם": the code of the reviews widget, the third and last part of the automatic
 // product's reviews area. Closed until asked for: most owners never need it. (The link, the message
@@ -43,7 +44,8 @@ function Widget({ b, single, preview }: { b: Saved; single: boolean; preview: bo
   );
 }
 
-export default function ReviewsEmbed({ fetcher = authFetch, preview = false }: { fetcher?: typeof authFetch; preview?: boolean }) {
+/** `open` (dashboard v4, inside a sheet): no closed <details>, and a missing business record is said (README part 174, GX-01). */
+export default function ReviewsEmbed({ fetcher = authFetch, preview = false, open = false }: { fetcher?: typeof authFetch; preview?: boolean; open?: boolean }) {
   const [list, setList] = useState<Saved[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -53,7 +55,16 @@ export default function ReviewsEmbed({ fetcher = authFetch, preview = false }: {
     return () => { live = false; };
   }, [fetcher]);
   // Without a connected business there is no widget to offer, so the part is not there at all.
+  if (open && list && list.length === 0) return <p className="dv4-quiet" role="status">{NO_BUSINESS}</p>;
   if (!list || list.length === 0) return null;
+  if (open) {
+    return (
+      <div className="dv4-embed-body">
+        <p className="dv4-quiet">{REVIEWS_AREA.embedLead}</p>
+        {list.map((b) => <Widget key={b.id} b={b} single={list.length === 1} preview={preview} />)}
+      </div>
+    );
+  }
   return (
     <details className="dv4-card dv4-embed">
       <summary>{REVIEWS_AREA.embedTitle}</summary>

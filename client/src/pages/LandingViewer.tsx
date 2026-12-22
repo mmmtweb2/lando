@@ -3162,7 +3162,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
             {ctaIcon}{ctaText}
           </motion.a>
         </motion.div>
-        <ChevronDown aria-hidden size={30} className="absolute bottom-8 inset-x-0 mx-auto animate-bounce opacity-70" />
+        <ChevronDown aria-hidden size={30} className="absolute bottom-8 inset-x-0 mx-auto animate-bounce motion-reduce:animate-none opacity-70" />
       </section>
     );
   }
@@ -4818,7 +4818,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
           whileHover={reduceMotion ? undefined : { scale: 1.06 }} whileTap={reduceMotion ? undefined : { scale: 0.95 }}
           className={`fixed ${fabBottom} ${viewDir === 'ltr' ? 'right-6' : 'left-6'} z-50 flex items-center justify-center gap-2.5 h-14 w-14 sm:w-auto sm:px-6 rounded-full text-white font-bold text-sm`}
           style={{ backgroundColor: useExternalLink ? primary : '#25D366', boxShadow: '0 14px 34px -8px rgba(0,0,0,0.4)' }}>
-          <span className="absolute inset-0 rounded-full animate-ping opacity-25 pointer-events-none"
+          <span className="absolute inset-0 rounded-full animate-ping motion-reduce:animate-none opacity-25 pointer-events-none"
             style={{ backgroundColor: useExternalLink ? primary : '#4ade80' }} />
           <span className="relative hidden sm:inline">{useExternalLink ? ctaText : T.waFab}</span>
           <span className="relative">{useExternalLink ? fabIcon(22) : <WhatsAppIcon size={26} />}</span>
@@ -4828,7 +4828,7 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         aria-label={useExternalLink ? ctaText : T.waFabLabel}
         className={`fixed ${fabBottom} ${viewDir === 'ltr' ? 'right-6' : 'left-6'} z-50 flex items-center justify-center w-14 h-14 rounded-full text-white shadow-xl transition-all duration-300`}
         style={{ backgroundColor: useExternalLink ? primary : '#25D366' }}>
-        <span className="absolute inset-0 rounded-full animate-ping opacity-30"
+        <span className="absolute inset-0 rounded-full animate-ping motion-reduce:animate-none opacity-30"
           style={{ backgroundColor: useExternalLink ? primary : '#4ade80' }} />
         {useExternalLink ? fabIcon(24) : <WhatsAppIcon size={26} />}
       </a>

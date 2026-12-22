@@ -9,10 +9,20 @@ import { CATS } from './categoriesCopy';
 import { CategoriesError, sampleCategoriesApi, serverCategoriesApi, type CategoriesView, type CategoryItem } from './categoriesApi';
 import { GENERIC_ERROR } from '../autopilotCopy';
 
-/** These mean "not for this account / not switched on yet": the card simply is not shown. */
+/**
+ * These mean "not for this account / not switched on yet". README part 174 (GX-20): the card says why, in one line,
+ * instead of disappearing (the business without a main category is the one that most needs to know).
+ */
 const HIDE = new Set(['not_migrated', 'not_connected', 'not_found', 'no_category', 'product_required']);
+const WHY: Record<string, string> = {
+  no_category: 'קודם צריך סוג עסק ראשי בכרטיס בגוגל. אותו קובעים בגוגל עצמה, ואחרי זה אפשר להוסיף כאן סוגים נוספים.',
+  not_connected: 'סוגי עסק נוספים מוסיפים אחרי שהכרטיס בגוגל מחובר.',
+  not_found: 'סוגי עסק נוספים מוסיפים אחרי שהכרטיס בגוגל מחובר.',
+  not_migrated: 'האפשרות הזו עוד לא פתוחה בחשבון שלכם. היא תופיע כאן כשתיפתח.',
+  product_required: 'האפשרות הזו היא חלק מהקידום בגוגל.',
+};
 
-type State = { status: 'loading' } | { status: 'hidden' } | { status: 'error'; error: string } | { status: 'ok'; data: CategoriesView };
+type State = { status: 'loading' } | { status: 'hidden'; code: string } | { status: 'error'; error: string } | { status: 'ok'; data: CategoriesView };
 type Note = { kind: 'ok' | 'error' | 'info'; text: string } | null;
 
 function Current({ item, canEdit, onRemove }: { item: CategoryItem; canEdit: boolean; onRemove: (name: string) => Promise<void> }) {
@@ -52,7 +62,7 @@ export function SecondaryCategories({ preview }: { preview: boolean }) {
       (data) => alive && setState({ status: 'ok', data }),
       (e: unknown) => {
         if (!alive) return;
-        if (e instanceof CategoriesError && e.code && HIDE.has(e.code)) setState({ status: 'hidden' });
+        if (e instanceof CategoriesError && e.code && HIDE.has(e.code)) setState({ status: 'hidden', code: e.code });
         else setState({ status: 'error', error: e instanceof Error ? e.message : GENERIC_ERROR });
       },
     );
@@ -80,7 +90,14 @@ export function SecondaryCategories({ preview }: { preview: boolean }) {
     try { setState({ status: 'ok', data: await api.remove(name) }); setNote({ kind: 'ok', text: CATS.removed }); } catch (e) { setNote(failNote(e)); }
   }, [api]);
 
-  if (state.status === 'hidden') return null;
+  if (state.status === 'hidden') {
+    return (
+      <section className="dv4-card" aria-labelledby={headId}>
+        <div className="dv4-card-head"><h3 id={headId}>{CATS.title}</h3></div>
+        <p className="dv3-a-hint" role="status">{WHY[state.code] ?? WHY.not_migrated}</p>
+      </section>
+    );
+  }
   if (state.status === 'loading') return <section className="dv4-card" aria-busy="true" aria-label={CATS.title}><Skeleton className="h-28 !rounded-[14px]" /></section>;
   if (state.status === 'error') return <section className="dv4-card" aria-label={CATS.title}><LoadError text={`${CATS.loadError} ${state.error}`} onRetry={() => setTick((t) => t + 1)} /></section>;
 

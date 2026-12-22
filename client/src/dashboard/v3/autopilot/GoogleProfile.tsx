@@ -44,7 +44,7 @@ function StatusChip({ status }: { status: FieldStatus }) {
 const dateHe = (iso: string) => { try { return new Date(`${iso}T12:00:00`).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch { return iso; } };
 
 /** What the card around a field also needs to know: the attribute names, the holiday suggestions, the regular hours. */
-interface Ctx { items: AttributeItem[]; holidays: HolidaySuggestion[]; hours: TruthHours[]; pageSlug: string | null }
+export interface Ctx { items: AttributeItem[]; holidays: HolidaySuggestion[]; hours: TruthHours[]; pageSlug: string | null }
 
 /** The attributes grouped the way Google groups them, in the order Google listed them. */
 function groupItems(items: AttributeItem[]): { group: string; items: AttributeItem[] }[] {
@@ -279,7 +279,7 @@ function HolidaySuggest({ list, hours, onAdd }: { list: HolidaySuggestion[]; hou
               <span className="dv3-p-holiday-name">{h.name}</span>
               <span className="dv3-p-holiday-date">{dateHe(h.date)}{usuallyClosed(h.date, hours) && <small> · {HOLIDAYS.usuallyClosed}</small>}</span>
             </div>
-            <button type="button" className="dv3-btn dv3-btn-ghost dv3-a-small" aria-label={HOLIDAYS.addLabel(h.name)} onClick={() => onAdd([h])}><Plus size={16} aria-hidden /> {HOLIDAYS.add}</button>
+            <button type="button" className="dv3-btn dv3-btn-ghost dv3-a-small" onClick={() => onAdd([h])}><Plus size={16} aria-hidden /> {HOLIDAYS.addLabel(h.name)}</button>
           </li>
         ))}
       </ul>
@@ -310,9 +310,13 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // ── one field ────────────────────────────────────────────────────────────────
 
-function FieldCard<K extends FieldKey>({ k, f, state, ctx }: { k: K; f: ProfileField<K>; state: GbpProfileState; ctx: Ctx }) {
+/**
+ * One field of the listing. `autoEdit` (dashboard v4, inside a sheet): the editor is open from the start, so the
+ * sheet asks one question with one "שמירה" (a field that changed in Google still asks which value to keep first).
+ */
+export function FieldCard<K extends FieldKey>({ k, f, state, ctx, autoEdit = false }: { k: K; f: ProfileField<K>; state: GbpProfileState; ctx: Ctx; autoEdit?: boolean }) {
   const headId = useId();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(autoEdit && f.status !== 'google_changed');
   const [draft, setDraft] = useState<FieldValues[K]>(clone(f.ours ?? EMPTY[k]));
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'ok' | 'error' | 'info'; text: string; detail?: string } | null>(null);
@@ -604,7 +608,7 @@ function AddPhoto({ state, pageSlug, onDone }: { state: GbpProfileState; pageSlu
   );
 }
 
-function PhotosSection({ state, syncEnabled, pageSlug }: { state: GbpProfileState; syncEnabled: boolean; pageSlug: string | null }) {
+export function PhotosSection({ state, syncEnabled, pageSlug }: { state: GbpProfileState; syncEnabled: boolean; pageSlug: string | null }) {
   const [note, setNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const { photos } = state;
   const remove = async (id: string) => { const e = await state.removePhoto(id); setNote(e ? { kind: 'error', text: e } : { kind: 'ok', text: PHOTOS.removed }); return e; };

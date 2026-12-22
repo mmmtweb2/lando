@@ -43,6 +43,8 @@ export interface Autopilot {
   createPhrase: (phrase: string) => Promise<string | null | false>;
   /** calls and direction requests from the Google listing, last 30 days; null when there are none to show */
   numbers: GoogleNumbers | null;
+  /** Google's numbers could not be read right now (README part 174: "לא זמינים כרגע", not a silent gap) */
+  numbersFailed: boolean;
   /** "פרסמו את הדף". Kept here so a page published a moment ago stays published when moving between screens. */
   publish: PublishState;
   publishPage: (id: string) => void;
@@ -79,6 +81,7 @@ export function useAutopilot(preview: boolean): Autopilot {
   const [phraseBusy, setPhraseBusy] = useState<string | null>(null);
   const phraseLock = useRef(false);
   const [numbers, setNumbers] = useState<GoogleNumbers | null>(null);
+  const [numbersFailed, setNumbersFailed] = useState(false);
   const [publish, setPublish] = useState<PublishState>({ phase: 'idle' });
   const publishBusy = useRef(false);
   const alive = useRef(true);
@@ -113,9 +116,10 @@ export function useAutopilot(preview: boolean): Autopilot {
         if (had) setNumbers(had);
         else void api.googleNumbers().then((n) => {
           if (cancelled) return;
+          setNumbersFailed(false);
           setNumbers(n);
           if (n && !preview) { try { window.sessionStorage.setItem(NUM_KEY, JSON.stringify({ at: Date.now(), n })); } catch { /* not kept */ } }
-        });
+        }, () => { if (!cancelled) { setNumbers(null); setNumbersFailed(true); } });
       }
       if (t.ok) { setNotReady(t.v.notReady); gotTruth(t.v.truth); } else setTruth({ status: 'error', error: t.error });
     })();
@@ -219,5 +223,5 @@ export function useAutopilot(preview: boolean): Autopilot {
     }
   }, [api, loadPhrases, loadActivity]);
 
-  return { publish, publishPage, checkIncluded, connectGoogle, phrases, loadPhrases, phraseBusy, createPhrase, numbers, preview, truth, notReady, gbp, automation, posts, activity, truthVersion, syncing, reload, sync, save, approve, setAutomation, editPost, publishPost, skipPost, landing, createLanding };
+  return { publish, publishPage, checkIncluded, connectGoogle, phrases, loadPhrases, phraseBusy, createPhrase, numbers, numbersFailed, preview, truth, notReady, gbp, automation, posts, activity, truthVersion, syncing, reload, sync, save, approve, setAutomation, editPost, publishPost, skipPost, landing, createLanding };
 }

@@ -43,6 +43,12 @@ export function sampleReviewsFetcher(): (input: string, init?: RequestInit) => P
       }
       return json({ message: reviewMessage });
     }
+    // README part 174: a card with old reviews (`&catchup=failed` shows the visible error state instead)
+    if (path === '/api/seo/review-catchup' && method === 'GET') {
+      let f: string | null = null;
+      try { f = new URLSearchParams(window.location.search).get('catchup'); } catch { /* none */ }
+      return f === 'failed' ? json({ available: false, count: 0, old: 0, failed: true }) : json({ available: true, count: 0, old: 12 });
+    }
     if (path.endsWith('/services')) {
       if (method === 'PUT') { const list = body(init).services; if (Array.isArray(list)) services = list.map(String).slice(0, 8); }
       return json({ services });

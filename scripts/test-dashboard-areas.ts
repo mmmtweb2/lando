@@ -2,6 +2,10 @@
 // The dashboard's one navigation model (docs/dashboard-v4-spec.md): who sees which group, where a
 // URL lands, and that the old deep links keep working.
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROWS, TABS, row, shows } from '../client/src/dashboard/v4/ia';
+import { LEGACY_AREA, queryFor, routeFromQuery } from '../client/src/dashboard/v4/routing';
 import { AREA_LABEL, accountKind, areaFromQuery, navFor, navParent, queryWithArea, resolveArea } from '../client/src/dashboard/shell/areas';
 
 // three kinds of account
@@ -77,5 +81,75 @@ assert.equal(navParent('profile', 'auto'), 'business');
 assert.equal(navParent('profile', 'legacy'), 'more');
 assert.equal(navParent('reviews', 'classic'), 'home');
 assert.equal(navParent('credits', 'auto'), 'credits');
+
+// ── Dashboard v4 (README part 174): the five areas and the parity of capabilities ─────────────────────────
+// 1. the URL: every old area name and deep link still lands somewhere real
+assert.deepEqual(TABS.map((t) => t.id), ['home', 'site', 'google', 'reviews', 'more']);
+for (const a of Object.keys(AREA_LABEL).concat('plan')) {
+  const r = routeFromQuery(`?area=${a}`);
+  assert.ok(LEGACY_AREA[a], `old area ${a} has a new place`);
+  assert.equal(r.tab, LEGACY_AREA[a].tab, a);
+}
+assert.deepEqual(routeFromQuery('?area=reviews'), { tab: 'reviews', screen: null, site: null }, 'email: reviews wait');
+assert.deepEqual(routeFromQuery('?area=inquiries'), { tab: 'more', screen: 'inquiries', site: null });
+assert.deepEqual(routeFromQuery('?area=leads'), { tab: 'more', screen: 'inquiries', site: null });
+assert.deepEqual(routeFromQuery('?area=listings'), { tab: 'google', screen: 'listings', site: null }, 'email: other directories');
+assert.deepEqual(routeFromQuery('?area=connection'), { tab: 'google', screen: 'connection', site: null }, 'email: reconnect');
+assert.deepEqual(routeFromQuery('?area=business'), { tab: 'google', screen: null, site: null });
+assert.deepEqual(routeFromQuery('?area=profile'), { tab: 'google', screen: 'connection', site: null });
+assert.deepEqual(routeFromQuery('?leads=1'), { tab: 'more', screen: 'inquiries', site: null });
+assert.deepEqual(routeFromQuery('?renew=p1'), { tab: 'site', screen: null, site: 'p1' });
+assert.deepEqual(routeFromQuery('?bundles=1'), { tab: 'more', screen: 'credits', site: null });
+assert.deepEqual(routeFromQuery('?gbp=connected'), { tab: 'google', screen: 'connection', site: null });
+assert.deepEqual(routeFromQuery('?area=nonsense'), { tab: 'home', screen: null, site: null });
+assert.equal(queryFor('?preview=ongoing&leads=1', { tab: 'more', screen: 'inquiries', site: null }), '?preview=ongoing&area=inquiries');
+assert.equal(queryFor('?area=reviews', { tab: 'home', screen: null, site: null }), '');
+
+// 2. the rows: unique ids, words that follow the glossary (no "שלך", no "לידים", no "דף נחיתה", no ✦ / AI / QR)
+const ids = ROWS.map((r) => r.id);
+assert.equal(new Set(ids).size, ids.length, 'row ids are unique');
+const FORBIDDEN = /שלך|לידים|דף נחיתה|דפי נחיתה|באוויר|טיוטה|✦|\bAI\b|\bQR\b|CSV|קוד הטמעה/;
+for (const r of ROWS) {
+  for (const t of [r.label, r.desc, r.help ?? '']) assert.ok(!FORBIDDEN.test(t), `${r.id}: "${t}" breaks the glossary`);
+  assert.ok(r.desc.length > 0, `${r.id}: one visible description line`);
+  assert.ok(r.id.startsWith(`${r.tab}.`), `${r.id} is in its own tab`);
+}
+// at most 7 main rows per tab and product (6, and "פוסטים" as the approved 7th in גוגל)
+for (const t of TABS) for (const p of ['seo', 'pages'] as const) {
+  const main = ROWS.filter((r) => r.tab === t.id && r.place === 'main' && shows(r, p, false));
+  assert.ok(main.length <= 7, `${t.id}/${p}: ${main.length} main rows`);
+}
+// the pages-only home: "שיתוף האתר" instead of "שלט ביקורות"
+assert.ok(shows(row('home.share'), 'pages', false) && !shows(row('home.sign'), 'pages', false));
+assert.ok(shows(row('home.sign'), 'seo', false) && !shows(row('home.share'), 'seo', false));
+// a team member never gets an owner-only action
+assert.ok(!shows(row('site.delete'), 'pages', true));
+
+// 3. parity: every capability of the product has a row in its area, and a stage-1 row is really used on screen
+interface ParityItem { id: string; feature: string; tab?: string; row?: string; stage?: 1 | 2; status?: 'removed'; reason?: string }
+const parity = JSON.parse(readFileSync(join(__dirname, '../client/src/dashboard/v4/parity.json'), 'utf8')) as ParityItem[];
+assert.ok(parity.length >= 69, 'the 69 capabilities of parity.csv, and the gaps after them');
+const v4dir = join(__dirname, '../client/src/dashboard/v4');
+const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.tsx$/.test(f) ? [p] : []; });
+const code = walk(v4dir).map((f) => readFileSync(f, 'utf8')).join('\n');
+// a row is used when a screen names its id as a string (row('x'), <Row id="x" />, data-row="x")
+const used = (id: string) => code.includes(`'${id}'`) || code.includes(`"${id}"`);
+for (const it of parity) {
+  if (it.status === 'removed') { assert.ok(it.reason && it.reason.length > 10, `${it.id} (${it.feature}) is removed only with a reason`); continue; }
+  assert.ok(it.tab && it.row, `${it.id} (${it.feature}) has an area and a row`);
+  const r = ROWS.find((x) => x.id === it.row);
+  assert.ok(r, `${it.id} (${it.feature}): row ${it.row} exists in the IA`);
+  assert.equal(r!.tab, it.tab, `${it.id}: row ${it.row} is in ${it.tab}`);
+  assert.ok(r!.caps.includes(it.id), `${it.id} (${it.feature}) is registered on row ${it.row}`);
+  if (it.stage === 1) {
+    assert.ok(!r!.planned, `${it.id} (${it.feature}) is stage 1, but row ${it.row} is only planned`);
+    assert.ok(used(it.row!), `${it.id} (${it.feature}): row ${it.row} is not used by any v4 screen`);
+  }
+}
+// every row that is not planned is used on screen (nothing declared and forgotten)
+for (const r of ROWS) if (!r.planned) assert.ok(used(r.id), `row ${r.id} is not used by any v4 screen`);
+// every capability registered on a row is in the parity list
+const known = new Set(parity.map((p) => p.id));
+for (const r of ROWS) for (const c of r.caps) assert.ok(known.has(c), `${r.id}: unknown capability ${c}`);
 
 console.log('dashboard areas: ok');

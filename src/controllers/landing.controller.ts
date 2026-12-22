@@ -19,6 +19,7 @@ import { touchDraft } from '../services/draftCleanup.service';
 import { assignSubdomain, canonicalUrl } from '../services/subdomain.service';
 import { deleteLeadsForPageTree } from '../services/pageTree.service';
 import { getExternalLeads } from '../services/externalLeads.service';
+import { FollowupFailure, followupKey, followupKindOf, followupsFor, markContacted } from '../services/leadFollowups.service';
 import { isLeadEventType, recordLeadEvent, SMOKE_SOURCE } from '../services/leadEvents.service';
 import { optionalHttpUrl } from '../utils/safeUrl';
 import { INPUT_MESSAGES, validatePageInput, type PageInputDraft } from '../shared/pageInput';
@@ -131,11 +132,14 @@ export async function getMyLeads(req: Request, res: Response): Promise<void> {
   const monthStart = israelMonthStart(new Date()).toISOString();
   // Inquiries from the customer's own (non-Pagey) website, reported by the tracking snippet.
   // Never throws: without them the feed below is exactly what it always was.
-  const ext = await getExternalLeads(email, monthStart);
+  // README part 174: "חזרתי ללקוח" marks (migration 066). Never throws; before the migration there are none.
+  const [ext, marks] = await Promise.all([getExternalLeads(email, monthStart), followupsFor(email)]);
+  const withMarks = <T extends { id: string; kind: string }>(list: T[]) =>
+    list.map((i) => ({ ...i, contacted_at: marks.get(followupKey(followupKindOf(i.kind), i.id)) ?? null }));
   if (ids.length === 0) {
     if (ext.items.length === 0) { res.json({ items: [], summary: emptySummary }); return; }
     res.json({
-      items: ext.items.slice(0, FEED_LIMIT),
+      items: withMarks(ext.items.slice(0, FEED_LIMIT)),
       summary: {
         ...emptySummary,
         month_total: ext.month.whatsapp + ext.month.call + ext.month.email,
@@ -195,13 +199,38 @@ export async function getMyLeads(req: Request, res: Response): Promise<void> {
   const month_call = (cCall.count ?? 0) + ext.month.call;
   const month_email = (cEmail.count ?? 0) + ext.month.email;
   res.json({
-    items: allItems,
+    items: withMarks(allItems),
     summary: {
       month_total: month_form + month_whatsapp + month_call + month_email, // 'link' is not an inquiry
       month_whatsapp, month_call, month_form, month_email,
       month_link: cLink.count ?? 0,
     },
   });
+}
+
+/**
+ * POST /api/landing/leads/:kind/:id/contacted {contacted: boolean} — "חזרתי ללקוח" (README part 174).
+ * `kind` is form | event; the record must belong to the account. The owner, or a team member (EDITOR_ROUTES).
+ */
+export async function setLeadContacted(req: Request, res: Response): Promise<void> {
+  const email = req.authEmail;
+  if (!email) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
+  try {
+    const at = await markContacted(email, req.actorEmail ?? email, req.params.kind, req.params.id, (req.body ?? {}).contacted);
+    res.json({ ok: true, contacted_at: at });
+  } catch (e) {
+    if (e instanceof FollowupFailure) {
+      const MSG: Record<string, [number, string]> = {
+        bad_request: [400, 'בקשה לא תקינה.'],
+        not_found: [404, 'לא מצאנו את הפנייה הזו בחשבון.'],
+        not_migrated: [503, 'הסימון "חזרתי ללקוח" עוד לא פתוח. נסו שוב מאוחר יותר.'],
+      };
+      const [status, error] = MSG[e.code] ?? [500, 'השמירה נכשלה. נסו שוב.'];
+      res.status(status).json({ error, code: e.code });
+      return;
+    }
+    serverError(res, e as Error, '[LEAD-FOLLOWUPS]');
+  }
 }
 
 export async function updateLandingPage(req: Request, res: Response): Promise<void> {

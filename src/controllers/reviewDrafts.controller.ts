@@ -106,9 +106,9 @@ export async function getCatchup(req: Request, res: Response): Promise<void> {
     const reason = await catchupBlocker(req.authEmail).catch(() => null);
     res.json({ available: false, count: 0, old: 0, ...(reason ? { reason } : {}) });
   } catch (e) {
-    // The card is optional: any failure just hides it.
+    // README part 174: a failure is said on the screen ("לא הצלחנו לבדוק ביקורות ישנות"), never hidden as "nothing to do".
     console.error('[REVIEW-CATCHUP] status failed:', e instanceof Error ? e.message.slice(0, 120) : 'unknown');
-    res.json({ available: false, count: 0, old: 0 });
+    res.json({ available: false, count: 0, old: 0, failed: true });
   }
 }
 
