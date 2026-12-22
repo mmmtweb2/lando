@@ -1,5 +1,5 @@
 // README part 182: "colours from the logo" for a black logo on a blush square, and the flat margin cut off
-// logos on upload. Synthetic RGBA for the rules, plus one real logo (scripts/fixtures/stella-logo.jpg: a black
+// logos on upload. Synthetic RGBA for the rules, plus one real logo (scripts/fixtures/logo-mono-on-blush.jpg: a black
 // mark and name on a blush square, photographed with a white frame around it).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -156,8 +156,8 @@ async function main() {
   });
 
   // ── the real logo ───────────────────────────────────────────────────────
-  await t('fixture (Stella): trimmed to the blush square around the mark; black + dusty rose, blush shown as "רקע"', async () => {
-    const buf = readFileSync(join(__dirname, 'fixtures/stella-logo.jpg'));
+  await t('fixture (mono mark on blush, synthetic): trimmed to the blush square around the mark; black + dusty rose, blush shown as "רקע"', async () => {
+    const buf = readFileSync(join(__dirname, 'fixtures/logo-mono-on-blush.jpg'));
     const tr = await trimLogo(buf);
     assert.equal(tr.trimmed, true);
     assert.equal(tr.layers.length, 2, `white frame then blush: ${tr.layers}`);
@@ -175,7 +175,7 @@ async function main() {
 
   // ── admin backfill ──────────────────────────────────────────────────────
   await t('admin backfill: dry run changes nothing; a real run saves and points the page at the cut logo', async () => {
-    const buf = readFileSync(join(__dirname, 'fixtures/stella-logo.jpg'));
+    const buf = readFileSync(join(__dirname, 'fixtures/logo-mono-on-blush.jpg'));
     const plain = await sharp(Buffer.from(pic(40, 40, WHITE, (x) => (x < 20 ? BLACK : null))), { raw: { width: 40, height: 40, channels: 4 } }).png().toBuffer();
     const saved: string[] = [], set: Array<[string, string]> = [];
     const deps = {
