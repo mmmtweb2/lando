@@ -8,6 +8,8 @@ import { digestEnabled } from './digest.service';
 import { reminderEnabled } from './setupReminder.service';
 import { reviewAlertsEnabled } from './reviewAlerts.service';
 import { autopilotEnabled } from './automation.service';
+import { noticesEnabled } from './accountNotices';
+import { gbpAllowList } from '../config/gbp';
 import { httpView, jobsView, readHeartbeats, readPlacesUsage, type JobView, type PlacesUsageRow } from './opsMetrics.service';
 import type { AlertItem } from './adminOps';
 
@@ -35,7 +37,7 @@ export async function healthSnapshot(now = new Date()): Promise<HealthSnapshot> 
   const dbMs = Date.now() - t0;
 
   const [places, hb] = await Promise.all([readPlacesUsage(now), readHeartbeats()]);
-  const jobs = jobsView(hb.rows, { digest: digestEnabled(), setup_reminder: reminderEnabled(), review_alerts: reviewAlertsEnabled(), gbp_posts: autopilotEnabled(), auto_replies: autopilotEnabled(), gbp_profile: autopilotEnabled() }, now);
+  const jobs = jobsView(hb.rows, { digest: digestEnabled(), setup_reminder: reminderEnabled(), account_notices: noticesEnabled(), review_alerts: reviewAlertsEnabled(), gbp_posts: autopilotEnabled(), auto_replies: autopilotEnabled(), gbp_profile: autopilotEnabled() }, now);
   const gbpHb = hb.rows.find((r) => r.job === 'gbp_google');
   const sumitHb = hb.rows.find((r) => r.job === 'sumit_webhook');
 
@@ -67,6 +69,9 @@ export async function healthSnapshot(now = new Date()): Promise<HealthSnapshot> 
   if (needsReconnect > 0) alerts.push({ level: 'bad', text: `${needsReconnect} חיבורי גוגל דורשים חיבור מחדש (הפוסטים והתשובות שלהם עצורים).`, tab: 'system' });
   if (postsFailed7d > 0) alerts.push({ level: 'bad', text: `${postsFailed7d} פוסטים שבועיים לא פורסמו בשבוע האחרון.`, tab: 'system' });
   if (webhookFailing) alerts.push({ level: 'bad', text: 'ה-webhook של SUMIT נכשל לאחרונה.', tab: 'system' });
+  // README part 175: Google connect limited by a forgotten allow-list = every other paying customer is stuck.
+  const allowList = gbpAllowList();
+  if (allowList.length > 0 && process.env.GBP_CONNECT_ENABLED === 'true') alerts.push({ level: 'warn', text: `חיבור לגוגל מוגבל ל-${allowList.length} מיילים (GBP_CONNECT_ALLOWED_EMAILS). שאר הלקוחות לא יכולים לחבר את הכרטיס בגוגל. כשהמכירה פתוחה, רוקנו את המשתנה.`, tab: 'system' });
   if (refundsPending > 0) alerts.push({ level: 'bad', text: `${refundsPending} החזרים ממתינים: להחזיר בסאמיט ולסמן "הוחזר" (הכנסות).`, tab: 'revenue' });
   if (needAttention > 0) alerts.push({ level: 'warn', text: `${needAttention} מנויים דורשים טיפול (חיוב שנכשל או ביטול ידני).`, tab: 'revenue' });
   if (http.total >= HTTP_ALERT_MIN_REQUESTS && http.ratePct >= HTTP_ALERT_RATE_PCT) alerts.push({ level: 'bad', text: `שגיאות 5xx: ${http.ratePct}% מהבקשות ב-24 שעות.`, tab: 'system' });

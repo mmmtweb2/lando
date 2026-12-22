@@ -15,7 +15,8 @@ import { canUseAddon, claimAddonPage, reconcileAddonPage, releaseAddonClaim, typ
 import { grantReferralBonusOnFirstPublish } from '../services/referral.service';
 import { trackPageView, trackPageCtaClick } from '../services/analytics.service';
 import { logFunnelEvent } from '../services/funnel.service';
-import { touchDraft } from '../services/draftCleanup.service';
+import { draftDeleteAt, keepDraft, touchDraft } from '../services/draftCleanup.service';
+import { hasProduct } from '../services/entitlements.service';
 import { assignSubdomain, canonicalUrl } from '../services/subdomain.service';
 import { deleteLeadsForPageTree } from '../services/pageTree.service';
 import { getExternalLeads } from '../services/externalLeads.service';
@@ -59,7 +60,7 @@ export async function getMyPages(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const BASE = 'id, slug, subdomain, business_name, created_at, logo_url, image_source, status, published_at, expires_at, frozen_at, renewal_count, view_count, cta_click_count';
+  const BASE = 'id, slug, subdomain, business_name, created_at, logo_url, image_source, status, published_at, expires_at, frozen_at, renewal_count, view_count, cta_click_count, draft_clock_at, draft_warning_30d_at';
   const mine = (cols: string) => supabase
     .from('landing_pages')
     .select(cols)
@@ -76,9 +77,27 @@ export async function getMyPages(req: Request, res: Response): Promise<void> {
   }
 
   // README part 146: the page that has a business card behind it gets "עדכון הדף לפי פרטי העסק" in its card.
-  const rows = (data ?? []) as unknown as Array<{ id: string }>;
+  const rows = (data ?? []) as unknown as Array<{ id: string; status: string; draft_clock_at?: string | null; draft_warning_30d_at?: string | null }>;
   const refreshable = new Set(await refreshablePageIds(email, rows.map((r) => r.id)));
-  res.json(rows.map((r) => (refreshable.has(r.id) ? { ...r, card_refresh: true } : r)));
+  // README part 175 (GX-06): when an unpublished page will be deleted, so the list can count down and offer "השארת האתר".
+  const now = new Date();
+  const promo = rows.some((r) => r.status === 'draft') ? await hasProduct(email, 'seo_autopilot').catch(() => true) : false;
+  res.json(rows.map(({ draft_clock_at, draft_warning_30d_at, ...r }) => ({
+    ...r,
+    ...(refreshable.has(r.id) ? { card_refresh: true } : {}),
+    delete_at: draftDeleteAt({ status: r.status, draft_clock_at, draft_warning_30d_at }, now, promo),
+  })));
+}
+
+/** POST /api/landing/:id/keep — "השארת האתר": restarts the deletion clock of an unpublished page. */
+export async function keepDraftPage(req: Request, res: Response): Promise<void> {
+  const email = req.authEmail;
+  if (!email) { res.status(401).json({ error: 'נדרשת התחברות.' }); return; }
+  try {
+    const deleteAt = await keepDraft(email, req.params.id);
+    if (deleteAt === null) { res.status(404).json({ error: 'האתר לא נמצא, או שכבר פורסם.', code: 'not_found' }); return; }
+    res.json({ ok: true, delete_at: deleteAt });
+  } catch (e) { serverError(res, e, '[LANDING]'); }
 }
 
 // Leads for all pages owned by the authenticated user. Routed through the backend

@@ -64,7 +64,8 @@ router.get('/places/:placeId/audit', placesLimiter, requireAuth, placeAudit);
 // Saved businesses belong to the paid product, so these ARE gated by requireProduct.
 // Tester/customer feedback (migration 034). Per-IP burst limit here, per-account daily cap in the service.
 const feedbackLimiter = rateLimit({ windowMs: 60 * 1000, max: 10, message: 'יותר מדי בקשות. נסו שוב בעוד דקה.' });
-router.post('/feedback', feedbackLimiter, requireAuth, requireProduct('seo_autopilot'), sendFeedback);
+// README part 175 (GX-23): both products (a pages-only account sends feedback too). The daily cap per account stays.
+router.post('/feedback', feedbackLimiter, requireAuth, sendFeedback);
 
 // Monthly summary email: public, signed-token unsubscribe (GET only shows a button, POST applies).
 const digestLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, message: 'יותר מדי בקשות.' });

@@ -5,13 +5,12 @@
 // and marks each directory; when a detail other directories hold changes here, the owner is told where
 // to update it: a notice on the dashboard (until dismissed) and one email.
 
-import { Resend } from 'resend';
 import { supabase } from '../config/supabase';
 import { LISTING_DIRECTORIES, type DirectoryId, type ListingDirectory } from '../config/listingsDirectories';
 import { type TruthCard, emptyCard } from './businessTruth';
 import { missingTable } from './automation.service';
 import { isEntitled } from './entitlements.service';
-import { listRecipients, unsubUrl } from './digest.service';
+import { entitledAccounts, sendCustomerMail, typeUnsubUrl, wants } from './emailPrefs';
 import { senderFooterHtml, senderFooterText } from './mailFooter';
 import {
   type ListingKit, type ListingStatus, type NapField, type StatusRow,
@@ -146,18 +145,13 @@ const realChangeDeps: ChangeDeps = {
     if (error) fail(error);
   },
   extras: pageExtras,
+  /** Holds the product and did not turn off THIS email (README part 175: not the monthly-summary switch). */
   async canEmail(email) {
     if (!process.env.DIGEST_SECRET || !process.env.RESEND_API_KEY) return false;
-    return (await listRecipients()).includes(email);
+    return (await entitledAccounts()).includes(email) && wants(email, 'listings_reminder');
   },
-  unsubUrl: (email) => unsubUrl(email),
-  async send(to, m) {
-    const r = await new Resend(process.env.RESEND_API_KEY).emails.send({
-      from: `Pagey <${process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev'}>`, to: [to], subject: m.subject, html: m.html, text: m.text,
-      headers: { 'List-Unsubscribe': `<${m.unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-    });
-    if (r.error) throw new Error(r.error.message);
-  },
+  unsubUrl: (email) => typeUnsubUrl(email, 'listings_reminder') ?? '',
+  send: (to, m) => sendCustomerMail({ to, ...m }),
 };
 
 export type ChangeOutcome = 'no_change' | 'no_targets' | 'noticed' | 'emailed' | 'not_migrated' | 'failed';

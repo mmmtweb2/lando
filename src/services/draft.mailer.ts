@@ -15,9 +15,13 @@ export interface DraftReminderParams {
   kind: DraftReminderKind;
   to: string;
   businessName: string;
-  /** One-click unsubscribe from draft reminders (draftOptOut.ts); null when DIGEST_SECRET is unset. */
+  /** One-click unsubscribe from THIS kind of draft email (emailPrefs.ts); null when DIGEST_SECRET is unset. */
   unsubUrl?: string | null;
+  /** day30: the day the draft will be deleted (shown in the email). */
+  deleteOn?: string;
 }
+
+const dateHe = (iso: string) => new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' }).format(new Date(iso));
 
 function escapeHtml(s: string): string {
   return s
@@ -28,45 +32,46 @@ function escapeHtml(s: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function copyFor(kind: DraftReminderKind, businessName: string) {
+// Plural and in the glossary's words (actions.md section 5): "האתר", "עוד לא פורסם", buttons as verb + object.
+function copyFor(kind: DraftReminderKind, businessName: string, deleteOn?: string) {
   const name = escapeHtml(businessName);
   switch (kind) {
     case 'day1':
       return {
-        subject: `הדף של ${businessName} מוכן ומחכה לך`,
+        subject: `האתר של ${businessName} מוכן ומחכה לכם`,
         emoji: '✨',
-        headline: 'הדף שלך מוכן — נשאר רק לפרסם',
-        lead: `יצרת דף נחיתה עבור <strong>${name}</strong>, אבל הוא עדיין לא באוויר.`,
-        body: 'הדף שמור בחשבון שלך. אפשר להיכנס, לשפר מה שרוצים ולפרסם אותו בכמה לחיצות — ואז לקוחות יכולים להתחיל לפנות אליך.',
-        cta: 'להמשיך לדף שלי',
+        headline: 'האתר שלכם מוכן, נשאר רק לפרסם',
+        lead: `יצרתם אתר ל<strong>${name}</strong>, והוא עוד לא פורסם.`,
+        body: 'האתר שמור בחשבון שלכם. אפשר להיכנס, לשנות מה שרוצים ולפרסם אותו בכמה לחיצות, ואז לקוחות יכולים להתחיל לפנות אליכם.',
+        cta: 'פרסום האתר',
         accent: '#6366f1',
       };
     case 'day7':
       return {
-        subject: `הדף של ${businessName} עדיין מחכה לפרסום`,
+        subject: `האתר של ${businessName} עוד לא פורסם`,
         emoji: '⏳',
-        headline: 'הדף שלך עדיין מחכה',
-        lead: `עברה שבוע מאז שיצרת את דף הנחיתה של <strong>${name}</strong>, והוא עדיין לא פורסם.`,
-        body: 'עוד לא מאוחר: הדף שמור אצלנו, ואפשר לפרסם אותו בכל רגע. דפי טיוטה שלא מפורסמים נמחקים אוטומטית לאחר כחודש, אז כדאי לא לחכות יותר מדי.',
-        cta: 'לפרסם את הדף',
+        headline: 'האתר שלכם עדיין מחכה',
+        lead: `עבר שבוע מאז שיצרתם את האתר של <strong>${name}</strong>, והוא עוד לא פורסם.`,
+        body: 'האתר שמור אצלנו, ואפשר לפרסם אותו בכל רגע. אתר שלא פורסם נמחק אחרי כחמישה שבועות, ותמיד נשלחת אזהרה שבוע לפני.',
+        cta: 'פרסום האתר',
         accent: '#f59e0b',
       };
     case 'day30':
     default:
       return {
-        subject: `הטיוטה של ${businessName} תימחק בעוד 7 ימים`,
+        subject: `האתר של ${businessName} יימחק בעוד 7 ימים`,
         emoji: '🚨',
-        headline: 'הטיוטה תימחק בעוד 7 ימים',
-        lead: `דף הנחיתה של <strong>${name}</strong> לא פורסם כבר חודש.`,
-        body: 'בעוד 7 ימים, אם הדף לא יפורסם, הוא <strong>יימחק לצמיתות</strong> ולא ניתן יהיה לשחזר אותו. אם הוא עדיין רלוונטי עבורך — זה הזמן להיכנס ולפרסם.',
-        cta: 'להציל את הדף ולפרסם',
+        headline: 'האתר יימחק בעוד 7 ימים',
+        lead: `האתר של <strong>${name}</strong> לא פורסם כבר חודש.`,
+        body: `${deleteOn ? `ב-${escapeHtml(dateHe(deleteOn))}` : 'בעוד 7 ימים'}, אם האתר לא יפורסם, הוא <strong>יימחק לצמיתות</strong> ולא נוכל לשחזר אותו. אם הוא עדיין רלוונטי, אפשר לפרסם אותו, או ללחוץ "השארת האתר" בדשבורד.`,
+        cta: 'פרסום האתר',
         accent: '#dc2626',
       };
   }
 }
 
 export function buildEmailHtml(p: DraftReminderParams): { subject: string; html: string } {
-  const c = copyFor(p.kind, p.businessName);
+  const c = copyFor(p.kind, p.businessName, p.deleteOn);
   const url = `${APP_URL}/dashboard`;
 
   const html = `<!DOCTYPE html>
@@ -98,7 +103,7 @@ export function buildEmailHtml(p: DraftReminderParams): { subject: string; html:
       </tr>
       <tr>
         <td style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 32px;">
-          ${senderFooterHtml({ reason: `קיבלתם את ההודעה כי יצרתם ב-Pagey דף נחיתה עבור ${p.businessName} שעדיין לא פורסם.`, unsubUrl: p.unsubUrl })}
+          ${senderFooterHtml({ reason: `קיבלתם את ההודעה כי יצרתם ב-Pagey אתר ל-${p.businessName} שעוד לא פורסם.`, unsubUrl: p.unsubUrl })}
         </td>
       </tr>
     </table>
@@ -120,13 +125,16 @@ export async function sendDraftReminder(p: DraftReminderParams): Promise<boolean
   const { subject, html } = buildEmailHtml(p);
   try {
     const resend = new Resend(apiKey);
-    await resend.emails.send({
+    const r = await resend.emails.send({
       from: `Pagey <${process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev'}>`,
       to: [p.to],
       subject,
       html,
       ...(p.unsubUrl ? { headers: { 'List-Unsubscribe': `<${p.unsubUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}),
     });
+    // Resend reports a refused send in `error` rather than throwing. README part 175: the deletion waits for a
+    // warning that really went out, so a refused one must count as not sent.
+    if (r?.error) throw new Error(r.error.message);
     console.log('[DRAFT MAIL] sent', { kind: p.kind, to: p.to });
     return true;
   } catch (err) {

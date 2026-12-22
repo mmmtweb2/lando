@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { digestEnabled } from '../services/digest.service';
 import {
   PlacesError, auditPlaceFull, autocompleteBusinesses, isValidPlaceId, placesConfigured,
 } from '../services/places.service';
@@ -37,6 +38,8 @@ export function publicConfig(_req: Request, res: Response): void {
     concierge: conciergeNumber(),
     consentText: CONSENT_TEXT,
     gtmId: gtmContainerId(),
+    // README part 175 (GX-16): screens promise the monthly summary only while it is sent.
+    monthlyDigest: digestEnabled(),
   });
 }
 

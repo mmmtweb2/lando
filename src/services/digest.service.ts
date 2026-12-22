@@ -10,8 +10,8 @@ import { withHeartbeat } from './opsMetrics.service';
 import crypto from 'crypto';
 import { Resend } from 'resend';
 import { supabase } from '../config/supabase';
-import { isEntitled } from './entitlements.service';
 import { SMOKE_SOURCE } from './leadEvents.service';
+import { entitledAccounts, prefsFooter, typeUnsubUrl, wanting } from './emailPrefs';
 
 const APP_URL = (process.env.PUBLIC_APP_URL || 'https://pagey.co.il').replace(/\/$/, '');
 const API_URL = (process.env.PUBLIC_API_URL || APP_URL).replace(/\/$/, '');
@@ -43,7 +43,8 @@ export function verifyUnsub(token: unknown, secret = process.env.DIGEST_SECRET ?
   const want = Buffer.from(mac(email, secret, purpose)); const got = Buffer.from(m);
   return want.length === got.length && crypto.timingSafeEqual(want, got) ? email : null;
 }
-export const unsubUrl = (email: string) => `${API_URL}/api/seo/digest/unsubscribe?t=${signUnsub(email)}`;
+/** The monthly summary's own one-click link (README part 175: it stops the summary only). */
+export const unsubUrl = (email: string) => typeUnsubUrl(email, 'monthly_digest') ?? `${API_URL}/api/seo/digest/unsubscribe?t=${signUnsub(email)}`;
 
 // ─── Months (Israel time) ───────────────────────────────────────────────────
 function israelParts(d: Date): { y: number; m: number; day: number } {
@@ -136,7 +137,8 @@ export function buildDigest(s: DigestStats, unsub: string): { subject: string; h
   const did = didLines(s), goog = googleLines(s);
   const extra = `${did.length ? `\nמה עשינו בשבילכם:\n${did.map((l) => `- ${l}`).join('\n')}\n` : ''}${goog.length ? `\nאיך הגיעו אליכם (30 הימים האחרונים, לפי גוגל):\n${goog.map((l) => `- ${l}`).join('\n')}\n` : ''}`;
   const list = (title: string, lines: string[]) => (lines.length ? `<p style="margin:0 0 4px;font-weight:700">${esc(title)}</p><ul style="margin:0 0 14px;padding:0 18px 0 0">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '');
-  const text = `סיכום ${s.prevLabel} ל${name}\n\n${inquiriesLine(s)}. ${delta}\n${extra}${asks}\n\nהצעד הבא: ${tip}\n\nלדשבורד: ${APP_URL}/dashboard\n\nלא רוצים לקבל סיכומים והתראות במייל? ${unsub}`;
+  const foot = prefsFooter('קיבלתם את המייל כי יש לכם את הקידום בגוגל ב-Pagey.', unsub);
+  const text = `סיכום ${s.prevLabel} ל${name}\n\n${inquiriesLine(s)}. ${delta}\n${extra}${asks}\n\nהצעד הבא: ${tip}\n\nלסיכום המלא: ${APP_URL}/dashboard\n\n${foot.text}`;
   const html = `<div dir="rtl" style="font-family:Heebo,Arial,sans-serif;max-width:520px;margin:0 auto;color:#1e293b;line-height:1.6">
   <h2 style="margin:0 0 4px;font-size:20px">סיכום ${esc(s.prevLabel)}: ${esc(name)}</h2>
   <p style="margin:0 0 16px;color:#64748b;font-size:14px">הקידום שלכם בגוגל, בקצרה.</p>
@@ -147,8 +149,8 @@ export function buildDigest(s: DigestStats, unsub: string): { subject: string; h
   ${list('מה עשינו בשבילכם', did)}${list('איך הגיעו אליכם (30 הימים האחרונים, לפי גוגל)', goog)}
   <p style="margin:0 0 12px">${esc(asks)}</p>
   <p style="margin:0 0 16px"><b>הצעד הבא:</b> ${esc(tip)}</p>
-  <p style="margin:0 0 24px"><a href="${esc(APP_URL)}/dashboard" style="background:#2E63F6;color:#fff;border-radius:8px;padding:10px 18px;text-decoration:none;font-weight:600;display:inline-block">לדשבורד</a></p>
-  <p style="color:#94a3b8;font-size:12px">קיבלתם את המייל כי יש לכם את מוצר הקידום ב-Pagey. <a href="${esc(unsub)}" style="color:#94a3b8">הפסקת קבלת סיכומים והתראות במייל</a></p>
+  <p style="margin:0 0 24px"><a href="${esc(APP_URL)}/dashboard" style="background:#2E63F6;color:#fff;border-radius:8px;padding:10px 18px;text-decoration:none;font-weight:600;display:inline-block">לסיכום המלא</a></p>
+  ${foot.html}
 </div>`;
   return { subject, html, text };
 }
@@ -216,14 +218,13 @@ export async function gatherStats(email: string, now = new Date()): Promise<Dige
   };
 }
 
+/**
+ * Who gets the monthly summary: accounts that hold the product and did not turn the summary off.
+ * Only the summary uses this list (README part 175): other emails have their own switch, and no work
+ * (drafts, posts, replies) is ever chosen from an email list.
+ */
 export async function listRecipients(now = new Date()): Promise<string[]> {
-  const { data, error } = await supabase.from('user_products').select('email, status, current_period_end').eq('product', 'seo_autopilot');
-  if (error) throw new Error(error.message);
-  const eligible = ((data ?? []) as { email: string; status: string; current_period_end: string | null }[]).filter((r) => isEntitled(r, now)).map((r) => r.email);
-  if (!eligible.length) return [];
-  const { data: off } = await supabase.from('seo_email_prefs').select('email').eq('monthly_digest', false).in('email', eligible);
-  const out = new Set(((off ?? []) as { email: string }[]).map((r) => r.email));
-  return eligible.filter((e) => !out.has(e));
+  return wanting(await entitledAccounts(now), 'monthly_digest');
 }
 
 export async function setDigestPref(email: string, on: boolean): Promise<void> {

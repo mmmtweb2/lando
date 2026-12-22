@@ -1,21 +1,27 @@
-// ONE reminder email to a customer who stopped in the middle of the guided setup (spec v4, point 7).
-// OFF unless SETUP_REMINDER_ENABLED=true (and DIGEST_SECRET exists, for the unsubscribe link). It is
-// switched on only after the legal review of marketing emails.
+// A reminder email to a customer who stopped in the middle of the setup of the automatic product
+// (gap GX-09, README part 175). OFF unless SETUP_REMINDER_ENABLED=true (and DIGEST_SECRET + RESEND_API_KEY,
+// for the unsubscribe link). It is switched on only after the legal review of marketing emails.
 //
-// Who gets it: an account that holds the product, has not unsubscribed (the same switch as the
-// monthly summary), is not a manual-premium customer (we handle those personally), has not finished
-// the five steps, and made no progress for 48 hours. "Progress" = the business was connected, a
-// step was ticked, or the product was activated. To avoid mailing old accounts when the flag is
-// first switched on, only a stall of 2 to 7 days counts.
-// The (email, 'setup-reminder') row in seo_digest_log is claimed BEFORE sending, so a restart or a
-// second instance can never send it twice, and the claim is never released after a successful send:
-// one reminder per account, ever. A failed send releases the claim for the next sweep.
-// The email links to /dashboard, where the guided setup opens on the next open step by itself.
+// Built on the automatic setup, not on the five ticks of the older guided setup (which an account that
+// paid in /seo-plan and connected Google never had, so it was never reminded):
+//   connect  paid, but the Google card is not connected (or no business was chosen in it)
+//   approve  connected, the business details were read but not approved
+//   site     approved, but the account has no website at Pagey yet
+// The email deep-links to that step (/dashboard?area=home&step=<stage>).
+//
+// Who gets it: an account that holds the product, did not turn this email off (seo_email_prefs.
+// setup_reminder; the monthly-summary switch no longer decides it), is not a manual-premium customer
+// (we handle those personally), and made no progress for 48 hours. To avoid mailing old accounts when
+// the flag is first switched on, only a stall of 2 to 7 days counts. A connection that needs
+// reconnecting gets the "connection broke" email instead, not this one.
+// ONE reminder per stage per account: the (email, 'setup-reminder:<stage>') row in seo_digest_log is
+// claimed before sending and released only when the send failed.
 
-import { Resend } from 'resend';
 import { supabase } from '../config/supabase';
+import { gbpAllowedFor, gbpConnectEnabled } from '../config/gbp';
 import { withHeartbeat } from './opsMetrics.service';
-import { listRecipients, unsubUrl } from './digest.service';
+import { businessPageId } from './seoPageAddon.service';
+import { type Claims, dbClaims, entitledAccounts, mailReady, prefsFooter, sendCustomerMail, typeUnsubUrl, wanting } from './emailPrefs';
 
 const APP_URL = (process.env.PUBLIC_APP_URL || 'https://pagey.co.il').replace(/\/$/, '');
 const HOUR = 3600_000;
@@ -23,142 +29,134 @@ export const STALL_MIN_MS = 48 * HOUR;
 export const STALL_MAX_MS = 7 * 24 * HOUR;
 const SWEEP_EVERY_MS = 6 * HOUR;
 const MAX_PER_SWEEP = 50;
-export const CLAIM_KEY = 'setup-reminder';
+export const CLAIM_PREFIX = 'setup-reminder';
 
 export function reminderEnabled(): boolean {
   return process.env.SETUP_REMINDER_ENABLED === 'true' && !!process.env.DIGEST_SECRET;
 }
 
-/** Mirrors client/src/dashboard/guided.ts (order, titles, minutes). scripts/test-setup-reminder.ts compares the two. */
-export const STEPS = [
-  { id: 'connect', title: 'חיבור העסק', minutes: 2 },
-  { id: 'first_check', title: 'בדיקה ראשונה מול מתחרים', minutes: 1 },
-  { id: 'profile_details', title: 'פרטי הכרטיס שלך בגוגל', minutes: 10 },
-  { id: 'profile_verified', title: 'אימות הכרטיס', minutes: 5 },
-  { id: 'review_link_shared', title: 'בקשת ביקורת ראשונה', minutes: 3 },
-] as const;
+export type SetupStage = 'connect' | 'approve' | 'site';
+export const STAGES: Record<SetupStage, { title: string; minutes: number; line: string }> = {
+  connect: {
+    title: 'חיבור הכרטיס בגוגל', minutes: 2,
+    line: 'הקידום בגוגל פעיל, אבל הכרטיס שלכם בגוגל עוד לא מחובר. בלי החיבור אני לא יכול לפרסם פוסטים ולענות לביקורות בשבילכם.',
+  },
+  approve: {
+    title: 'אישור פרטי העסק', minutes: 3,
+    line: 'קראתי את הפרטים מהכרטיס שלכם בגוגל. נשאר לבדוק אותם ולאשר פעם אחת, ואז אני מתחיל לעבוד.',
+  },
+  site: {
+    title: 'יצירת האתר שלכם', minutes: 2,
+    line: 'פרטי העסק מאושרים. האתר שכלול בקידום עוד לא נוצר: אני מכין אותו מהפרטים שאישרתם, בלחיצה אחת.',
+  },
+};
+
+export interface SetupFacts { connected: boolean; hasLocation: boolean; needsReconnect: boolean; approved: boolean; hasPage: boolean }
+
+/** Where the automatic setup stands. Null = nothing left to remind about (or the reconnect email covers it). */
+export function stageOf(f: SetupFacts): SetupStage | null {
+  if (f.needsReconnect) return null;
+  if (!f.connected || !f.hasLocation) return 'connect';
+  if (!f.approved) return 'approve';
+  if (!f.hasPage) return 'site';
+  return null;
+}
 
 export interface Progress {
-  hasBusiness: boolean;
-  /** setup ticks the customer saved (seo_setup_steps keys) */
-  ticks: string[];
+  stage: SetupStage | null;
   /** the latest sign of progress; null = unknown, never remind */
   lastProgressAt: Date | null;
   premium: boolean;
 }
 
-export interface NextStep { id: string; title: string; minutes: number; left: number }
-
-export function nextStep(p: Pick<Progress, 'hasBusiness' | 'ticks'>): NextStep | null {
-  const open = STEPS.filter((s) => (s.id === 'connect' ? !p.hasBusiness : !p.ticks.includes(s.id)));
-  const first = open[0];
-  return first ? { id: first.id, title: first.title, minutes: first.minutes, left: open.length } : null;
-}
-
 export function isDue(p: Progress, now: Date): boolean {
-  if (p.premium || !p.lastProgressAt) return false;
-  if (!nextStep(p)) return false;
+  if (p.premium || !p.lastProgressAt || !p.stage) return false;
   const stalled = now.getTime() - p.lastProgressAt.getTime();
   return stalled >= STALL_MIN_MS && stalled <= STALL_MAX_MS;
 }
 
+export const stepUrl = (stage: SetupStage) => `${APP_URL}/dashboard?area=home&step=${stage}`;
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const minutesText = (n: number) => (n === 1 ? 'דקה אחת' : `${n} דקות`);
-const leftText = (n: number) => (n === 1 ? 'נשאר צעד אחד' : `נשארו ${n} צעדים`);
 
-export function buildReminder(next: NextStep, unsub: string): { subject: string; html: string; text: string } {
-  const subject = `הצעד הבא בהקמה של העסק שלך בגוגל: ${next.title}`;
-  const link = `${APP_URL}/dashboard`;
-  const line = `${leftText(next.left)} מתוך ${STEPS.length}. ההתקדמות שלך נשמרה.`;
-  const text = `התחלת להקים את הכרטיס של העסק שלך בגוגל.\n${line}\n\nהצעד הבא: ${next.title} (${minutesText(next.minutes)}).\n\nלהמשך: ${link}\n\nזה המייל היחיד שנשלח על כך. לא רוצים לקבל סיכומים והתראות במייל? ${unsub}`;
+export function buildReminder(stage: SetupStage, unsub: string | null): { subject: string; html: string; text: string } {
+  const s = STAGES[stage];
+  const subject = `הצעד הבא בהקמת הקידום בגוגל: ${s.title}`;
+  const link = stepUrl(stage);
+  const foot = prefsFooter('זה המייל היחיד על השלב הזה. קיבלתם אותו כי יש לכם את הקידום בגוגל ב-Pagey.', unsub);
+  const text = `${s.line}\n\nהצעד הבא: ${s.title} (${minutesText(s.minutes)}).\n\nהמשך ההקמה: ${link}\n\n${foot.text}`;
   const html = `<div dir="rtl" style="font-family:Heebo,Arial,sans-serif;max-width:520px;margin:0 auto;color:#1e293b;line-height:1.6">
-  <h2 style="margin:0 0 4px;font-size:20px">הצעד הבא בהקמה של העסק שלך</h2>
-  <p style="margin:0 0 16px;color:#64748b;font-size:14px">${esc(line)}</p>
+  <h2 style="margin:0 0 8px;font-size:20px">הצעד הבא בהקמה</h2>
+  <p style="margin:0 0 16px">${esc(s.line)}</p>
   <div style="background:#f1f5f9;border-radius:12px;padding:16px;margin-bottom:16px">
-    <div style="font-size:18px;font-weight:700">${esc(next.title)}</div>
-    <div style="color:#64748b;font-size:14px">${esc(minutesText(next.minutes))}</div>
+    <div style="font-size:18px;font-weight:700">${esc(s.title)}</div>
+    <div style="color:#64748b;font-size:14px">${esc(minutesText(s.minutes))}</div>
   </div>
-  <p style="margin:0 0 24px"><a href="${esc(link)}" style="background:#2E63F6;color:#fff;border-radius:8px;padding:10px 18px;text-decoration:none;font-weight:600;display:inline-block">להמשך ההקמה</a></p>
-  <p style="color:#94a3b8;font-size:12px">זה המייל היחיד שנשלח על כך. קיבלתם אותו כי יש לכם את מוצר הקידום ב-Pagey. <a href="${esc(unsub)}" style="color:#94a3b8">הפסקת קבלת סיכומים והתראות במייל</a></p>
+  <p style="margin:0 0 24px"><a href="${esc(link)}" style="background:#2E63F6;color:#fff;border-radius:8px;padding:10px 18px;text-decoration:none;font-weight:600;display:inline-block">המשך ההקמה</a></p>
+  ${foot.html}
 </div>`;
   return { subject, html, text };
 }
 
 // ─── Data ───────────────────────────────────────────────────────────────────
-const SETUP_TICKS = STEPS.map((s) => s.id).filter((id) => id !== 'connect');
+const t = (v: unknown) => { const d = typeof v === 'string' ? new Date(v) : null; return d && Number.isFinite(d.getTime()) ? d.getTime() : 0; };
 
 export async function gatherProgress(email: string): Promise<Progress> {
-  const [biz, ticks, journey, premium] = await Promise.all([
-    supabase.from('seo_businesses').select('created_at').eq('owner_email', email).order('created_at', { ascending: true }).limit(1),
-    supabase.from('seo_setup_steps').select('step_key, done_at').eq('email', email),
-    supabase.from('seo_journey').select('beta_activated_at, registered_at').eq('email', email).maybeSingle(),
+  const [product, conn, truth, premium, pages] = await Promise.all([
+    supabase.from('user_products').select('started_at').eq('email', email).eq('product', 'seo_autopilot').maybeSingle(),
+    supabase.from('gbp_connections').select('status, location_name, connected_at').eq('email', email).maybeSingle(),
+    supabase.from('business_truth').select('approved_at, fetched_at').eq('owner_email', email).maybeSingle(),
     supabase.from('seo_manual_premium').select('status').eq('email', email).maybeSingle(),
+    supabase.from('landing_pages').select('id', { count: 'exact', head: true }).eq('owner_email', email).is('parent_id', null),
   ]);
-  const t = (v: unknown) => { const d = typeof v === 'string' ? new Date(v) : null; return d && Number.isFinite(d.getTime()) ? d.getTime() : 0; };
-  const tickRows = ((ticks.data ?? []) as { step_key: string; done_at: string }[]).filter((r) => SETUP_TICKS.includes(r.step_key as never));
-  const j = (journey.data ?? null) as { beta_activated_at?: string | null; registered_at?: string | null } | null;
-  const last = Math.max(
-    t(((biz.data ?? []) as { created_at: string }[])[0]?.created_at),
-    ...tickRows.map((r) => t(r.done_at)),
-    t(j?.beta_activated_at),
-  );
-  return {
-    hasBusiness: ((biz.data ?? []) as unknown[]).length > 0,
-    ticks: tickRows.map((r) => r.step_key),
-    lastProgressAt: last > 0 ? new Date(last) : null,
-    premium: ((premium.data ?? null) as { status?: string } | null)?.status === 'active',
-  };
+  const c = (conn.data ?? null) as { status?: string; location_name?: string | null; connected_at?: string | null } | null;
+  const tr = (truth.data ?? null) as { approved_at?: string | null; fetched_at?: string | null } | null;
+  const hasPage = (pages.count ?? 0) > 0 || !!(await businessPageId(email));
+  const stage = stageOf({ connected: !!c, hasLocation: !!c?.location_name, needsReconnect: c?.status === 'needs_reconnect', approved: !!tr?.approved_at, hasPage });
+  const last = Math.max(t((product.data as { started_at?: string } | null)?.started_at), t(c?.connected_at), t(tr?.fetched_at), t(tr?.approved_at));
+  return { stage, lastProgressAt: last > 0 ? new Date(last) : null, premium: ((premium.data ?? null) as { status?: string } | null)?.status === 'active' };
 }
 
 // ─── Sending ────────────────────────────────────────────────────────────────
-export interface Mail { to: string; subject: string; html: string; text: string; unsub: string }
+export interface Mail { to: string; subject: string; html: string; text: string; unsub: string | null }
 export interface SweepDeps {
   recipients(now: Date): Promise<string[]>;
   progress(email: string): Promise<Progress>;
-  claim(email: string): Promise<boolean>;
-  release(email: string): Promise<void>;
+  claims: Claims;
   send(mail: Mail): Promise<void>;
 }
 
 export const realDeps: SweepDeps = {
-  recipients: listRecipients,
+  /** Holds the product, uses the automatic product (Google connect open to it), and did not turn this email off. */
+  async recipients(now) {
+    if (!gbpConnectEnabled()) return [];
+    return wanting((await entitledAccounts(now)).filter((e) => gbpAllowedFor(e)), 'setup_reminder');
+  },
   progress: gatherProgress,
-  async claim(email) {
-    const { error } = await supabase.from('seo_digest_log').insert({ email, month: CLAIM_KEY });
-    if (!error) return true;
-    if (error.code === '23505') return false;
-    throw new Error(error.message);
-  },
-  async release(email) { await supabase.from('seo_digest_log').delete().eq('email', email).eq('month', CLAIM_KEY); },
-  async send(m) {
-    const apiKey = process.env.RESEND_API_KEY;
-    if (!apiKey) throw new Error('RESEND_API_KEY missing');
-    const r = await new Resend(apiKey).emails.send({
-      from: `Pagey <${process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev'}>`, to: [m.to], subject: m.subject, html: m.html, text: m.text,
-      headers: { 'List-Unsubscribe': `<${m.unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-    });
-    if (r.error) throw new Error(r.error.message);
-  },
+  claims: dbClaims,
+  send: (m) => sendCustomerMail(m),
 };
 
 export async function sweepReminders(now = new Date(), deps: SweepDeps = realDeps): Promise<{ sent: number; skipped: number; failed: number }> {
   const out = { sent: 0, skipped: 0, failed: 0 };
-  if (!reminderEnabled()) return out;
+  if (!reminderEnabled() || !mailReady()) return out;
   for (const email of await deps.recipients(now)) {
     if (out.sent + out.failed >= MAX_PER_SWEEP) break;
     let claimed = false;
+    let key = '';
     try {
       const p = await deps.progress(email);
-      const next = nextStep(p);
-      if (!next || !isDue(p, now)) { out.skipped++; continue; }
-      claimed = await deps.claim(email);
+      if (!p.stage || !isDue(p, now)) { out.skipped++; continue; }
+      key = `${CLAIM_PREFIX}:${p.stage}`;
+      claimed = await deps.claims.claim(email, key);
       if (!claimed) { out.skipped++; continue; }
-      const unsub = unsubUrl(email);
-      await deps.send({ to: email, ...buildReminder(next, unsub), unsub });
+      const unsub = typeUnsubUrl(email, 'setup_reminder');
+      await deps.send({ to: email, ...buildReminder(p.stage, unsub), unsub });
       out.sent++;
     } catch (e) {
       out.failed++;
-      if (claimed) await deps.release(email).catch(() => undefined);
+      if (claimed) await deps.claims.release(email, key).catch(() => undefined);
       console.error('[SETUP-REMINDER] failed for one account:', e instanceof Error ? e.message : e);
     }
   }

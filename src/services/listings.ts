@@ -229,7 +229,7 @@ export function buildReminderEmail(
   <ul style="margin:0 0 16px;padding:0 18px 0 0">${values.map((v) => `<li><b>${esc(v.label)}:</b> ${esc(v.value)}</li>`).join('')}</ul>
   <p style="margin:0 0 4px;font-weight:600">איפה לעדכן:</p>
   <ul style="margin:0 0 20px;padding:0 18px 0 0">${targets.map((t) => `<li><a href="${esc(link(t))}" style="color:#2E63F6">${esc(t.name)}</a></li>`).join('')}</ul>
-  <p style="margin:0 0 24px"><a href="${esc(dashboardUrl)}" style="background:#2E63F6;color:#fff;border-radius:8px;padding:10px 18px;text-decoration:none;font-weight:600;display:inline-block">לפרטים מוכנים להעתקה</a></p>
+  <p style="margin:0 0 24px"><a href="${esc(dashboardUrl)}" style="background:#2E63F6;color:#fff;border-radius:8px;padding:10px 18px;text-decoration:none;font-weight:600;display:inline-block">עדכון הפרטים ב-Waze ובמקומות נוספים</a></p>
   ${footer.html}
 </div>`;
   return { subject, html, text };

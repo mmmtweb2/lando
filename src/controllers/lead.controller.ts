@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { Resend } from 'resend';
 import { supabase } from '../config/supabase';
+import { notifiedMembers } from '../services/emailPrefs';
 import { validateLeadInput } from '../utils/leadInput';
 import { releasePageLead, takePageLead } from '../services/pageLeadGuard';
 import { LANGUAGES, isMissingTranslationsTable, isTranslationLang, type LangCode } from '../services/landingLanguages';
@@ -208,9 +209,8 @@ export async function submitLead(req: Request, res: Response): Promise<void> {
       try {
         const messageHe = leadLang && safeMessage ? await translateLeadMessageToHebrew(safeMessage, leadLang) : null;
         const resend = new Resend(apiKey);
-        await resend.emails.send({
+        const mail = {
           from: `Pagey <${process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev'}>`,
-          to: [page.owner_email],
           subject: leadLang
             ? `ליד חדש (${LANGUAGES[leadLang].heName}) התקבל מדף הנחיתה של ${page.business_name}!`
             : `ליד חדש התקבל מדף הנחיתה של ${page.business_name}!`,
@@ -223,7 +223,12 @@ export async function submitLead(req: Request, res: Response): Promise<void> {
             lang: leadLang,
             messageHe,
           }),
-        });
+        };
+        await resend.emails.send({ ...mail, to: [page.owner_email] });
+        // README part 175 (GX-17): team members who asked for the account's emails get their own copy.
+        for (const m of await notifiedMembers(page.owner_email)) {
+          await resend.emails.send({ ...mail, to: [m] }).catch((err) => console.error('[LEAD] member copy failed:', err instanceof Error ? err.message : err));
+        }
         console.log('[LEAD] Email sent', { lead_id: (lead as { id: string }).id });
       } catch (emailErr) {
         console.error('[LEAD] Email send failed (lead still saved):', emailErr);

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createLandingPage, getLandingPage, deleteLandingPage, getMyPages, getMyLeads, updateLandingPage, publishLandingPage, getIncludedPublish, renewalOptOut, useAiEdit, updateImageUpload, regenerateImageAi, regenerateText, updatePageCategory, suggestQuestions, trackView, trackCtaClick, trackLeadEvent, updateLogo, removeLogo, removeImage } from '../controllers/landing.controller';
+import { createLandingPage, getLandingPage, deleteLandingPage, getMyPages, keepDraftPage, getMyLeads, updateLandingPage, publishLandingPage, getIncludedPublish, renewalOptOut, useAiEdit, updateImageUpload, regenerateImageAi, regenerateText, updatePageCategory, suggestQuestions, trackView, trackCtaClick, trackLeadEvent, updateLogo, removeLogo, removeImage } from '../controllers/landing.controller';
 import { submitLead } from '../controllers/lead.controller';
 import { handleUpload, handleSingleImageUpload } from '../middleware/upload.middleware';
 import { rateLimit } from '../middleware/rateLimit';
@@ -98,6 +98,8 @@ router.post('/:slug/event', trackLimiter, trackLeadEvent); // WhatsApp / call cl
 // hole where anyone with a page ID could edit/publish/delete/deface it.
 router.get('/:id/included', requireAuth, requireOwnPage, requireAccountOwner, getIncludedPublish);
 router.post('/:id/renewal-opt-out', requireAuth, requireOwnPage, requireAccountOwner, renewalOptOut);
+// "השארת האתר" (README part 175): an unpublished page about to be deleted is kept for another cycle.
+router.post('/:id/keep', requireAuth, requireOwnPage, requireAccountOwner, keepDraftPage);
 router.post('/:id/publish', requireAuth, requireOwnPage, requireAccountOwner, publishLandingPage);
 router.patch('/:id/category', requireAuth, requireOwnPage, updatePageCategory);
 router.post('/:id/regenerate-text', requireAuth, requireOwnPage, aiLimiter, regenerateText);

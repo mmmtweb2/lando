@@ -16,11 +16,14 @@ import { startHealthAlertSweep } from './services/adminHealth.service';
 import { warnIfAuditSaltMissing } from './services/auditLeads.service';
 import { startAuditLeadPurge } from './services/auditLeads.service';
 import { startProfileSweep } from './services/gbpSync.service';
+import { startAccountNoticesSweep } from './services/accountNotices';
+import { warnIfGbpAllowList } from './config/gbp';
 
 const PORT = process.env.PORT ?? 3000;
 
 async function start() {
   warnIfAuditSaltMissing();
+  warnIfGbpAllowList();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
@@ -51,6 +54,8 @@ async function start() {
   startHealthAlertSweep();
   // Weekly re-read of each connected Google listing (docs/gbp-sync-spec.md). No-op unless AUTOPILOT_ENABLED=true.
   startProfileSweep();
+  // Service emails about the account (README part 175): the product ends in 7 days / ended, approve again after coming back.
+  startAccountNoticesSweep();
   // Free-check leads are kept for 30 days (privacy policy).
   startAuditLeadPurge();
 }

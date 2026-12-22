@@ -34,6 +34,7 @@ import { writeMenu } from '../dashboard/shell/setupMode';
 import IntroDeck from '../dashboard/intro/IntroDeck';
 import AreaHint from '../dashboard/intro/AreaHint';
 import { deckCards, type PromoProduct } from '../dashboard/intro/cards';
+import { getPublicConfig } from '../lib/publicConfig';
 import { useIntro } from '../dashboard/intro/useIntro';
 import PageyNote from '../dashboard/pagey/PageyNote';
 import PageyEmpty, { PageyStatus } from '../dashboard/pagey/PageyEmpty';
@@ -517,6 +518,9 @@ export default function Dashboard() {
   const { requested, go, replace } = useArea();
   // "מצב הגדרה" / "התפריט המלא": the promotion screens report it while a setup is open (shell/setupMode.ts)
   const [menuSwitch, setMenuSwitch] = useState<MenuSwitch | null>(null);
+  // README part 175 (GX-16): the intro promises the monthly summary only while the server sends it.
+  const [monthlyDigest, setMonthlyDigest] = useState<boolean | undefined>(undefined);
+  useEffect(() => { void getPublicConfig().then((c) => setMonthlyDigest(c?.monthlyDigest)); }, []);
   const [showBuyCredits, setShowBuyCredits] = useState(false);
   const [buying, setBuying] = useState(false);
   const [buyMsg, setBuyMsg] = useState<{ text: string; ok: boolean } | null>(null);
@@ -1175,7 +1179,7 @@ export default function Dashboard() {
 
           {kind && intro.deckOpen && (
             <IntroDeck
-              cards={deckCards({ kind, product: promoProduct ?? 'auto', shared })} seo={kind !== 'pages'}
+              cards={deckCards({ kind, product: promoProduct ?? 'auto', shared, monthlyDigest })} seo={kind !== 'pages'}
               onClose={intro.closeDeck} onStart={startFromIntro}
               onOpen={(a) => { intro.closeDeck(); go(a); }}
             />

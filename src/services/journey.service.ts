@@ -10,6 +10,7 @@
 import { supabase } from '../config/supabase';
 import { isEntitled } from './entitlements.service';
 import { grantAccess } from './betaAccess.service';
+import { sendActivatedEmail } from './accountNotices';
 import { ensureUserProfile } from './profile.service';
 import { linkJourneyBusiness } from './journeyBusiness.service';
 
@@ -261,7 +262,9 @@ export async function activate(email: string, now = new Date()): Promise<Activat
 
   // The free beta is single-use: once it has run out, a new click must not grant another round.
   if (row.beta_activated_at) throw new JourneyError('beta_ended');
-  await grantAccess(email, betaDays(), now);
+  const grant = await grantAccess(email, betaDays(), now);
+  // README part 175 (GX-14): "החשבון פעיל" in the inbox too. Best effort, once per grant.
+  void sendActivatedEmail(email, grant.current_period_end);
   const { error } = await supabase.from('seo_journey').update(touch({ beta_activated_at: now.toISOString() })).eq('email', email);
   if (error) throw dbErr(error);
   await logEvent({ event: 'activated_beta', email });

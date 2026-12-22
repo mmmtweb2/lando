@@ -5,6 +5,7 @@ import { supabase } from '../config/supabase';
 import { GbpError, fetchLocationDetail, listLocations, patchLocation, pickLocation } from './gbpGoogle';
 import { getConnection, markNeedsReconnect, setLocation } from './gbpStore';
 import { listBusinesses } from './seoBusinesses.service';
+import { ensureBusinessFromLocation } from './locationChange';
 import { accessFor } from './reviewAlerts.service';
 import { logActivity, missingTable, setAutomation } from './automation.service';
 import { type Readiness, type TruthCard, applyEdit, emptyCard, mergeFromGoogle, parseLocation, readiness, writeBackPlan } from './businessTruth';
@@ -55,7 +56,10 @@ const realSync: SyncDeps = {
     if (saved) return saved;
     const placeIds = (await listBusinesses(email)).map((b) => b.google_place_id).filter((x): x is string => !!x);
     const loc = pickLocation(await listLocations(access), null, placeIds);
-    if (loc) await setLocation(email, loc.name);
+    if (loc) {
+      await setLocation(email, loc.name);
+      await ensureBusinessFromLocation(email, loc);   // README part 175 (GX-01)
+    }
     return loc?.name ?? null;
   },
   detail: (access, location) => fetchLocationDetail(access, location),
@@ -82,6 +86,9 @@ export async function syncFromGoogle(email: string, now = new Date(), deps: Sync
     console.error('[TRUTH] sync failed:', e instanceof Error ? e.message.slice(0, 160) : 'unknown');
     throw new TruthError('google');
   }
+  // README part 175 (GX-01): every read heals an account that is connected but has no saved business.
+  const placeId = typeof raw?.metadata?.placeId === 'string' ? raw.metadata.placeId : null;
+  if (placeId) await ensureBusinessFromLocation(email, { placeId, title: typeof raw?.title === 'string' ? raw.title : '' });
   const prev = await getRow(email);
   const same = prev?.location_name === location;
   const card = mergeFromGoogle(same ? { ...emptyCard(), ...prev!.card } : null, parseLocation(raw));

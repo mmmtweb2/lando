@@ -9,6 +9,7 @@ import {
 } from '../services/gbpStore';
 import { addBusiness, listBusinesses, removeBusiness } from '../services/seoBusinesses.service';
 import { placeMatch } from '../services/gbpPlaceMatch';
+import { afterLocationChosen, ensureBusinessFromLocation, onLocationSwitched } from '../services/locationChange';
 import { PlacesError, fetchPlace } from '../services/places.service';
 
 // Stage 6.3: the customer connects their own Google account so the dashboard can show the numbers
@@ -30,7 +31,9 @@ export async function status(req: Request, res: Response): Promise<void> {
   const email = req.authEmail;
   if (!email) { needAuth(res); return; }
   const enabled = gbpConnectEnabled() && gbpAllowedFor(email);
-  if (!enabled) { res.json({ enabled: false, connected: false, needsReconnect: false }); return; }
+  // connectBlocked (README part 175): the feature is on, but GBP_CONNECT_ALLOWED_EMAILS leaves this account out.
+  // The screen says so instead of quietly showing the older dashboard.
+  if (!enabled) { res.json({ enabled: false, connected: false, needsReconnect: false, ...(gbpConnectEnabled() ? { connectBlocked: true } : {}) }); return; }
   try {
     const c = await getConnection(email);
     // `hasLocation` (README part 172): connected is not the same as "a business is chosen".
@@ -162,7 +165,13 @@ export async function stats(req: Request, res: Response): Promise<void> {
       });
       return;
     }
-    if (loc.name !== c.location_name) await setLocation(email, loc.name);
+    if (loc.name !== c.location_name) {
+      await setLocation(email, loc.name);
+      // README part 175 (GX-13): the chosen business changed by itself (the old one is gone): read the new one's details.
+      if (c.location_name) void onLocationSwitched(email, loc.name);
+    }
+    // GX-01: an account that connected without saving a business gets it now (review tools hang on it).
+    if (!businesses.length && await ensureBusinessFromLocation(email, loc)) businesses.push(...(await listBusinesses(email)));
     // QA 24.11: the listing this Google account manages must be the business picked in the search.
     // A mismatch is reported with a choice (the numbers are still the connected listing's own).
     const match = placeMatch(loc, businesses);
@@ -197,10 +206,15 @@ export async function chooseLocation(req: Request, res: Response): Promise<void>
     const refresh = c ? decryptToken(c.refresh_token_enc, cfg.key) : null;
     if (!c || !refresh) { res.status(409).json({ error: 'צריך להתחבר מחדש.', code: 'needs_reconnect' }); return; }
     const locs = await listLocations(await accessTokenFrom(refresh, cfg));
-    if (!locs.some((l) => l.name === want)) { res.status(400).json({ error: 'המיקום לא נמצא בחשבון.' }); return; }
+    const loc = locs.find((l) => l.name === want);
+    if (!loc) { res.status(400).json({ error: 'המיקום לא נמצא בחשבון.' }); return; }
     await setLocation(email, want);
     await noteDiscovery(email, c.last_error, null);
-    res.json({ ok: true });
+    // README part 175: the saved business is made (GX-01), and a switch after approval re-reads the details
+    // and asks for approval again (GX-13). Bounded, so a slow Google read never holds the screen.
+    const outcome = await Promise.race([afterLocationChosen(email, loc, c.location_name), new Promise<'slow'>((r) => setTimeout(() => r('slow'), 15_000))]);
+    // needsApproval: the approved details described another business, so they wait for approval again.
+    res.json({ ok: true, needsApproval: outcome === 'synced' || outcome === 'reset' || (outcome === 'slow' && c.location_name !== null && c.location_name !== want) });
   } catch (e) {
     if (e instanceof GbpError) { res.status(502).json({ error: 'לא הצלחנו לקרוא את הנתונים מגוגל.', code: 'google_error' }); return; }
     fail(res, e);
@@ -236,6 +250,7 @@ export async function useConnected(req: Request, res: Response): Promise<void> {
     const r = await addBusiness(email, { placeId: place.id, name: place.displayName?.text ?? loc.title ?? '', websiteUrl: null });
     if (!r.ok) { res.status(409).json({ error: 'בחשבון כבר יש את מספר העסקים המרבי. הסירו עסק אחד ונסו שוב.', code: 'business_limit' }); return; }
     await setLocation(email, loc.name);
+    if (c.location_name !== loc.name) await Promise.race([onLocationSwitched(email, loc.name), new Promise((r) => setTimeout(r, 15_000))]);
     res.json({ ok: true, business: r.business });
   } catch (e) {
     if (e instanceof GbpError) { res.status(502).json({ error: 'לא הצלחנו לקרוא את הנתונים מגוגל.', code: 'google_error' }); return; }
