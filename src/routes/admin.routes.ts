@@ -13,6 +13,7 @@ import { adminListFeedback, adminMarkSeen } from '../controllers/feedback.contro
 import { adminSeoOverview, adminSeoFunnel, adminSeoUsers, adminSeoRevenue, adminSeoHealth, adminSeoFeedback, adminSetManualPremium, adminGbpDiagnose, adminListRefunds, adminMarkRefund } from '../controllers/adminSeo.controller';
 import { adminPreview, adminTest } from '../controllers/digest.controller';
 import { adminBackfillBusinesses } from '../controllers/adminBackfill.controller';
+import { adminTrimLogos } from '../controllers/adminLogoTrim.controller';
 import { requireAuth, requireAdmin } from '../middleware/auth.middleware';
 import { requireAdminPanelPassword } from '../middleware/adminPassword.middleware';
 import { adminList as ratingsAdminList, adminReview as ratingsAdminReview } from '../controllers/ratings.controller';
@@ -78,6 +79,8 @@ router.post('/feedback/:id/seen', adminMarkSeen);
 router.get('/seo/overview', adminSeoOverview);
 // README part 175 (GX-01): one-off, dry run by default.
 router.post('/seo/backfill-businesses', adminBackfillBusinesses);
+// README part 182: cut the flat margin off logos uploaded before uploads did it. One-off, dry run by default.
+router.post('/logos/trim', adminTrimLogos);
 router.get('/seo/funnel', adminSeoFunnel);
 router.get('/seo/users', adminSeoUsers);
 router.get('/seo/revenue', adminSeoRevenue);

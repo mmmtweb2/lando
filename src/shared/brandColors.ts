@@ -160,3 +160,131 @@ export function paletteFromLogo(colors: string[]): { primary: string; accent: st
   const accent = other ?? (primary !== main ? main : rgbToHex(hexToRgb(main).map((v) => v + (255 - v) * 0.35) as RGB));
   return { primary, accent, adjusted: primary !== main };
 }
+
+// ── README part 182: the logo's flat background ("surface") and monochrome logos ───────────────────────────
+// A logo like "black S + name on a blush square" used to give only black (the blush is light and pale, so it
+// was dropped as background) and then a dull grey accent made from the black. The background a logo sits on
+// is part of the brand when it has a hue, so it is read here and used for the accent.
+
+/**
+ * The flat colour the logo sits on: the one colour that (nearly) the whole outer edge of the picture has.
+ * null when the edge is transparent or not one flat colour (a photo, a gradient, a logo that touches the edge).
+ */
+export function logoBackground(rgba: ArrayLike<number>, width: number, height: number): string | null {
+  if (width < 3 || height < 3 || rgba.length < width * height * 4) return null;
+  const edge: RGB[] = [];
+  let transparent = 0, total = 0;
+  const take = (x: number, y: number) => {
+    const o = (y * width + x) * 4;
+    total++;
+    if (rgba[o + 3] < 200) { transparent++; return; }
+    edge.push([rgba[o], rgba[o + 1], rgba[o + 2]]);
+  };
+  for (let x = 0; x < width; x++) { take(x, 0); take(x, height - 1); }
+  for (let y = 1; y < height - 1; y++) { take(0, y); take(width - 1, y); }
+  if (edge.length < total * 0.9) return null;
+  // The most common shade on the edge, then the average of everything close to it.
+  const buckets = new Map<number, RGB[]>();
+  for (const p of edge) {
+    const key = ((p[0] >> 4) << 8) | ((p[1] >> 4) << 4) | (p[2] >> 4);
+    const list = buckets.get(key) ?? [];
+    list.push(p);
+    buckets.set(key, list);
+  }
+  const top = [...buckets.values()].sort((a, b) => b.length - a.length)[0];
+  const seed: RGB = [0, 1, 2].map((i) => top.reduce((s, p) => s + p[i], 0) / top.length) as RGB;
+  const near = edge.filter((p) => dist(p, seed) <= 30);
+  if (near.length < total * 0.9) return null;
+  return rgbToHex([0, 1, 2].map((i) => near.reduce((s, p) => s + p[i], 0) / near.length) as RGB);
+}
+
+/** True when a (light, pale) colour still has a visible hue: blush, cream, mint. False for white and greys. */
+export function hasHue(hex: string): boolean {
+  const [r, g, b] = hexToRgb(hex);
+  const [, s, l] = rgbToHsl([r, g, b]);
+  return Math.max(r, g, b) - Math.min(r, g, b) >= 6 && s >= 0.04 && l <= 0.97 && l >= 0.08;
+}
+
+/** A logo colour is "a colour" (not black, white or grey). */
+const isChromatic = (hex: string) => { const [, s, l] = rgbToHsl(hexToRgb(hex)); return s >= 0.15 && l >= 0.06 && l <= 0.9; };
+
+/** Hue/saturation/lightness → hex. */
+export function hslToHex(h: number, s: number, l: number): string {
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return rgbToHex([f(0) * 255, f(8) * 255, f(4) * 255]);
+}
+
+/**
+ * A pale background tint (blush) made deep enough to be a colour on its own (dusty rose): the same hue, a
+ * gentle saturation, darkened until white text on it reaches AA, so it works for buttons and as text.
+ */
+export function deepenTint(hex: string): string {
+  const [h, s] = rgbToHsl(hexToRgb(hex));
+  const sat = Math.min(0.38, Math.max(0.25, s * 1.8));
+  for (let l = 0.62; l >= 0.15; l -= 0.01) {
+    const c = hslToHex(h, sat, l);
+    if (!primaryTooLight(c)) return c;
+  }
+  return hslToHex(h, sat, 0.15);
+}
+
+/** Ready pairs for a black (or grey) logo with nothing else to take a colour from. Accents only, no greys. */
+export const MONO_PALETTES: readonly PresetPalette[] = [
+  { id: 'mono-gold', name: 'שחור וזהב', primary: '#111111', accent: '#a8823c' },
+  { id: 'mono-rose', name: 'שחור וורוד עתיק', primary: '#111111', accent: '#a65f6b' },
+  { id: 'mono-sage', name: 'שחור ומרווה', primary: '#111111', accent: '#4f7a57' },
+];
+
+export interface LogoPalette {
+  primary: string;
+  accent: string;
+  /** The primary was darkened to be readable. */
+  adjusted: boolean;
+  /** 'logo': from the logo's own colours; 'background': the accent comes from the logo's background tint;
+   *  'mono': a black logo with nothing to take a colour from, the accent is the first of `options`. */
+  from: 'logo' | 'background' | 'mono';
+}
+
+export interface LogoAnalysis {
+  /** The colours of the logo itself (most used first), as extractLogoColors gives them. */
+  colors: string[];
+  /** The flat background the logo sits on, when there is one (may be white). */
+  background: string | null;
+  /** The background has a hue and counts as a brand colour. */
+  backgroundIsBrand: boolean;
+  /** The logo itself is black/grey only. */
+  monochrome: boolean;
+  suggestion: LogoPalette | null;
+  /** For a monochrome logo: ready pairs that go with it (black + gold / dusty rose / sage). */
+  options: PresetPalette[];
+}
+
+/**
+ * Everything "colours from the logo" needs, from a small RGBA copy of the logo (e.g. 64x64) and its size.
+ * A colourful logo gives exactly what extractLogoColors + paletteFromLogo gave before.
+ */
+export function analyzeLogo(rgba: ArrayLike<number>, width: number, height: number, max = 3): LogoAnalysis {
+  const colors = extractLogoColors(rgba, max);
+  const background = logoBackground(rgba, width, height);
+  const backgroundIsBrand = !!background && hasHue(background);
+  const monochrome = !colors.some(isChromatic);
+  const none: LogoAnalysis = { colors, background, backgroundIsBrand, monochrome, suggestion: null, options: [] };
+  if (!monochrome) {
+    const p = paletteFromLogo(colors);
+    return { ...none, suggestion: p && { ...p, from: 'logo' } };
+  }
+  // The mark: the darkest of the logo's own colours (black text), or near-black when it gave none.
+  const mark = [...colors].sort((a, b) => contrastRatio(b, '#ffffff') - contrastRatio(a, '#ffffff'))[0] ?? null;
+  if (backgroundIsBrand) {
+    const accent = deepenTint(background!);
+    if (!mark) return { ...none, suggestion: { primary: accent, accent: background!, adjusted: false, from: 'background' } };
+    const primary = readablePrimary(mark);
+    return { ...none, suggestion: { primary, accent, adjusted: primary !== mark, from: 'background' } };
+  }
+  if (!mark) return none; // white on transparent: nothing to go on
+  const primary = readablePrimary(mark);
+  const options = MONO_PALETTES.map((p) => ({ ...p, primary }));
+  return { ...none, options, suggestion: { primary, accent: options[0].accent, adjusted: primary !== mark, from: 'mono' } };
+}
