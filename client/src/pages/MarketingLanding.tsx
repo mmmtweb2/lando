@@ -114,7 +114,7 @@ function AnimatedDemo() {
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                 className="absolute inset-0 p-6 flex flex-col items-center justify-center gap-5">
                 <div className="relative flex items-center justify-center">
-                  <span className="absolute w-16 h-16 rounded-full opacity-20 animate-ping" style={{ background: GRAD }} />
+                  <span className="absolute w-16 h-16 rounded-full opacity-20 animate-ping motion-reduce:animate-none" style={{ background: GRAD }} />
                   <span className="relative rounded-full p-3.5" style={{ background: GRAD }}>
                     <Wand2 size={24} className="text-white" />
                   </span>

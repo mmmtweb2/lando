@@ -1,5 +1,5 @@
 import JourneyBanner from '../components/JourneyBanner';
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Globe, Plus, ExternalLink, Users,
@@ -46,6 +46,11 @@ import TeamAccessCard from '../components/TeamAccessCard';
 import AccountSwitcher from '../components/AccountSwitcher';
 import { getActingAccount, setActingAccount } from '../lib/actingAccount';
 import { accountLabel, teamApi, type SharedAccount } from '../lib/team';
+import { chooseOld, v4Enabled } from '../dashboard/v4/prefs';
+
+// Dashboard v4 (README part 174): the five areas. A separate chunk; the earlier dashboard stays one tap away
+// (הגדרות › לדשבורד הקודם, or ?dash=v3), and is what an account the automatic product is not open for gets.
+const DashboardV4 = lazy(() => import('../dashboard/v4/DashboardV4'));
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -537,6 +542,9 @@ export default function Dashboard() {
   const [bundlesCatalog, setBundlesCatalog] = useState<Record<string, BundleDef>>({});
   const [singlePagePrice, setSinglePagePrice] = useState<number>(PRICING.singlePage.price);
   const [showPlans, setShowPlans] = useState(false);
+  // README part 174: the new dashboard is the default; this visit falls back only when its product is not open here
+  const [v4Off, setV4Off] = useState(false);
+  const v4On = useMemo(() => !!user?.email && v4Enabled(user.email), [user?.email]) && !v4Off;
 
   // Required pre-payment acknowledgment that a digital purchase is not
   // cancellable (חוק הגנת הצרכן s.14ג(ד)(3) — see legal/refundPolicy.ts).
@@ -716,11 +724,11 @@ export default function Dashboard() {
   // The address names the screen that shows: a link to an area this account has under another name
   // (?area=leads on a promotion-only account, ?area=inquiries on a pages-only one) is corrected in place.
   useEffect(() => {
-    if (dataLoading || !requested) return;
+    if (dataLoading || !requested || v4On) return;
     const k = accountKind({ hasSeo: plan?.entitlements?.seo_autopilot === true, pageCount: pages.length, pageCredits: plan?.pageCredits ?? 0, pageCreditsTotal: plan?.pageCreditsTotal ?? 0 });
     const r = resolveArea(k, requested);
     if (r !== requested) replace(r);
-  }, [dataLoading, requested, plan, pages.length, replace]);
+  }, [dataLoading, requested, plan, pages.length, replace, v4On]);
 
   // README parts 155 and 157: the first-visit cards and the one-line area hints. Nothing opens before the account
   // has loaded (or when it failed to load), and for a promotion account not before its screens said which version
@@ -951,17 +959,8 @@ export default function Dashboard() {
     </footer>
   );
 
-  return (
-    <DashboardShell
-      nav={nav} active={navParent(area, mode)} onGo={go} email={user.email ?? ''} onLogout={handleLogout}
-      title={head?.title} sub={head?.sub} tools={tools} footer={legalFooter}
-      menuSwitch={inPromo ? menuSwitch : null} screenKey={kind ? area : undefined}
-      onHelp={kind ? intro.openDeck : undefined}
-      brand={kind === null ? null : kind === 'pages' ? 'pages' : 'seo'}
-      switcher={sharedAccounts.length > 0 ? <AccountSwitcher accounts={sharedAccounts} current={acting} onChange={switchAccount} /> : null}
-      srTitle={inPromo ? `${PROMO_LABEL}: ${AREA_LABEL[area]}` : kind ? `${PAGES_LABEL}: ${AREA_LABEL[area]}` : 'הדשבורד שלכם'}
-    >
-
+  const overlays = (
+    <>
       {/* Payment return toast */}
       {paymentNotice && (
         <div role="status" className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg">
@@ -1162,6 +1161,161 @@ export default function Dashboard() {
             </div>
           </div>
         )}
+    </>
+  );
+
+  const creditsInner = (
+    <>
+              {plan ? (
+                <BalanceCard plan={plan} onBuyBundle={openBundles} />
+              ) : (
+                <div className={`${surface} p-5 text-sm text-slate-400`}>
+                  טוען נתוני מסלול…
+                </div>
+              )}
+
+              <div className={`${surface} p-5 flex items-center justify-between gap-4 flex-wrap`}>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-medium uppercase tracking-wider text-slate-500">יתרת קרדיטים</span>
+                  <WalletBadge email={user.email} refreshKey={walletKey} />
+                </div>
+                <button
+                  onClick={openCredits}
+                  className={btnSecondary}>
+                  <Plus size={14} className="text-slate-400" /> טען קרדיטים
+                </button>
+              </div>
+
+              {/* Standalone white-label surfacing (2026-09-06, retention fixes):
+                  previously the ₪350 white-label add-on was only reachable from
+                  inside the "buy pages" modal, itself only reachable via a
+                  "buy pages" button — a customer who already has enough page
+                  balance and just wants the badge gone had no reason to ever
+                  open that modal and no prompt telling them the option exists,
+                  even though the badge shows on every page they publish. This
+                  is a second, low-effort entry point into the SAME purchase
+                  flow (handleBuyBundle('whitelabel_addon') via the existing
+                  bundle modal + RefundAck gating) — not a new purchase path. */}
+              {!plan?.whiteLabel && bundlesCatalog.whitelabel_addon && (
+                <div className={`${surface} p-5 flex items-center justify-between gap-4 flex-wrap`}>
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className="mt-0.5 flex-shrink-0 text-[#2E63F6]"><Sparkles size={16} /></span>
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-sm font-medium text-slate-900">הסרת מיתוג Pagey מהדפים שלך</span>
+                      <span className="text-xs text-slate-500 leading-relaxed">
+                        כרגע כל דף שלך מציג "נוצר באמצעות Pagey" בתחתית. תוסף חד־פעמי של ₪{bundlesCatalog.whitelabel_addon.price.toLocaleString()} מסיר את התיוג לצמיתות, מכל הדפים — גם הקיימים וגם העתידיים.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={openBundles}
+                    className={btnSecondary}>
+                    הסרת המיתוג
+                  </button>
+                </div>
+              )}
+    </>
+  );
+
+  // ── Dashboard v4 (README part 174) ──────────────────────────────────────────────────────────────
+  if (v4On && kind !== null) {
+    const memberBlock = shared ? (
+      <div className="dsh-shared-note" role="status">
+        <span>אתם מנהלים עכשיו את <strong>{actingAccount ? accountLabel(actingAccount) : 'החשבון המשותף'}</strong>. חיוב, מחיקה ושיתוף גישה נשארים אצל בעלי החשבון.</span>
+        <button type="button" onClick={() => switchAccount(null)}>חזרה לחשבון שלי</button>
+      </div>
+    ) : null;
+    const settingsV4 = shared ? (
+      <div className="flex flex-col gap-4">
+        <div className={`${surface} p-5 flex flex-col gap-2`}>
+          <h2 className="text-base font-semibold text-slate-900">החשבון של {actingAccount?.business || acting}</h2>
+          <p className="text-base text-slate-700 leading-relaxed">
+            קיבלתם גישה לנהל את הקידום בגוגל ולערוך את האתרים של החשבון הזה.
+            המנוי, התשלומים, מחיקת אתרים, החיבור לגוגל ושיתוף הגישה נשארים אצל בעלי החשבון ({acting}).
+          </p>
+          <button type="button" onClick={() => switchAccount(null)} className={`${btnSecondary} self-start min-h-[48px]`}>חזרה לחשבון שלי</button>
+        </div>
+        <SetPasswordCard />
+      </div>
+    ) : (
+      <div className="flex flex-col gap-4">
+        <RatingAsk variant="settings" />
+        {hasSeo && <section className="dsh-section" aria-label="המנוי לקידום בגוגל"><SeoSubscriptionCard /></section>}
+        <SetPasswordCard />
+        <div className="rounded-2xl border border-red-200 bg-red-50/60 p-5 flex items-center justify-between gap-4 flex-wrap">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-base font-semibold text-red-800">מחיקת החשבון</span>
+            <span className="text-sm text-red-800 leading-relaxed max-w-md">
+              מוחק לצמיתות את כל האתרים, הפניות והיתרה (קרדיטים ואתרים שלא נוצלו). אם יש לכם מנוי לקידום בגוגל, הוא יבוטל והחיבור לכרטיס בגוגל ינותק. אי אפשר לשחזר. חשבוניות ותשלומי עבר נשמרים לצורכי הנהלת חשבונות.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setDeleteConfirmText(''); setDeleteAccountError(null); setShowDeleteAccount(true); }}
+            className="flex-shrink-0 min-h-[48px] rounded-xl border border-red-300 bg-white px-4 py-2 text-base font-semibold text-red-700 hover:bg-red-50 transition"
+          >
+            מחיקת החשבון שלי
+          </button>
+        </div>
+      </div>
+    );
+    const creditsV4 = shared ? null : <div className="flex flex-col gap-4">{creditsInner}</div>;
+    // "חזרה לאזור" from the intro cards: the old area names land through the new dashboard's own URL mapping
+    const openFromIntro = (a: string) => {
+      intro.closeDeck();
+      try { window.history.pushState({}, '', `/dashboard?area=${encodeURIComponent(a)}`); window.dispatchEvent(new PopStateEvent('popstate')); } catch { /* stays */ }
+    };
+    // Deleting a site from the new dashboard: its own sheet already asked (never a second browser dialog).
+    const deleteFromV4 = async (id: string) => {
+      const r = await authFetch(`/api/landing/${id}`, { method: 'DELETE' });
+      if (r.ok) setPages((prev) => prev.filter((p) => p.id !== id));
+      else setBuyMsg({ text: 'מחיקת האתר נכשלה. נסו שוב.', ok: false });
+    };
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-50" dir="rtl"><PageyStatus mood="loading" text="רגע, אני פותח את הדשבורד…" /></div>}>
+        <DashboardV4
+          email={user.email ?? ''} kind={kind} member={shared}
+          memberNote={<>{memberBlock}{!shared && <SeoReturnBanner />}{!shared && <JourneyBanner />}{buyMsg && !buyMsg.ok && !showPlans && !showBuyCredits && <p role="alert" className="v4-card v4-banner" data-tone="warn">{buyMsg.text}</p>}</>}
+          pages={dataError ? [] : pages} dataError={dataError} onRetry={() => setRetryTick((t) => t + 1)}
+          includedPage={includedPage}
+          plan={plan ? { pageCredits: plan.pageCredits, whiteLabel: plan.whiteLabel } : null}
+          renewalPrice={plan ? renewalPriceFor(plan.pageCreditsTotal) : PRICING.renewal.base}
+          renewingId={renewingId} optOutBusyId={optOutBusyId}
+          onDeletePage={(id) => { void deleteFromV4(id); }} onRenewPage={handleRenewPage} onToggleOptOut={handleRenewalOptOut}
+          openCredits={openCredits} openBundles={openBundles} onLogout={handleLogout} onIntro={intro.openDeck}
+          switcher={sharedAccounts.length > 0 ? <AccountSwitcher accounts={sharedAccounts} current={acting} onChange={switchAccount} /> : null}
+          settingsScreen={settingsV4} creditsScreen={creditsV4}
+          referral={!shared && portalUser ? <ReferralCard user={portalUser} /> : null}
+          overlays={(
+            <>
+              {overlays}
+              {intro.deckOpen && (
+                <IntroDeck
+                  cards={deckCards({ kind, product: promoProduct ?? 'auto', shared })} seo={kind !== 'pages'}
+                  onClose={intro.closeDeck} onStart={() => { intro.closeDeck(); openFromIntro('home'); }}
+                  onOpen={(a) => openFromIntro(a)}
+                />
+              )}
+            </>
+          )}
+          onLegacy={() => setV4Off(true)}
+        />
+      </Suspense>
+    );
+  }
+
+  return (
+    <DashboardShell
+      nav={nav} active={navParent(area, mode)} onGo={go} email={user.email ?? ''} onLogout={handleLogout}
+      title={head?.title} sub={head?.sub} tools={tools} footer={legalFooter}
+      menuSwitch={inPromo ? menuSwitch : null} screenKey={kind ? area : undefined}
+      onHelp={kind ? intro.openDeck : undefined}
+      brand={kind === null ? null : kind === 'pages' ? 'pages' : 'seo'}
+      switcher={sharedAccounts.length > 0 ? <AccountSwitcher accounts={sharedAccounts} current={acting} onChange={switchAccount} /> : null}
+      srTitle={inPromo ? `${PROMO_LABEL}: ${AREA_LABEL[area]}` : kind ? `${PAGES_LABEL}: ${AREA_LABEL[area]}` : 'הדשבורד שלכם'}
+    >
+
+      {overlays}
 
           {shared && (
             <div className="dsh-shared-note" role="status">
@@ -1204,6 +1358,14 @@ export default function Dashboard() {
           ) : area === 'settings' ? (
             /* ── Settings and billing: the subscription, the password, support, the account ── */
             <div className="flex flex-col gap-4">
+              {/* README part 174: the way back to the new dashboard */}
+              <div className={`${surface} p-5 flex items-center justify-between gap-4 flex-wrap`}>
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="text-sm font-medium text-slate-900">הדשבורד החדש</span>
+                  <span className="text-sm text-slate-600 leading-relaxed">בית, האתר שלי, גוגל, ביקורות ועוד, עם טקסט וכפתורים גדולים יותר.</span>
+                </div>
+                <button type="button" className={`${btnPrimary} min-h-[44px]`} onClick={() => { chooseOld(user.email ?? '', false); window.location.assign('/dashboard'); }}>מעבר לדשבורד החדש</button>
+              </div>
               <RatingAsk variant="settings" />
               {hasSeo && (
                 <section className="dsh-section" aria-label="המנוי לקידום בגוגל">
@@ -1275,54 +1437,7 @@ export default function Dashboard() {
           ) : dataError ? errorBox : area === 'credits' ? (
             /* ── דפי נחיתה: page balance, AI credits, the white-label add-on, referrals ── */
             <div className="flex flex-col gap-4">
-              {plan ? (
-                <BalanceCard plan={plan} onBuyBundle={openBundles} />
-              ) : (
-                <div className={`${surface} p-5 text-sm text-slate-400`}>
-                  טוען נתוני מסלול…
-                </div>
-              )}
-
-              <div className={`${surface} p-5 flex items-center justify-between gap-4 flex-wrap`}>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-medium uppercase tracking-wider text-slate-500">יתרת קרדיטים</span>
-                  <WalletBadge email={user.email} refreshKey={walletKey} />
-                </div>
-                <button
-                  onClick={openCredits}
-                  className={btnSecondary}>
-                  <Plus size={14} className="text-slate-400" /> טען קרדיטים
-                </button>
-              </div>
-
-              {/* Standalone white-label surfacing (2026-09-06, retention fixes):
-                  previously the ₪350 white-label add-on was only reachable from
-                  inside the "buy pages" modal, itself only reachable via a
-                  "buy pages" button — a customer who already has enough page
-                  balance and just wants the badge gone had no reason to ever
-                  open that modal and no prompt telling them the option exists,
-                  even though the badge shows on every page they publish. This
-                  is a second, low-effort entry point into the SAME purchase
-                  flow (handleBuyBundle('whitelabel_addon') via the existing
-                  bundle modal + RefundAck gating) — not a new purchase path. */}
-              {!plan?.whiteLabel && bundlesCatalog.whitelabel_addon && (
-                <div className={`${surface} p-5 flex items-center justify-between gap-4 flex-wrap`}>
-                  <div className="flex items-start gap-3 min-w-0">
-                    <span className="mt-0.5 flex-shrink-0 text-[#2E63F6]"><Sparkles size={16} /></span>
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-sm font-medium text-slate-900">הסרת מיתוג Pagey מהדפים שלך</span>
-                      <span className="text-xs text-slate-500 leading-relaxed">
-                        כרגע כל דף שלך מציג "נוצר באמצעות Pagey" בתחתית. תוסף חד־פעמי של ₪{bundlesCatalog.whitelabel_addon.price.toLocaleString()} מסיר את התיוג לצמיתות, מכל הדפים — גם הקיימים וגם העתידיים.
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    onClick={openBundles}
-                    className={btnSecondary}>
-                    הסרת המיתוג
-                  </button>
-                </div>
-              )}
+              {creditsInner}
               {/* Referral */}
               {portalUser && <ReferralCard user={portalUser} />}
             </div>

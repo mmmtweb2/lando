@@ -42,7 +42,7 @@ assert.equal(doneLines([{ ...act('post_published'), createdAt: new Date(NOW.getT
 assert.equal(doneLines([{ ...act('post_published'), createdAt: 'not a date' }], NOW).length, 0, 'a broken date is not work done');
 assert.deepEqual(doneLines([act('card_synced'), act('card_field_synced')], NOW), ['עדכנתי את פרטי הכרטיס שלכם בגוגל.'], 'one sync line');
 assert.deepEqual(doneLines([act('reply_published'), act('reply_published'), act('reply_published')], NOW), ['פרסמתי בגוגל 3 תשובות לביקורות.']);
-assert.deepEqual(doneLines([act('reply_drafted')], NOW), ['הכנתי טיוטת תשובה לביקורת.']);
+assert.deepEqual(doneLines([act('reply_drafted')], NOW), ['הכנתי תשובה לביקורת, והיא מחכה לכם.']);
 assert.deepEqual(doneLines([act('photo_added'), act('photo_to_page')], NOW), ['הוספתי 2 תמונות חדשות.']);
 assert.deepEqual(doneLines([act('post_planned')], NOW), ['כתבתי את הפוסט הבא, והוא מתוזמן.']);
 assert.deepEqual(doneLines([act('post_failed')], NOW), ['פוסט אחד לא עלה לגוגל. הפרטים במסך הפעולות.'], 'a failure is said plainly, never as work done');
@@ -219,7 +219,7 @@ assert.equal(buildPageyNote(pages({ failed: true })), null, 'failed to load: no 
   assert.equal(live.state, 'done');
   assert.equal(live.mood, 'success');
   assert.equal(live.done.length, 1);
-  assert.match(live.done[0], /באוויר/);
+  assert.match(live.done[0], /פתוח ללקוחות/);
   assert.match(live.done[0], /120 צפיות/, 'the counters come from the page');
   assert.equal(live.ask, null);
   const noViews = buildPageyNote(pages({ pages: [{ status: 'published', view_count: 0, cta_click_count: 0 }] }))!;

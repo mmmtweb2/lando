@@ -49,7 +49,12 @@ export type ActivityKind = 'card_synced' | 'card_approved' | 'post_planned' | 'p
   | 'card_field_synced' | 'photo_added' | 'photo_removed' | 'photo_to_page';
 export interface Activity { id: string; kind: ActivityKind | (string & {}); title: string; detail: string | null; createdAt: string }
 
-export interface GbpStatus { enabled: boolean; connected: boolean; needsReconnect: boolean }
+/** `failed`: the status itself could not be read right now (README part 174: shown, never taken as "switched off") */
+export interface GbpStatus {
+  enabled: boolean; connected: boolean; needsReconnect: boolean; failed?: boolean;
+  /** README part 174 (GX-10): Google connect is closed for this account on purpose (absent on an older server) */
+  excluded?: boolean;
+}
 
 /** One fetch: still loading, failed (with the sentence to show), or here. */
 export type Loadable<T> = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ok'; data: T };

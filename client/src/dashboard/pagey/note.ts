@@ -110,11 +110,11 @@ export function doneLines(activity: Activity[], now: Date): string[] {
   const replies = n('reply_published');
   if (replies) out.push(count(replies, 'פרסמתי בגוגל תשובה לביקורת.', (k) => `פרסמתי בגוגל ${k} תשובות לביקורות.`));
   const drafts = n('reply_drafted');
-  if (drafts) out.push(count(drafts, 'הכנתי טיוטת תשובה לביקורת.', (k) => `הכנתי ${k} טיוטות תשובה לביקורות.`));
+  if (drafts) out.push(count(drafts, 'הכנתי תשובה לביקורת, והיא מחכה לכם.', (k) => `הכנתי ${k} תשובות לביקורות, והן מחכות לכם.`));
   if (n('card_synced', 'card_field_synced')) out.push('עדכנתי את פרטי הכרטיס שלכם בגוגל.');
   const photos = n('photo_added', 'photo_to_page');
   if (photos) out.push(count(photos, 'הוספתי תמונה חדשה.', (k) => `הוספתי ${k} תמונות חדשות.`));
-  if (n('page_created')) out.push('בניתי לכם דף חדש.');
+  if (n('page_created')) out.push('בניתי לכם אתר חדש.');
   if (n('post_planned') && !posts) out.push('כתבתי את הפוסט הבא, והוא מתוזמן.');
   const failed = n('post_failed');
   if (failed) out.push(count(failed, 'פוסט אחד לא עלה לגוגל. הפרטים במסך הפעולות.', (k) => `${k} פוסטים לא עלו לגוגל. הפרטים במסך הפעולות.`));
@@ -147,8 +147,8 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
     return {
       state: 'new', mood: 'waving', lead: 'היי, אני Pagey. אני מוכן להתחיל לעבוד בשבילכם בגוגל.', done: [],
       ask: notConnected
-        ? { id: 'finish_setup', text: 'חסר לי רק דבר אחד: לחבר את הכרטיס שלכם בגוגל.', cta: 'להמשך ההגדרה' }
-        : { id: 'finish_setup', text: 'חסר לי רק דבר אחד: שתאשרו את פרטי העסק.', cta: 'לאישור הפרטים' },
+        ? { id: 'finish_setup', text: 'חסר לי רק דבר אחד: לחבר את הכרטיס שלכם בגוגל.', cta: 'המשך ההקמה' }
+        : { id: 'finish_setup', text: 'חסר לי רק דבר אחד: שתאשרו את פרטי העסק.', cta: 'אישור פרטי העסק' },
       tail: null,
     };
   }
@@ -169,20 +169,20 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
   let tail: string | null = null;
   if (lost) {
     if (d.member) tail = 'החיבור לכרטיס בגוגל נותק. רק בעלי החשבון יכולים לחבר אותו מחדש.';
-    else ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק, ובלי חיבור אני לא יכול לפרסם.', cta: 'לחיבור מחדש' };
+    else ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק, ובלי חיבור אני לא יכול לפרסם.', cta: 'חיבור הכרטיס בגוגל מחדש' };
   } else if (paused) {
-    ask = { id: 'resume', text: 'הפוסטים והתשובות לביקורות כבויים בהגדרות.', cta: 'להפעלה מחדש' };
+    ask = { id: 'resume', text: 'הפוסטים והתשובות לביקורות כבויים בהגדרות.', cta: 'הפעלת הפוסטים והתשובות' };
   }
   if (!ask && !lost) {
     if ((d.pendingReplies ?? 0) > 0) {
       const k = d.pendingReplies!;
-      ask = { id: 'approve_replies', text: count(k, 'יש תשובה לביקורת שמחכה לאישור שלכם.', (x) => `יש ${x} תשובות לביקורות שמחכות לאישור שלכם.`), cta: 'לאישור התשובות' };
+      ask = { id: 'approve_replies', text: count(k, 'יש תשובה לביקורת שמחכה לאישור שלכם.', (x) => `יש ${x} תשובות לביקורות שמחכות לאישור שלכם.`), cta: 'אישור התשובות' };
     } else if (postWaits) {
-      ask = { id: 'approve_post', text: 'הפוסט הבא מוכן ומחכה לאישור שלכם.', cta: 'לאישור הפוסט' };
+      ask = { id: 'approve_post', text: 'הפוסט הבא מוכן ומחכה לאישור שלכם.', cta: 'הצצה בפוסט ואישור' };
     } else if (newLeads > 0) {
-      ask = { id: 'reply_inquiry', text: count(newLeads, 'הגיעה אליכם פנייה חדשה. כדאי לחזור ללקוח מהר.', (x) => `הגיעו אליכם ${x} פניות חדשות. כדאי לחזור אליהן מהר.`), cta: 'לפניות' };
+      ask = { id: 'reply_inquiry', text: count(newLeads, 'הגיעה אליכם פנייה חדשה. כדאי לחזור ללקוח מהר.', (x) => `הגיעו אליכם ${x} פניות חדשות. כדאי לחזור אליהן מהר.`), cta: 'חזרה ללקוחות' };
     } else if (d.reviewRequestsThisMonth === 0 && !notOpen && !paused) {
-      ask = { id: 'send_review_link', text: 'החודש עוד לא נשלח קישור לביקורת. לקוח מרוצה אחד, ביקורת אחת חדשה.', cta: 'לשליחת קישור' };
+      ask = { id: 'send_review_link', text: 'החודש עוד לא נשלח קישור לביקורת. לקוח מרוצה אחד, ביקורת אחת חדשה.', cta: 'שליחת קישור לביקורת' };
     }
   }
 
@@ -221,14 +221,14 @@ function legacyNote(d: PromoNoteInput): PageyNote {
   let tail: string | null = null;
   if (lost) {
     if (d.member) tail = 'החיבור לכרטיס בגוגל נותק. רק בעלי החשבון יכולים לחבר אותו מחדש.';
-    else ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק. כדאי לחבר אותו מחדש.', cta: 'לחיבור מחדש' };
+    else ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק. כדאי לחבר אותו מחדש.', cta: 'חיבור הכרטיס בגוגל מחדש' };
   } else if ((d.pendingReplies ?? 0) > 0) {
     const k = d.pendingReplies!;
-    ask = { id: 'approve_replies', text: count(k, 'יש תשובה מוכנה לביקורת, שמחכה לכם.', (x) => `יש ${x} תשובות מוכנות לביקורות, שמחכות לכם.`), cta: 'לתשובות' };
+    ask = { id: 'approve_replies', text: count(k, 'יש תשובה מוכנה לביקורת, שמחכה לכם.', (x) => `יש ${x} תשובות מוכנות לביקורות, שמחכות לכם.`), cta: 'אישור התשובות' };
   } else if (newLeads > 0) {
-    ask = { id: 'reply_inquiry', text: count(newLeads, 'הגיעה אליכם פנייה חדשה. כדאי לחזור ללקוח מהר.', (x) => `הגיעו אליכם ${x} פניות חדשות. כדאי לחזור אליהן מהר.`), cta: 'לפניות' };
+    ask = { id: 'reply_inquiry', text: count(newLeads, 'הגיעה אליכם פנייה חדשה. כדאי לחזור ללקוח מהר.', (x) => `הגיעו אליכם ${x} פניות חדשות. כדאי לחזור אליהן מהר.`), cta: 'חזרה ללקוחות' };
   } else if (d.reviewRequestsThisMonth === 0) {
-    ask = { id: 'send_review_link', text: 'החודש עוד לא נשלח קישור לביקורת. לקוח מרוצה אחד, ביקורת אחת חדשה.', cta: 'לשליחת קישור' };
+    ask = { id: 'send_review_link', text: 'החודש עוד לא נשלח קישור לביקורת. לקוח מרוצה אחד, ביקורת אחת חדשה.', cta: 'שליחת קישור לביקורת' };
   }
   if (ask) return { state: 'attention', mood: 'pointing', lead: 'הנה הדבר האחד שהכי חשוב השבוע:', done: [], ask, tail };
   if (tail) return { state: 'attention', mood: 'question', lead: 'דבר אחד שכדאי לדעת השבוע:', done: [], ask: null, tail };
@@ -244,31 +244,31 @@ function pagesNote(d: PagesNoteInput): PageyNote | null {
 
   if (d.pages.length === 0) {
     return d.member
-      ? { state: 'new', mood: 'waving', lead: 'היי, אני Pagey. עוד אין דפים בחשבון הזה.', done: [], ask: null, tail: 'יצירת דף חדש נשארת אצל בעלי החשבון.' }
-      : { state: 'new', mood: 'waving', lead: 'היי, אני Pagey. אני בונה איתכם דף נחיתה לעסק, בכמה דקות.', done: [], ask: { id: 'create_page', text: 'מתחילים מדף אחד: ספרו לי על העסק, ואני כותב ומעצב.', cta: 'ליצירת דף' }, tail: null };
+      ? { state: 'new', mood: 'waving', lead: 'היי, אני Pagey. עוד אין אתר בחשבון הזה.', done: [], ask: null, tail: 'יצירת אתר נשארת אצל בעלי החשבון.' }
+      : { state: 'new', mood: 'waving', lead: 'היי, אני Pagey. אני בונה איתכם אתר לעסק, בכמה דקות.', done: [], ask: { id: 'create_page', text: 'ספרו לי על העסק, ואני כותב ומעצב את האתר.', cta: 'יצירת האתר שלי' }, tail: null };
   }
 
   // What is true: the page is live, and what it brought. These are counters from the pages themselves.
   const done: string[] = [];
-  if (newLeads) done.push(count(newLeads, 'הדף הביא לכם פנייה חדשה בשבוע האחרון.', (k) => `הדפים הביאו לכם ${k} פניות חדשות בשבוע האחרון.`));
+  if (newLeads) done.push(count(newLeads, 'האתר הביא לכם פנייה חדשה בשבוע האחרון.', (k) => `האתרים הביאו לכם ${k} פניות חדשות בשבוע האחרון.`));
   if (published.length) {
     const views = published.reduce((s, p) => s + (p.view_count ?? 0), 0);
     const clicks = published.reduce((s, p) => s + (p.cta_click_count ?? 0), 0);
-    done.push(count(published.length, 'הדף שלכם באוויר.', (k) => `${k} דפים שלכם באוויר.`) + (views > 0 ? ` עד היום: ${views.toLocaleString('he-IL')} צפיות ו-${clicks.toLocaleString('he-IL')} קליקים.` : ''));
+    done.push(count(published.length, 'האתר שלכם פתוח ללקוחות.', (k) => `${k} אתרים שלכם פתוחים ללקוחות.`) + (views > 0 ? ` עד היום: ${views.toLocaleString('he-IL')} צפיות ו-${clicks.toLocaleString('he-IL')} לחיצות.` : ''));
   }
 
   let ask: NoteAsk | null = null;
   let tail: string | null = null;
   if (newLeads > 0) {
-    ask = { id: 'reply_inquiry', text: 'כדאי לחזור ללקוחות מהר, כל עוד הם זוכרים אתכם.', cta: 'ללידים' };
+    ask = { id: 'reply_inquiry', text: 'כדאי לחזור ללקוחות מהר, כל עוד הם זוכרים אתכם.', cta: 'חזרה ללקוחות' };
   } else if (published.length === 0 && drafts.length > 0) {
-    if (d.member) tail = 'הדף מוכן כטיוטה. פרסום הדף נשאר אצל בעלי החשבון.';
-    else ask = { id: 'publish_draft', text: 'הדף שלכם מוכן כטיוטה. נשאר רק לפרסם אותו.', cta: 'לדף ולפרסום' };
+    if (d.member) tail = 'האתר מוכן ועוד לא פורסם. הפרסום נשאר אצל בעלי החשבון.';
+    else ask = { id: 'publish_draft', text: 'האתר שלכם מוכן ועוד לא פורסם. נשאר רק לפרסם אותו.', cta: 'פרסום האתר' };
   }
 
   if (ask) return { state: 'attention', mood: 'pointing', lead: done.length ? 'מה קורה אצלכם:' : 'כמעט שם.', done, ask, tail };
   if (published.length) return { state: 'done', mood: 'success', lead: 'מה קורה אצלכם:', done, ask: null, tail: 'אין שום דבר שמחכה לכם. שתפו את הקישור, וזה כבר יעבוד בשבילכם.' };
-  return { state: 'quiet', mood: 'question', lead: 'עוד אין דף באוויר.', done, ask: null, tail };
+  return { state: 'quiet', mood: 'question', lead: 'עוד אין אתר פתוח ללקוחות.', done, ask: null, tail };
 }
 
 // ── "הסתרה עד השבוע הבא" ────────────────────────────────────────────────────────────

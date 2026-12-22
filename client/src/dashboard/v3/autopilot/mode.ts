@@ -5,7 +5,8 @@ import type { Autopilot } from './useAutopilot';
 /** Nothing of the automatic product is shown on an account where the feature is not open yet. */
 export function autoAvailable(auto: Autopilot): boolean {
   if (auto.notReady) return false;
-  if (auto.truth.status === 'ok' && auto.truth.data === null && auto.gbp !== null && !auto.gbp.enabled) return false;
+  // a status that could not be read is not "switched off" (README part 174): the screens show the error instead
+  if (auto.truth.status === 'ok' && auto.truth.data === null && auto.gbp !== null && !auto.gbp.enabled && !auto.gbp.failed) return false;
   return true;
 }
 

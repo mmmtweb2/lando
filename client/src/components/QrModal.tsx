@@ -40,23 +40,23 @@ export default function QrModal({ url, title, onClose }: Props) {
       <div
         className="relative w-full max-w-xs rounded-2xl bg-white p-6 shadow-2xl text-center"
         onClick={(e) => e.stopPropagation()}
-        role="dialog" aria-modal="true" aria-label="קוד QR לדף"
+        role="dialog" aria-modal="true" aria-label="קוד לסריקה לאתר"
       >
         <button
           onClick={onClose}
           aria-label="סגירה"
-          className="absolute top-3 left-3 text-slate-400 hover:text-slate-700"
+          className="absolute top-2 left-2 w-11 h-11 rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-100 hover:text-slate-900"
         >
           <X size={18} />
         </button>
-        <h3 className="text-base font-bold text-slate-800 mb-1">קוד QR לדף</h3>
-        <p className="text-xs text-slate-500 mb-4 truncate">{title}</p>
+        <h3 className="text-base font-bold text-slate-800 mb-1">קוד לסריקה לאתר</h3>
+        <p className="text-xs text-slate-600 mb-4 truncate">{title}</p>
         <div className="aspect-square w-full rounded-xl border border-slate-200 bg-white flex items-center justify-center overflow-hidden">
-          {dataUrl && <img src={dataUrl} alt={`קוד QR לדף ${title}`} className="w-full h-full" />}
-          {!dataUrl && !failed && <span className="text-xs text-slate-400">יוצר קוד…</span>}
-          {failed && <span className="text-xs text-red-500">יצירת הקוד נכשלה</span>}
+          {dataUrl && <img src={dataUrl} alt={`קוד לסריקה: ${title}`} className="w-full h-full" />}
+          {!dataUrl && !failed && <span className="text-xs text-slate-600">יוצרים את הקוד…</span>}
+          {failed && <span className="text-xs text-red-700">לא הצלחנו ליצור את הקוד לסריקה</span>}
         </div>
-        <p className="mt-3 text-[11px] text-slate-400 font-mono" dir="ltr">{url}</p>
+        <p className="mt-3 text-xs text-slate-600 font-mono" dir="ltr">{url}</p>
         <a
           href={dataUrl ?? undefined}
           download={fileName}
@@ -66,7 +66,7 @@ export default function QrModal({ url, title, onClose }: Props) {
           <Download size={15} />
           הורדת תמונה (PNG)
         </a>
-        <p className="mt-2 text-[11px] text-slate-400">אפשר להדפיס על כרטיס ביקור, פלייר או חלון הראווה</p>
+        <p className="mt-2 text-xs text-slate-600">אפשר להדפיס על כרטיס ביקור, פלייר או חלון הראווה</p>
       </div>
     </div>
   );

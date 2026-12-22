@@ -43,6 +43,7 @@ export const EDITOR_ROUTES: ReadonlySet<string> = new Set([
   // ── pages: list, leads, editing (never create, publish, renew, delete) ──
   'GET /api/landing/my-pages',
   'GET /api/landing/my-leads',
+  'POST /api/landing/leads/:kind/:id/contacted',   // README part 174: "חזרתי ללקוח" (a member answers customers too)
   'PATCH /api/landing/:id',
   'PATCH /api/landing/:id/category',
   'POST /api/landing/:id/regenerate-text',

@@ -58,8 +58,12 @@ const postUrl = (id: string, tail = '') => `/api/seo/posts/${encodeURIComponent(
 export const serverApi: AutopilotApi = {
   truth: async () => { const b = await call<{ truth: Truth | null; notReady?: boolean }>('/api/seo/truth'); return { truth: b.truth ?? null, notReady: b.notReady === true }; },
   gbp: async () => {
-    try { const b = await call<Partial<GbpStatus>>('/api/seo/gbp/status'); return { enabled: b.enabled === true, connected: b.connected === true, needsReconnect: b.needsReconnect === true }; }
-    catch { return { enabled: false, connected: false, needsReconnect: false }; }
+    try {
+      const b = await call<Partial<GbpStatus> & { state?: string; reason?: string }>('/api/seo/gbp/status');
+      const excluded = b.excluded === true || b.state === 'excluded' || b.reason === 'excluded' || b.reason === 'not_allowed';
+      return { enabled: b.enabled === true, connected: b.connected === true, needsReconnect: b.needsReconnect === true, ...(excluded ? { excluded: true } : {}) };
+    }
+    catch { return { enabled: false, connected: false, needsReconnect: false, failed: true }; }
   },
   sync: async () => (await call<{ truth: Truth }>('/api/seo/truth/sync', 'POST')).truth,
   save: async (patch) => (await call<{ truth: Truth }>('/api/seo/truth', 'PUT', patch)).truth,
@@ -106,7 +110,7 @@ export const serverApi: AutopilotApi = {
     try {
       const b = await call<{ totals?: Partial<GoogleNumbers> }>('/api/seo/gbp/stats');
       return b.totals ? { calls: Number(b.totals.calls) || 0, directions: Number(b.totals.directions) || 0, impressions: Number(b.totals.impressions) || 0 } : null;
-    } catch { return null; }
+    } catch { throw new ApiError(GENERIC_ERROR); }
   },
 };
 

@@ -384,8 +384,8 @@ await test('not connected / no listing / no primary / table missing', async () =
 // ── the screen's copy ────────────────────────────────────────────────────────
 const copy = await import('../client/src/dashboard/v3/autopilot/categoriesCopy');
 await test('screen copy: plain Hebrew, the primary does not change, the checkbox', () => {
-  assert.strictEqual(copy.CATS.title, 'קטגוריות נוספות בגוגל');
-  assert.strictEqual(copy.CATS.intro, 'הקטגוריות קובעות באילו חיפושים העסק מופיע. הקטגוריה הראשית לא משתנה.');
+  assert.strictEqual(copy.CATS.title, 'סוגי עסק נוספים בגוגל');   // README part 174: the glossary's "סוג העסק"
+  assert.strictEqual(copy.CATS.intro, 'סוגי העסק קובעים באילו חיפושים אתם מופיעים. סוג העסק הראשי לא משתנה מכאן.');
   assert.strictEqual(copy.CATS.doesIt, 'אנחנו באמת עושים את זה');
   for (const s of Object.values(copy.CATS)) if (typeof s === 'string') assert.ok(!/—/.test(s), `no em dash: ${s}`);
 });

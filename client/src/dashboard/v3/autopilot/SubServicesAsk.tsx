@@ -24,6 +24,9 @@ export function SubServicesAsk({ preview, services, canAdd, onAdd }: {
   const api = useMemo(() => (preview ? sampleSubservicesApi() : serverSubservicesApi), [preview]);
   const headId = useId();
   const [view, setView] = useState<SubservicesView | null>(null);
+  // README part 174 (GX-22): a failed read is one quiet line with a retry, not a silent gap
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'ok' | 'error' | 'info'; text: string } | null>(null);
@@ -31,9 +34,9 @@ export function SubServicesAsk({ preview, services, canAdd, onAdd }: {
 
   useEffect(() => {
     let alive = true;
-    api.get().then((v) => alive && setView(v), () => alive && setView(null));   // an extra, never in the way: no error box
+    api.get().then((v) => { if (alive) { setView(v); setFailed(false); } }, () => { if (alive) { setView(null); setFailed(true); } });
     return () => { alive = false; };
-  }, [api, listKey]);
+  }, [api, listKey, tick]);
 
   const have = useMemo(() => new Set(services.map(key)), [services]);
   const candidates = (view?.candidates ?? []).filter((c) => !have.has(key(c.name)));
@@ -58,6 +61,13 @@ export function SubServicesAsk({ preview, services, canAdd, onAdd }: {
     }
   }, [api]);
 
+  if (failed) {
+    return (
+      <p className="dv3-a-hint dv3-sub-failed" role="status">
+        {SUBS.failed} <button type="button" className="dv3-a-inlinelink" onClick={() => setTick((t) => t + 1)}>{SUBS.retry}</button>
+      </p>
+    );
+  }
   if (!view || (!offered.length && !candidates.length && !note)) return null;
   const toggle = (k: string) => setPicked((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]));
 

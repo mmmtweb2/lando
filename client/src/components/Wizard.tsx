@@ -846,7 +846,7 @@ function LoadingPreview({ designStyle }: { designStyle: DesignStyle }) {
       {/* Lando accompanies the build */}
       <div className="relative flex items-center justify-center">
         <div
-          className="absolute w-24 h-24 rounded-full opacity-20 animate-ping"
+          className="absolute w-24 h-24 rounded-full opacity-20 animate-ping motion-reduce:animate-none"
           style={{ background: gradient }}
         />
         <div className="relative z-10 lando-hover">

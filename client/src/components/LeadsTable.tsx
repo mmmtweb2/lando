@@ -73,13 +73,13 @@ function formatTime(iso: string) {
   });
 }
 
-function toWhatsAppHref(phone: string): string {
+export function toWhatsAppHref(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   const intl = digits.startsWith('972') ? digits : `972${digits.replace(/^0/, '')}`;
   return `https://wa.me/${intl}`;
 }
 
-function exportToCSV(items: LeadFeedItem[]) {
+export function exportToCSV(items: LeadFeedItem[]) {
   const headers = ['סוג', 'שם', 'טלפון', 'אימייל', 'הודעה', 'תאריך', 'שעה', 'עמוד', 'שפה'];
   const rows = items.map((l) => [
     KIND_LABEL[l.kind],

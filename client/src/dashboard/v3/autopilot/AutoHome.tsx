@@ -170,6 +170,7 @@ export function Results({ auto, numbers, onAll }: { auto: Autopilot; numbers: Ho
             </div>
           ))}
           <p className="dv4-fine">{numbers.note}</p>
+          {auto.numbersFailed && <p className="dv4-fine" role="status">{HOME.numbersFailed}</p>}
         </div>
       </div>
       <button type="button" className="dv4-more" onClick={onAll}>{HOME.resultsAll} <ChevronLeft size={16} aria-hidden /></button>
