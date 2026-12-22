@@ -13,7 +13,7 @@ const ICON: Record<ActivityKind, LucideIcon> = {
   card_synced: RefreshCw, card_approved: ClipboardCheck,
   post_planned: PencilLine, post_published: Send, post_skipped: SkipForward, post_failed: AlertTriangle,
   reply_published: MessageSquare, reply_drafted: Pencil,
-  page_created: FileText,
+  page_created: FileText, business_page_set: FileText,
   card_field_synced: MapPin,
   photo_added: ImagePlus, photo_removed: ImageMinus, photo_to_page: ImagePlus,
 };

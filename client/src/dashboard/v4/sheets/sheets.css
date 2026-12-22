@@ -1,0 +1,65 @@
+/* Dashboard v4, stage 2 (README part 176): the sheets of "האתר שלי" (colours, contact, services, hide, share).
+   Scoped to .v4 like v4.css; sizes in rem follow html.v4-root (17px / 19px). Opened from the site editor (no
+   v4-root there), a sheet is scaled to the same 17px with zoom (see .v4-sheetwrap[data-solo]). */
+
+.v4-sheetwrap[data-solo] .v4-sheet { zoom: 1.0625; }
+.v4-spin { animation: v4-spin 1s linear infinite; }
+@keyframes v4-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .v4-spin { animation: none; } }
+
+/* a save button that stays in view at the end of a long sheet body */
+.v4-sh-foot-in { position: sticky; bottom: -16px; margin: 16px -20px -16px; padding: 10px 20px calc(14px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--v4-line); }
+
+/* ── form ── */
+.v4f { display: flex; flex-direction: column; gap: 14px; }
+.v4f-field { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.v4f-field > label, .v4f-label { font: 700 .94rem/1.3 var(--v4-f); color: var(--v4-ink); padding: 0; }
+.v4f-input { width: 100%; min-height: var(--tap); border: 1.5px solid #B8C2D3; border-radius: 12px; padding: 10px 14px; font: 400 1rem/1.4 var(--v4-f); color: var(--v4-ink); background: #fff; }
+textarea.v4f-input { resize: vertical; }
+.v4f-input:focus { outline: 3px solid var(--v4-pri); outline-offset: 1px; border-color: var(--v4-pri); }
+.v4f-input[aria-invalid=true] { border-color: var(--v4-red); }
+.v4f-hint { font-size: .88rem; color: var(--v4-ink2); margin: 0; }
+.v4f-err { font: 600 .88rem/1.4 var(--v4-f); color: var(--v4-red); margin: 0; }
+.v4f-ok { display: flex; gap: 8px; align-items: flex-start; background: var(--v4-ok-bg); color: var(--v4-ok); border-radius: 12px; padding: 10px 12px; margin: 0; font-size: .94rem; }
+.v4f-ok-t { color: var(--v4-ok); font-weight: 700; }
+.v4f-check { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-size: 1rem; cursor: pointer; }
+.v4f-check input { width: 24px; height: 24px; accent-color: var(--v4-pri); flex: none; }
+.v4f-locked { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--v4-line); background: #F6F8FB; border-radius: 12px; padding: 10px 14px; white-space: pre-line; }
+.v4f-seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.v4f-seg button { min-height: var(--tap); border-radius: 12px; border: 1.5px solid #B8C2D3; background: #fff; font: 600 .94rem/1.2 var(--v4-f); color: var(--v4-ink); display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.v4f-seg button[aria-checked=true] { border-color: var(--v4-pri); background: var(--v4-pri-soft); color: var(--v4-pri); }
+@media (min-width: 520px) { .v4f-seg { grid-template-columns: repeat(4, 1fr); } }
+.v4f-status { min-height: 1.4em; }
+
+/* ── colours ── */
+.v4-swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 6px; }
+.v4-swatch { position: relative; min-height: 76px; border: 1.5px solid var(--v4-line); border-radius: 16px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 700 .88rem/1.2 var(--v4-f); color: var(--v4-ink); cursor: pointer; padding: 8px 4px; }
+.v4-swatch[aria-checked=true] { border: 3px solid var(--v4-pri); }
+.v4-swatch:disabled { opacity: .55; cursor: default; }
+.v4-swatch-on { position: absolute; top: 6px; inset-inline-start: 6px; color: var(--v4-pri); }
+.v4-dots { display: flex; align-items: center; justify-content: center; min-height: 26px; color: var(--v4-pri); }
+.v4-dots i { width: 24px; height: 24px; border-radius: 12px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15, 23, 42, .15); display: block; }
+.v4-dots i + i { margin-inline-start: -6px; }
+
+.v4-mini { border: 1px solid var(--v4-line); border-radius: 16px; overflow: hidden; background: #fff; }
+.v4-mini-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: .88rem; border-bottom: 1px solid var(--v4-line); }
+.v4-mini-top img, .v4-mini-top > span { width: 26px; height: 26px; border-radius: 8px; object-fit: contain; background: var(--mp); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.v4-mini-hero { min-height: 128px; background-size: cover; background-position: center; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 10px; padding: 14px; }
+.v4-mini-hero p { margin: 0; color: #fff; font: 800 1.06rem/1.3 var(--v4-f); text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+.v4-mini-cta { display: inline-flex; min-height: 36px; align-items: center; padding: 0 14px; border-radius: 999px; font: 700 .82rem/1 var(--v4-f); }
+.v4-mini-svc { list-style: none; margin: 0; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 6px; font-size: .88rem; }
+.v4-mini-svc li { display: flex; align-items: center; gap: 8px; }
+.v4-mini-svc i { width: 10px; height: 10px; border-radius: 5px; flex: none; }
+
+/* ── services ── */
+.v4-svc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.v4-svc-row { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.v4-svc-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.v4-svc-move { display: flex; gap: 4px; }
+.v4-icon-btn { width: 48px; height: 48px; border-radius: 12px; border: 1.5px solid var(--v4-line); background: #fff; color: var(--v4-ink); display: grid; place-items: center; cursor: pointer; }
+.v4-icon-btn:disabled { opacity: .4; cursor: default; }
+.v4-svc-was { background: var(--v4-ok-bg); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.v4-svc-was p { margin: 0; font-size: .94rem; }
+
+/* ── the paused site's row and the head's status ── */
+.v4-pv-paused { opacity: .55; filter: grayscale(.6); }

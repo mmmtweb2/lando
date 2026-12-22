@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { readFile } from 'fs/promises';
 import path from 'path';
 import { supabase } from '../config/supabase';
+import { readPausedAt } from '../services/sitePause.service';
 import { getAccountStatus } from '../services/billing.service';
 import { canonicalUrl, resolveBPage } from '../services/subdomain.service';
 import { buildJsonLdScripts, injectSeoBody, renderSeoBody, SeoPage, stripBootShell } from '../services/seoRender';
@@ -113,7 +114,9 @@ export async function servePageWithOgTags(req: Request, res: Response): Promise<
   // WhatsApp and Facebook that promise a working page and deliver an offline
   // one; that reflects worse on the customer than a plain link does.
   const ogStatus = effectiveStatus;
-  if (ogStatus === 'draft' || ogStatus === 'frozen') {
+  // README part 176: a site its owner hid ("האתר בהפסקה קצרה") gets no rich preview either (its search pages follow it)
+  const ogPaused = ogStatus === 'published' && !!(await readPausedAt(parentId ?? (page as { id: string }).id));
+  if (ogStatus === 'draft' || ogStatus === 'frozen' || ogPaused) {
     const shell = await loadHtmlShell();
     res.status(200).setHeader('Content-Type', 'text/html').send(injectSubdomainSlug(shell, res));
     return;

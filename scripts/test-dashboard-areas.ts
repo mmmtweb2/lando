@@ -130,7 +130,7 @@ assert.ok(shows(row('home.sign'), 'seo', false) && !shows(row('home.share'), 'se
 assert.ok(!shows(row('site.delete'), 'pages', true));
 
 // 3. parity: every capability of the product has a row in its area, and a stage-1 row is really used on screen
-interface ParityItem { id: string; feature: string; tab?: string; row?: string; stage?: 1 | 2; status?: 'removed'; reason?: string }
+interface ParityItem { id: string; feature: string; tab?: string; row?: string; stage?: 1 | 2; status?: 'removed' | 'done'; reason?: string; done?: string }
 const parity = JSON.parse(readFileSync(join(__dirname, '../client/src/dashboard/v4/parity.json'), 'utf8')) as ParityItem[];
 assert.ok(parity.length >= 69, 'the 69 capabilities of parity.csv, and the gaps after them');
 const v4dir = join(__dirname, '../client/src/dashboard/v4');

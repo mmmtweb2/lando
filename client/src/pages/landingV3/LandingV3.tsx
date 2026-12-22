@@ -4,7 +4,7 @@
 // visitors who ask for reduced motion. Rendered by LandingViewer when `designV3` is on.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ComponentType, ReactNode } from 'react';
-import { Camera, ChevronLeft, ChevronRight, MapPin, Phone, Plus, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, MapPin, Palette, Phone, Plus, Sparkles, X } from 'lucide-react';
 import { buildPalette } from './color';
 import { groupWords, keepTogether } from '../../lib/keepTogether';
 import { Bidi } from '../../components/Bidi';
@@ -29,6 +29,8 @@ type ImageComp = ComponentType<{
 }>;
 type SectionWrapComp = ComponentType<{
   children: ReactNode; isEditing: boolean; isHidden: boolean; label: string; onToggleHide: () => void;
+  /** README part 176: where an editor deep link (focus=services|faq|gallery|texts) scrolls to: data-v3-sec */
+  anchor?: string;
 }>;
 
 export interface V3Ctx {
@@ -106,6 +108,8 @@ export interface V3Ctx {
   editContact?: (() => void) | null;
   /** Editor only (README part 171): add / delete / reorder questions and "עוד 3 שאלות"; null for visitors. */
   faqEdit?: FaqEditApi | null;
+  /** Editor only (README part 176): the yellow named tags on the page; null for visitors and outside edit mode. */
+  editTags?: { colors: (() => void) | null; polishServices: (() => void) | null } | null;
 }
 
 const d = (n: number): CSSProperties => ({ ['--d' as string]: `${n.toFixed(2)}s` } as CSSProperties);
@@ -348,9 +352,12 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
   const stWords = statement.replace(/[.!?]$/, '').split(' ');
   const stLast = stWords.pop() ?? '';
 
-  const sec = (ids: string[], label: string, node: ReactNode) => (
-    <SW isEditing={c.isEditing} isHidden={c.isHidden(ids)} label={label} onToggleHide={() => c.toggleHidden(ids)}>{node}</SW>
+  const sec = (ids: string[], label: string, node: ReactNode, anchor?: string) => (
+    <SW isEditing={c.isEditing} isHidden={c.isHidden(ids)} label={label} onToggleHide={() => c.toggleHidden(ids)} anchor={anchor}>{node}</SW>
   );
+  const secA = (anchor: string, ids: string[], label: string, node: ReactNode) => sec(ids, label, node, anchor);
+  // README part 176: the yellow named tags (the approved prototype), only in edit mode
+  const tags = c.isEditing && c.canEdit ? c.editTags ?? null : null;
 
   // The body sections are drawn in the order the page's category asks for (config/pageCategory.ts); a thunk that is
   // not in the order is never called, so the numbering of the folios always follows what is on the page.
@@ -431,8 +438,11 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
                   </div>
                 </div>
               </div>
-              {c.isEditing && c.canEdit && (
-                <button type="button" className="hp-edit" onClick={() => c.openImageModal('hero')}><Camera size={14} /> שנה תמונה</button>
+              {tags && (
+                <div className="ed-tags">
+                  <button type="button" className="ed-tag" onClick={() => c.openImageModal('hero')} data-tag="hero-image"><Camera size={18} aria-hidden /> החלפת תמונה</button>
+                  {tags.colors && <button type="button" className="ed-tag" onClick={tags.colors} data-tag="colors"><Palette size={18} aria-hidden /> צבעים</button>}
+                </div>
               )}
             </section>
             {facts.length > 0 && (
@@ -461,9 +471,10 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
               </div>
               {c.isEditing && c.canEdit && (
                 <button type="button" className="tile-add hero-add" onClick={() => c.openImageModal('hero')}>
-                  <Camera size={18} /> הוסיפו תמונה ראשית
+                  <Camera size={18} /> הוספת תמונה ראשית
                 </button>
               )}
+              {tags?.colors && <button type="button" className="ed-tag" onClick={tags.colors} data-tag="colors"><Palette size={18} aria-hidden /> צבעים</button>}
             </div>
             {facts.length > 0 && (
               <dl className="facts" data-io="">
@@ -477,7 +488,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
 
         {ordered({
         // about: a big statement + body copy
-        about: () => c.about && (c.about.content || c.isEditing) && sec(['about'], 'קצת עלינו', (
+        about: () => c.about && (c.about.content || c.isEditing) && secA('about', ['about'], 'קצת עלינו', (
           <section className="wrap about"><div className="sec" style={{ '--pad': '56px' } as CSSProperties}>
             {folio(nextNo(), c.getEdit('about.heading', c.about.heading || c.t.aboutFallback))}
             <div>
@@ -495,10 +506,11 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
         )),
 
         // services: a price-list, not cards
-        services: () => c.services.length > 0 && sec(['services_bento', 'services_grid'], 'שירותים', (
+        services: () => c.services.length > 0 && secA('services', ['services_bento', 'services_grid'], 'שירותים', (
           <section className={`wrap ${dial.leaders ? 'leaders' : ''}`}><div className="sec">
             {folio(nextNo(), c.headings.services)}
             <div>
+            {tags?.polishServices && <p className="ed-tag-row"><button type="button" className="ed-tag" onClick={tags.polishServices} data-tag="polish-services"><Sparkles size={18} aria-hidden /> לשפר ניסוח</button></p>}
             <ol className="rows">
               {c.services.map((s, i) => {
                 const title = c.getEdit(`services.${i}.title`, s.title);
@@ -547,7 +559,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
 
         // gallery: the owner's other photos. The layout follows how many there are and whether they are
         // portrait or landscape; it is made of whole rows, so it never ends with a gap (see planGallery)
-        gallery: () => (filledGallery.length > 0 || c.canEdit && c.isEditing) && sec(['gallery'], 'גלריה', (
+        gallery: () => (filledGallery.length > 0 || c.canEdit && c.isEditing) && secA('gallery', ['gallery'], 'גלריה', (
           <section className="wrap"><div className="sec" style={{ '--padD': '72px', '--pad': '56px' } as CSSProperties}>
             {folio(nextNo(), c.isEditing
               ? <ET as="span" value={c.getEdit('gallery.heading', c.t.gallery)} onCommit={(v) => c.setEdit('gallery.heading', v)} isEditing />
@@ -656,7 +668,7 @@ export default function LandingV3({ ctx }: { ctx: V3Ctx }) {
         )),
 
         // faq: hairlines only
-        faq: () => (c.faq.length > 0 || !!c.faqEdit) && sec(['faq_accordion'], 'שאלות נפוצות', (
+        faq: () => (c.faq.length > 0 || !!c.faqEdit) && secA('faq', ['faq_accordion'], 'שאלות נפוצות', (
           <section className="wrap faq"><div className="sec" style={{ '--pad': '56px' } as CSSProperties}>
             {folio(nextNo(), c.headings.faq)}
             <div>

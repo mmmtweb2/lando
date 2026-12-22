@@ -27,6 +27,8 @@ export interface V4Page {
   card_refresh?: boolean;
   /** GX-06 (README part 175): when this unpublished site is deleted if nothing changes; null = it is kept (published, or the promotion product). */
   delete_at?: string | null;
+  /** README part 176 (migration 067): the owner hid this site from customers ("האתר בהפסקה קצרה"); null = open */
+  paused_at?: string | null;
 }
 
 /** An inquiry with the owner's "חזרתי ללקוח" mark (migration 066; null = still new). */

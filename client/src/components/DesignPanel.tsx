@@ -58,41 +58,43 @@ export default function DesignPanel({
   const isCurrent = (p: string, a: string) => normalizeHex(p) === normalizeHex(primary) && normalizeHex(a) === normalizeHex(accent);
 
   return (
-    <div ref={ref} role="dialog" aria-label="עיצוב וצבעים" dir="rtl" data-design-panel
-      className="fixed top-[4.75rem] inset-x-3 sm:inset-x-auto sm:right-4 sm:w-80 z-[55] max-h-[calc(100dvh-10.5rem)] overflow-y-auto rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl p-4 flex flex-col gap-4 text-slate-700">
-      <div className="flex items-center justify-between">
-        <p className="flex items-center gap-1.5 text-sm font-bold text-slate-800"><Palette size={15} aria-hidden /> עיצוב וצבעים</p>
-        <button type="button" onClick={onClose} aria-label="סגירה" className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-slate-100 text-slate-500"><X size={16} aria-hidden /></button>
+    // README part 176: a panel like every other editor tool (bottom sheet on a phone, side panel from 640px,
+    // editorTools.css), with a 44px close. Not modal: the page behind changes colour live.
+    <div ref={ref} role="dialog" aria-label="צבעים" dir="rtl" data-design-panel data-editor-panel className="ed-panel">
+      <div className="ed-panel-head">
+        <h2 className="flex items-center gap-2"><Palette size={20} aria-hidden /> צבעים</h2>
+        <button type="button" onClick={onClose} aria-label="סגירה" className="ed-x"><X size={22} aria-hidden /></button>
       </div>
+      <div className="ed-panel-body text-slate-700">
 
       {/* Colours from the logo */}
       <section className="flex flex-col gap-2">
         <button type="button" onClick={() => (logoUrl ? void fromLogo() : onOpenLogo())} disabled={logo.kind === 'loading'} data-logo-colors
-          className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-slate-800 px-3 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-60">
+          className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-slate-800 px-3 text-[16px] font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-60">
           {logo.kind === 'loading' ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Camera size={15} aria-hidden />}
           {logo.kind === 'loading' ? 'קוראים את הלוגו...' : 'צבעים מהלוגו'}
         </button>
-        {!logoUrl && <p className="text-xs text-slate-500 leading-snug">עדיין אין לוגו בדף. לחיצה תפתח את העלאת הלוגו, ואחר כך אפשר לקחת ממנו צבעים.</p>}
-        {logo.kind === 'error' && <p role="alert" className="text-xs text-red-600 leading-snug">{logo.text}</p>}
+        {!logoUrl && <p className="text-[15px] text-slate-500 leading-snug">עדיין אין לוגו בדף. לחיצה תפתח את העלאת הלוגו, ואחר כך אפשר לקחת ממנו צבעים.</p>}
+        {logo.kind === 'error' && <p role="alert" className="text-[15px] text-red-600 leading-snug">{logo.text}</p>}
         {logo.kind === 'ready' && (
           <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3" data-logo-suggestion>
-            <p className="text-xs font-semibold text-slate-600">הצבעים שמצאנו בלוגו:</p>
+            <p className="text-[15px] font-semibold text-slate-600">הצבעים שמצאנו בלוגו:</p>
             <div className="flex items-center gap-2">
               {logo.data.colors.map((c) => (
                 <span key={c} className="h-8 w-8 rounded-lg border border-slate-200" style={{ backgroundColor: c }} title={c} aria-label={`צבע ${c}`} />
               ))}
             </div>
-            <div className="flex items-center gap-3 text-xs text-slate-600">
+            <div className="flex items-center gap-3 text-[15px] text-slate-600">
               <span className="flex items-center gap-1.5"><span className="h-5 w-5 rounded-md border border-slate-200" style={{ backgroundColor: logo.data.suggestion.primary }} /> ראשי</span>
               <span className="flex items-center gap-1.5"><span className="h-5 w-5 rounded-md border border-slate-200" style={{ backgroundColor: logo.data.suggestion.accent }} /> הדגשה</span>
             </div>
-            {logo.data.suggestion.adjusted && <p className="text-[11px] text-slate-500 leading-snug">הכהינו מעט את הצבע הראשי כדי שטקסט לבן עליו יהיה קריא.</p>}
+            {logo.data.suggestion.adjusted && <p className="text-[14px] text-slate-500 leading-snug">הכהינו מעט את הצבע הראשי כדי שטקסט לבן עליו יהיה קריא.</p>}
             <div className="flex gap-2">
               <button type="button" data-logo-apply
                 onClick={() => { onColors({ primary: logo.data.suggestion.primary, accent: logo.data.suggestion.accent }); setLogo({ kind: 'idle' }); }}
-                className="flex-1 min-h-[40px] rounded-lg bg-slate-900 text-sm font-bold text-white hover:bg-slate-800">החלה</button>
+                className="flex-1 min-h-[40px] rounded-lg bg-slate-900 text-[16px] font-bold text-white hover:bg-slate-800">החלה</button>
               <button type="button" onClick={() => setLogo({ kind: 'idle' })}
-                className="min-h-[40px] rounded-lg px-3 text-sm font-semibold text-slate-500 hover:bg-slate-100">לא עכשיו</button>
+                className="min-h-[40px] rounded-lg px-3 text-[16px] font-semibold text-slate-500 hover:bg-slate-100">לא עכשיו</button>
             </div>
           </div>
         )}
@@ -100,13 +102,13 @@ export default function DesignPanel({
 
       {/* Ready palettes */}
       <section className="flex flex-col gap-2">
-        <p className="text-xs font-bold text-slate-600">צבעים מוכנים</p>
+        <p className="text-[15px] font-bold text-slate-600">צבעים מוכנים</p>
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="צבעים מוכנים">
           {PRESET_PALETTES.map((p) => {
             const on = isCurrent(p.primary, p.accent);
             return (
               <button key={p.id} type="button" role="radio" aria-checked={on} onClick={() => onColors({ primary: p.primary, accent: p.accent })}
-                className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[11px] font-semibold transition ${on ? 'border-slate-800 bg-slate-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+                className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[14px] font-semibold transition ${on ? 'border-slate-800 bg-slate-50' : 'border-slate-200 hover:bg-slate-50'}`}>
                 <span className="relative flex h-7 w-full overflow-hidden rounded-md">
                   <span className="flex-[2]" style={{ backgroundColor: p.primary }} />
                   <span className="flex-1" style={{ backgroundColor: p.accent }} />
@@ -121,19 +123,19 @@ export default function DesignPanel({
 
       {/* The owner's own colours */}
       <section className="flex flex-col gap-2">
-        <p className="text-xs font-bold text-slate-600">צבע משלכם</p>
-        <label className="flex items-center justify-between text-sm">
+        <p className="text-[15px] font-bold text-slate-600">צבע משלכם</p>
+        <label className="flex items-center justify-between text-[16px]">
           ראשי
           <input type="color" value={primary} onChange={(e) => onColors({ primary: e.target.value })}
             className="w-10 h-10 rounded-lg cursor-pointer border border-slate-200 bg-transparent" />
         </label>
-        <label className="flex items-center justify-between text-sm">
+        <label className="flex items-center justify-between text-[16px]">
           הדגשה
           <input type="color" value={accent} onChange={(e) => onColors({ accent: e.target.value })}
             className="w-10 h-10 rounded-lg cursor-pointer border border-slate-200 bg-transparent" />
         </label>
         {tooLight && (
-          <div role="alert" className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-snug text-amber-900" data-contrast-warning>
+          <div role="alert" className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[15px] leading-snug text-amber-900" data-contrast-warning>
             <p className="flex items-start gap-1.5"><AlertTriangle size={14} className="mt-0.5 flex-shrink-0" aria-hidden />
               הצבע הראשי בהיר מדי: טקסט לבן עליו וכותרות בצבע הזה יהיו קשים לקריאה ({ratio.toFixed(1)}:1, צריך לפחות {AA_CONTRAST}:1).</p>
             <button type="button" onClick={() => onColors({ primary: readablePrimary(primary) })}
@@ -144,20 +146,21 @@ export default function DesignPanel({
 
       {/* Images: the same tools as on the page */}
       <section className="flex flex-col gap-2">
-        <p className="text-xs font-bold text-slate-600">תמונות</p>
+        <p className="text-[15px] font-bold text-slate-600">תמונות</p>
         <button type="button" onClick={onReplaceHero} data-replace-hero
-          className="flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-50 px-3 text-sm font-semibold hover:bg-slate-100">
+          className="flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-50 px-3 text-[16px] font-semibold hover:bg-slate-100">
           <ImageIcon size={15} aria-hidden /> החלפת התמונה הראשית
         </button>
         <button type="button" onClick={onOpenLogo}
-          className="flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-50 px-3 text-sm font-semibold hover:bg-slate-100">
+          className="flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-50 px-3 text-[16px] font-semibold hover:bg-slate-100">
           <Camera size={15} aria-hidden /> {logoUrl ? 'החלפת הלוגו' : 'העלאת לוגו'}
         </button>
       </section>
 
-      <p className="text-[11px] text-slate-400 leading-tight">
-        {pending ? 'הצבעים החדשים כבר בדף. הם יישמרו עם "שמור שינויים".' : 'צבעים נשמרים עם "שמור שינויים". תמונות ולוגו נשמרים מיד.'}
+      <p className="text-[14px] text-slate-400 leading-tight">
+        {pending ? 'הצבעים החדשים כבר באתר. הם יישמרו עם "שמירת השינויים".' : 'צבעים נשמרים עם "שמירת השינויים". תמונות ולוגו נשמרים מיד.'}
       </p>
+      </div>
     </div>
   );
 }

@@ -284,7 +284,9 @@
   "today": "עובד",
   "tab": "site",
   "row": "site.texts",
-  "stage": 1
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: עורך: כלים עם שמות (גיליון \"כלים\"), במקום העיגולים"
  },
  {
   "id": "P37",
@@ -292,7 +294,9 @@
   "today": "עובד, קשה למצוא",
   "tab": "site",
   "row": "site.logo",
-  "stage": 1
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: לוגו: כלי עם שם בגיליון \"כלים\" ובקישור focus=logo"
  },
  {
   "id": "P38",
@@ -300,7 +304,9 @@
   "today": "עובד, קשה מאוד למצוא",
   "tab": "site",
   "row": "site.colors",
-  "stage": 1
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: גיליון \"צבעים\" מהדשבורד: ערכות, מהלוגו, תצוגה מקדימה"
  },
  {
   "id": "P39",
@@ -308,7 +314,9 @@
   "today": "עובד, מפוצל",
   "tab": "site",
   "row": "site.contact",
-  "stage": 1
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: גיליון פרטי קשר אחד: האתר שלי, הבית והעורך"
  },
  {
   "id": "P40",
@@ -316,7 +324,9 @@
   "today": "לא ברור למנויי קידום (קרדיטים)",
   "tab": "site",
   "row": "site.texts",
-  "stage": 1
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: קרדיטים במילים בגיליון \"כלים\" (\"קרדיט אחד\", \"6 קרדיטים\")"
  },
  {
   "id": "P41",
@@ -332,7 +342,9 @@
   "today": "עובד, קשה למצוא",
   "tab": "site",
   "row": "site.category",
-  "stage": 1
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: סוג העסק: כלי עם שם, focus=category"
  },
  {
   "id": "P43",
@@ -340,7 +352,9 @@
   "today": "עובד, קשה למצוא",
   "tab": "site",
   "row": "site.languages",
-  "stage": 1
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: שפות: כלי עם שם, focus=languages"
  },
  {
   "id": "P44",
@@ -404,7 +418,9 @@
   "today": "עובד בדפים, אין בקידום",
   "tab": "site",
   "row": "site.share",
-  "stage": 1
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: שיתוף האתר גם למנויי קידום"
  },
  {
   "id": "P52",
@@ -412,7 +428,9 @@
   "today": "עובד בדפים, אין בקידום",
   "tab": "site",
   "row": "site.header",
-  "stage": 1
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: צפיות ופניות החודש בראש האזור, לשני המוצרים"
  },
  {
   "id": "P53",
@@ -601,7 +619,9 @@
   "today": "נופל בין הכיסאות · גבוה",
   "tab": "site",
   "row": "site.linkbusiness",
-  "stage": 1
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: POST /api/landing/:id/business-page ושורה עם אישור"
  },
  {
   "id": "GX-08",
@@ -665,7 +685,9 @@
   "today": "נופל בין הכיסאות · בינוני",
   "tab": "site",
   "row": "site.phrases",
-  "stage": 2
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: עמודים לחיפושים בעיצוב של האתר (v3), עם הצבעים והלוגו שלו"
  },
  {
   "id": "GX-16",
@@ -730,5 +752,15 @@
   "tab": "more",
   "row": "more.help",
   "stage": 1
+ },
+ {
+  "id": "GX-24",
+  "feature": "הסתרת האתר מלקוחות (הפסקה זמנית, לא חיוב)",
+  "today": "לא היה",
+  "tab": "site",
+  "row": "site.hide",
+  "stage": 2,
+  "status": "done",
+  "done": "README 176: POST /api/landing/:id/pause, מיגרציה 067, עמוד \"האתר בהפסקה קצרה\""
  }
 ]

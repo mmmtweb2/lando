@@ -12,6 +12,7 @@ import { addTranslation, editTranslation, listTranslations, publishTranslation, 
 import { getGooglePhotos, postGooglePhotos } from '../controllers/pageGoogle.controller';
 import { postRefreshApply, postRefreshPreview } from '../controllers/pageRefresh.controller';
 import { postLogoColors, postMoreFaq } from '../controllers/editorTools.controller';
+import { postBusinessPage, postSitePause } from '../controllers/siteControls.controller';
 
 const router = Router();
 
@@ -104,6 +105,11 @@ router.post('/:id/renewal-opt-out', requireAuth, requireOwnPage, requireAccountO
 // "השארת האתר" (README part 175): an unpublished page about to be deleted is kept for another cycle.
 router.post('/:id/keep', requireAuth, requireOwnPage, requireAccountOwner, keepDraftPage);
 router.post('/:id/publish', requireAuth, requireOwnPage, requireAccountOwner, publishLandingPage);
+// README part 176: hide the site from customers / bring it back (migration 067), and GX-07 "זה האתר של העסק".
+// Owner-only, not billing: nothing is charged, renewed or published.
+const siteControlLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, message: 'יותר מדי בקשות. נסו שוב בעוד דקה.' });
+router.post('/:id/pause', siteControlLimiter, requireAuth, requireOwnPage, requireAccountOwner, postSitePause);
+router.post('/:id/business-page', siteControlLimiter, requireAuth, requireOwnPage, requireAccountOwner, postBusinessPage);
 router.patch('/:id/category', requireAuth, requireOwnPage, updatePageCategory);
 router.post('/:id/regenerate-text', requireAuth, requireOwnPage, aiLimiter, regenerateText);
 // README part 171: editor suggestions (nothing is saved until "שמור שינויים"). Logo colours are free; more FAQ costs like a section rewrite.

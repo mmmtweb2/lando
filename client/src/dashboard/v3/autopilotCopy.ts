@@ -135,7 +135,7 @@ export const ACTIVITY_LABEL: Record<ActivityKind, string> = {
   card_synced: 'פרטי העסק', card_approved: 'פרטי העסק',
   post_planned: 'פוסט', post_published: 'פוסט', post_skipped: 'פוסט', post_failed: 'פוסט',
   reply_published: 'ביקורת', reply_drafted: 'ביקורת',
-  page_created: 'דף',
+  page_created: 'דף', business_page_set: 'האתר',
   card_field_synced: 'הכרטיס בגוגל',
   photo_added: 'תמונות', photo_removed: 'תמונות', photo_to_page: 'תמונות',
 };

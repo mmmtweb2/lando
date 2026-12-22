@@ -124,7 +124,8 @@ export async function reconcileAddonPage(email: string, access: AddonAccess): Pr
  * (audit 16.11: never "the account's newest page", which could be a page for another business):
  *   1. the included page the account claimed (published as part of the subscription), else
  *   2. the page created from the business card ("צרו לי דף נחיתה"), recorded in the activity log
- *      as `page:<id>` when it was created.
+ *      as `page:<id>` when it was created, or an existing site the owner chose as the business's site
+ *      ("זה האתר של העסק", README part 176, kind 'business_page_set'), whichever is newer.
  * Only a root page that still exists and belongs to the account counts. Null: there is none yet.
  */
 export async function businessPageId(email: string): Promise<string | null> {
@@ -138,7 +139,8 @@ export async function businessPageId(email: string): Promise<string | null> {
   try {
     const claim = await getClaim(owner);
     if (claim && (await ok(claim.page_id))) return claim.page_id;
-    const { data, error } = await supabase.from('seo_activity').select('ref').eq('owner_email', owner).eq('kind', 'page_created')
+    // README part 176 (GX-07): 'business_page_set' = the owner chose an existing site ("זה האתר של העסק"). Newest wins.
+    const { data, error } = await supabase.from('seo_activity').select('ref').eq('owner_email', owner).in('kind', ['page_created', 'business_page_set'])
       .order('created_at', { ascending: false }).limit(20);
     if (error) return null;
     for (const r of (data ?? []) as { ref: string | null }[]) {
