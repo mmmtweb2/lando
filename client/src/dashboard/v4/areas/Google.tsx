@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
+import SiteContactSheet from '../sheets/SiteContactSheet';
 import {
   CalendarClock, Camera, Clock, ExternalLink, FileText, Gauge, Globe, Images, Info, Link2Off, List, MapPin, Megaphone, NotebookPen, Phone, PlugZap,
   RefreshCw, Shapes, Sparkles, Tags, Plus,
@@ -204,10 +205,10 @@ export default function GoogleArea() {
 
       {/* sheets: one question, one "שמירה" each (the earlier screen's editors) */}
       <Sheet open={sheet === 'hours'} title={titleOf.hours} onClose={() => setSheet(null)}>{fieldSheet(titleOf.hours, ['hours', 'specialHours'])}</Sheet>
-      {/* TODO(stage 2 merge): open the shared ContactSheet (v4/sheets/ContactSheet.tsx) for phone and hours once it is on main */}
-      <Sheet open={sheet === 'phone'} title={titleOf.phone} onClose={() => setSheet(null)}>
-        {fieldSheet(titleOf.phone, ['phone'], site ? <p className="v4-sub v4-mt">מספר הוואטסאפ באתר: <a href={`/p/${encodeURIComponent(site.slug)}?edit=1&focus=contact`}>פרטי הקשר באתר</a>.</p> : undefined)}
-      </Sheet>
+      {/* Phone: with a site, the one shared contact sheet (updates Google and the site together); otherwise the card field */}
+      {site
+        ? <SiteContactSheet open={sheet === 'phone'} onClose={() => setSheet(null)} site={site} seo={seo} />
+        : <Sheet open={sheet === 'phone'} title={titleOf.phone} onClose={() => setSheet(null)}>{fieldSheet(titleOf.phone, ['phone'])}</Sheet>}
       <Sheet open={sheet === 'services'} title={titleOf.services} onClose={() => setSheet(null)}>{fieldSheet(titleOf.services, ['services'])}</Sheet>
       <Sheet open={sheet === 'areas'} title={titleOf.areas} onClose={() => setSheet(null)}>{fieldSheet(titleOf.areas, ['serviceArea'])}</Sheet>
       <Sheet open={sheet === 'description'} title={titleOf.description} onClose={() => setSheet(null)}>{fieldSheet(titleOf.description, ['description'])}</Sheet>
