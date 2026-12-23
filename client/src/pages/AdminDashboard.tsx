@@ -12,6 +12,7 @@ import RatingsTab from '../components/admin/RatingsTab';
 import MarketingFunnelPanel from '../components/admin/MarketingFunnelPanel';
 import AlertsTab from '../components/admin/AlertsTab';
 import ListingsTab from '../components/admin/ListingsTab';
+import MaintenanceTab from '../components/admin/MaintenanceTab';
 import DigestAdminPanel from '../components/admin/DigestAdminPanel';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -21,7 +22,7 @@ const TABS = [
   { id: 'overview', label: 'סקירה' }, { id: 'funnel', label: 'משפך' }, { id: 'users', label: 'משתמשים' },
   { id: 'revenue', label: 'הכנסות' }, { id: 'system', label: 'בריאות מערכת' }, { id: 'feedback', label: 'פידבק' },
   { id: 'pages', label: 'דפי נחיתה (Pagey)' }, { id: 'ratings', label: 'דירוגים' }, { id: 'alerts', label: 'התראות' },
-  { id: 'listings', label: 'רישום במקומות נוספים' },
+  { id: 'listings', label: 'רישום במקומות נוספים' }, { id: 'maintenance', label: 'כלי תחזוקה' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 const TAB_KEY = 'pagey_admin_tab';
@@ -847,6 +848,7 @@ export default function AdminDashboard() {
           {tab === 'feedback' && <SeoFeedbackTab adminFetch={adminFetch} />}
           {tab === 'ratings' && <RatingsTab adminFetch={adminFetch} />}
           {tab === 'listings' && <ListingsTab adminFetch={adminFetch} />}
+          {tab === 'maintenance' && <MaintenanceTab adminFetch={adminFetch} />}
 
           {tab === 'pages' && (
             <>
