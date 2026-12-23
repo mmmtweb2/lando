@@ -58,7 +58,9 @@ const rv = (id: string, rating: number, hours: number, extra: Partial<GbpReview>
   assert.equal(cleanReply('תודה רבה. '.repeat(80)), null, 'too long');
   assert.equal(cleanReply(null), null);
   const t1 = thanks({ id: 'rev-aaaaa', reviewer: 'דנה כהן' }, 'אינסטלציה דני');
-  assert.ok(t1.startsWith('דנה, ') && t1.endsWith('צוות אינסטלציה דני'));
+  assert.ok(t1.startsWith('דנה, ') && t1.endsWith(' — אינסטלציה דני') && !t1.includes('צוות'), `README part 184: no "צוות" unless the business is a team: ${t1}`);
+  const tTeam = thanks({ id: 'rev-aaaaa', reviewer: 'דנה כהן' }, 'אינסטלציה דני', [], { voice: 'team' });
+  assert.ok(tTeam.endsWith(' — צוות אינסטלציה דני') && /שמחים|שמחנו|נשמח|אנחנו|לנו|אותנו|בנו|מחכים/.test(tTeam), 'team voice keeps the team wording and sign-off');
   assert.ok(cleanReply(t1), 'the plain thank-you passes its own checks');
   assert.ok(!thanks({ id: 'rev-aaaaa', reviewer: 'http://spam.example' }, 'עסק').includes('spam'), 'a reviewer name that is not a name is not used');
   assert.ok(new Set(['rev-aaaaa', 'rev-bbbbb', 'rev-ccccc', 'rev-ddddd', 'rev-eeeee', 'rev-fffff'].map((id) => thanks({ id, reviewer: null }, 'עסק'))).size > 1, 'the thank-you varies between reviews');
@@ -93,7 +95,7 @@ const rv = (id: string, rating: number, hours: number, extra: Partial<GbpReview>
   assert.deepEqual(res, { accounts: 1, published: 1, drafted: 1, failed: 0 });
   assert.deepEqual(sent.map((s) => s.id), ['rev-five1'], 'only the 5-star review that is old enough is answered');
   assert.equal(sent[0].text, thanks(live[0], 'אינסטלציה דני'), 'what we publish by ourselves is our own sentence, not the model\'s');
-  assert.equal(claimed.get('rev-three')!.draft, model, 'a draft the owner will read may be written by the model');
+  assert.equal(claimed.get('rev-three')!.draft, `${model} — אינסטלציה דני`, 'a draft the owner will read may be written by the model (signed by us)');
   assert.deepEqual([claimed.get('rev-three')!.auto, claimed.get('rev-three')!.published], [false, false], 'the 3-star review is a draft that waits for the owner');
   assert.ok(!claimed.has('rev-fresh'), 'a fresh positive review is left for the owner for a while');
   assert.deepEqual(log.sort(), ['reply_drafted', 'reply_published']);
@@ -124,7 +126,7 @@ const rv = (id: string, rating: number, hours: number, extra: Partial<GbpReview>
   claimed.clear(); sent.length = 0; model = new Error('model down');
   await sweepReplies(NOW, deps);
   assert.equal(sent.length, 1);
-  assert.ok(claimed.get('rev-three')!.draft.includes('נשמח לשמוע עוד'), 'the low-rating draft falls back to the careful template');
+  assert.ok(claimed.get('rev-three')!.draft.includes('להשתפר') && !claimed.get('rev-three')!.draft.includes('צוות'), 'the low-rating draft falls back to the careful template');
 
   // Shabbat and night: nothing is published by us; the review is answered on the next sweep.
   claimed.clear(); sent.length = 0; model = null;
