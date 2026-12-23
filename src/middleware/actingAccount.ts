@@ -140,6 +140,8 @@ export const EDITOR_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/seo/review-drafts/approve-positive',
   'GET /api/seo/businesses/:id/review-message',
   'PUT /api/seo/businesses/:id/review-message',
+  'GET /api/seo/businesses/:id/reply-voice',       // part 184: how replies to reviews are signed
+  'PUT /api/seo/businesses/:id/reply-voice',
   'GET /api/seo/gbp/categories',                   // part 169: additional Google categories
   'POST /api/seo/gbp/categories',
   'DELETE /api/seo/gbp/categories/:id',

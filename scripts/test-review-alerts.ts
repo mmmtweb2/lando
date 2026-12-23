@@ -61,7 +61,9 @@ const rv = (id: string, rating: number, age: number, extra: Record<string, unkno
   assert.equal(firstName(null), null);
   assert.ok(draftReply(5, 'דנה כהן', 'קפה נעמי').startsWith('שלום דנה,'));
   assert.ok(draftReply(5, null, 'קפה נעמי').startsWith('שלום,'));
-  assert.ok(draftReply(1, 'דנה', 'קפה נעמי').includes('מצטערים') && draftReply(1, 'דנה', 'x').includes('ישירות'), 'low rating: apology + direct contact');
+  assert.ok(draftReply(1, 'דנה', 'קפה נעמי').includes('חבל מאוד') && draftReply(1, 'דנה', 'x').includes('ישירות'), 'low rating: apology + direct contact');
+  assert.ok(draftReply(1, 'דנה', 'קפה נעמי', { voice: 'team' }).includes('מצטערים'), 'team voice: "we are sorry"');
+  assert.ok(!draftReply(1, 'דנה', 'קפה נעמי').includes('צוות'), 'README part 184: no "צוות" by default');
   assert.ok(!draftReply(1, 'דנה', 'x').includes('תודה רבה על הביקורת ועל המילים החמות'));
   assert.ok(draftReply(3, null, 'x').includes('להשתפר'));
   assert.equal(validReplyText('  שלום  '), 'שלום');

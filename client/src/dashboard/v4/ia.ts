@@ -270,6 +270,7 @@ export const ROWS: RowDef[] = [
   { id: 'reviews.embed', tab: 'reviews', label: 'הצגת הביקורות באתר אחר שלכם', desc: 'קוד אחד שמציג את הביקורות מגוגל באתר שלכם', opens: 'sheet', place: 'more', products: SEO, caps: ['P30'] },
   { id: 'reviews.requests', tab: 'reviews', label: 'הלקוחות שביקשתם מהם', desc: 'מי קיבל בקשה, מי קיבל תזכורת ומי כתב ביקורת', opens: 'sheet', place: 'more', products: SEO, caps: ['P27'] },
   { id: 'reviews.message', tab: 'reviews', label: 'שינוי נוסח ההודעה ללקוחות', desc: 'הנוסח שנשלח בוואטסאפ עם הקישור לביקורת', opens: 'sheet', place: 'more', products: SEO, caps: [] },
+  { id: 'reviews.signature', tab: 'reviews', label: 'איך לחתום על התשובות', desc: 'בשם אדם אחד או בשם צוות, ואיזה שם מופיע בסוף', opens: 'sheet', place: 'more', products: SEO, caps: [] },
   { id: 'reviews.offer', tab: 'reviews', label: 'קבלו עוד ביקורות בגוגל', desc: 'חלק מהקידום בגוגל, מנוי נפרד', opens: 'screen', place: 'main', products: PAGES, caps: [] },
 
   // ── עוד ─────────────────────────────────────────────────────────────────────────────

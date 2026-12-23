@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bot, Code2, Link as LinkIcon, MessageCircle, MessageSquareReply, MessageSquareText, Printer, RefreshCw, Star, Users, Globe, Megaphone } from 'lucide-react';
+import { Bot, Code2, PenLine, Link as LinkIcon, MessageCircle, MessageSquareReply, MessageSquareText, Printer, RefreshCw, Star, Users, Globe, Megaphone } from 'lucide-react';
 import ReviewRequestsCard, { NO_BUSINESS } from '../../../components/ReviewRequestsCard';
 import ReviewMessageEditor from '../../../components/ReviewMessageEditor';
+import ReplyVoiceEditor from '../../../components/ReplyVoiceEditor';
 import { signPath } from '../../../lib/reviewSign';
 import { useReviewMessage } from '../../../lib/useReviewMessage';
 import ReviewKit from '../../v3/autopilot/ReviewKit';
@@ -26,7 +27,7 @@ import type { SeoData } from '../types';
 // then the three ways to get more reviews, "ענינו לאחרונה" and "איך עונים לבד", and the rest under
 // "עוד אפשרויות". The pages-only account gets one row: what the promotion product does for reviews.
 
-type SheetId = 'whatsapp' | 'nosign' | 'onsite' | 'embed' | 'requests' | 'message' | null;
+type SheetId = 'whatsapp' | 'nosign' | 'onsite' | 'embed' | 'requests' | 'message' | 'signature' | null;
 
 /** "שינוי נוסח ההודעה ללקוחות": the editor of the saved business's wording, open. */
 function MessageSheet({ seo, businessId }: { seo: SeoData; businessId: string | null }) {
@@ -213,6 +214,7 @@ export default function ReviewsArea() {
           <Row id="reviews.embed" icon={Code2} onClick={() => setSheet('embed')} />
           <Row id="reviews.requests" icon={Users} onClick={() => setSheet('requests')} />
           {show('reviews.message') && <Row id="reviews.message" icon={Star} onClick={() => setSheet('message')} />}
+          {show('reviews.signature') && <Row id="reviews.signature" icon={PenLine} onClick={() => setSheet('signature')} />}
         </ul>
       </MoreOptions>
 
@@ -239,6 +241,9 @@ export default function ReviewsArea() {
       </Sheet>
       <Sheet open={sheet === 'message'} title={row('reviews.message').label} onClose={() => setSheet(null)}>
         <MessageSheet seo={seo} businessId={biz.id} />
+      </Sheet>
+      <Sheet open={sheet === 'signature'} title={row('reviews.signature').label} onClose={() => setSheet(null)}>
+        {biz.id ? <div className="dv3-skin"><ReplyVoiceEditor businessId={biz.id} fetcher={seo.reviewsFetch} /></div> : <p className="v4-lead" role="status">{NO_BUSINESS}</p>}
       </Sheet>
     </div>
   );

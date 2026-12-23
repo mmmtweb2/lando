@@ -266,7 +266,11 @@ export async function fetchTotals(access: string, location: string, now: Date, f
 }
 
 // ── Reviews (My Business API v4: the only API that lists reviews and posts replies) ──
-export interface GbpReview { id: string; rating: number; createdAt: string; reviewer: string | null; hasReply: boolean; text: string }
+export interface GbpReview {
+  id: string; rating: number; createdAt: string; reviewer: string | null; hasReply: boolean; text: string;
+  /** the owner's reply as it is on Google now (README part 184: the signature fix touches only replies still exactly ours) */
+  reply?: string;
+}
 const STARS: Record<string, number> = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 
 /** Google sends the star rating as a word and omits fields freely; anything unusable is skipped. */
@@ -282,6 +286,7 @@ export function parseReviews(resp: any): GbpReview[] {
       reviewer: r?.reviewer?.isAnonymous ? null : (typeof r?.reviewer?.displayName === 'string' ? r.reviewer.displayName : null),
       hasReply: !!(r?.reviewReply && typeof r.reviewReply.comment === 'string' && r.reviewReply.comment.trim()),
       text: typeof r?.comment === 'string' ? r.comment.slice(0, 1500) : '',
+      ...(typeof r?.reviewReply?.comment === 'string' && r.reviewReply.comment.trim() ? { reply: r.reviewReply.comment.slice(0, 4100) } : {}),
     });
   }
   return out;

@@ -26,6 +26,8 @@ import { getConnection, markNeedsReconnect } from './gbpStore';
 import { cachedLocations } from './gbpLocationCache';
 import { reportFailure } from './alerts';
 import { autopilotEnabled, getAutomation, missingTable } from './automation.service';
+import { type ReplySettings, draftText } from '../shared/replyVoice';
+import { replySettingsFor } from './replyVoice.service';
 import { type Claims, dbClaims, entitledAccounts, mailReady, notifiedMembers, prefsFooter, sendCustomerMail, typeUnsubUrl, wants } from './emailPrefs';
 
 const APP_URL = (process.env.PUBLIC_APP_URL || 'https://pagey.co.il').replace(/\/$/, '');
@@ -64,13 +66,9 @@ export function firstName(display: string | null): string | null {
  * A short, honest starting point in Hebrew. It never invents details of the visit and never
  * promises anything; the owner edits it before publishing.
  */
-export function draftReply(rating: number, reviewer: string | null, business: string): string {
-  const who = firstName(reviewer);
-  const hello = who ? `שלום ${who},` : 'שלום,';
-  const biz = business.trim().slice(0, 60) || 'העסק';
-  if (rating >= 4) return `${hello} תודה רבה על הביקורת ועל המילים החמות! שמחים שנהניתם, ונשמח לראות אתכם שוב. צוות ${biz}`;
-  if (rating === 3) return `${hello} תודה שלקחתם את הזמן לכתוב לנו. נשמח לשמוע עוד על החוויה ולהשתפר, מוזמנים ליצור איתנו קשר ישירות. צוות ${biz}`;
-  return `${hello} תודה על המשוב, ואנחנו מצטערים שהחוויה לא הייתה כפי שציפיתם. חשוב לנו להבין ולתקן, נשמח אם תיצרו איתנו קשר ישירות כדי שנוכל לטפל בזה. צוות ${biz}`;
+export function draftReply(rating: number, reviewer: string | null, business: string, voice?: ReplySettings | null): string {
+  // README part 184: "צוות <business>" only for a team; otherwise the business's own voice and name.
+  return draftText(rating, firstName(reviewer), business, voice);
 }
 
 export const MAX_REPLY_LEN = 4000;
@@ -132,7 +130,7 @@ export interface SweepDeps {
   /** True when the automatic product answers and drafts this account's reviews (autoReplies.service.ts). Then this sweep only e-mails about drafts that wait; it does not create drafts of its own. */
   managed?(email: string): Promise<boolean>;
   accounts(now: Date): Promise<string[]>;
-  fetchReviews(email: string): Promise<{ reviews: GbpReview[]; location: string; business: string } | null>;
+  fetchReviews(email: string): Promise<{ reviews: GbpReview[]; location: string; business: string; voice?: ReplySettings } | null>;
   claim(rows: NewDraft[]): Promise<DraftRow[]>;
   unnotified(email: string, now: Date): Promise<DraftRow[]>;
   send(to: string, mail: { subject: string; html: string; text: string; unsub: string | null }): Promise<void>;
@@ -211,7 +209,7 @@ export async function sweepReviewAlerts(now = new Date(), deps: SweepDeps = real
         const claimed = await deps.claim(fresh.map(r => ({
           owner_email: email, review_id: r.id, location_name: g.location, rating: r.rating,
           reviewer_first: firstName(r.reviewer), review_created_at: r.createdAt,
-          draft: draftReply(r.rating, r.reviewer, g.business),
+          draft: draftReply(r.rating, r.reviewer, g.business, g.voice),
         })));
         out.drafted += claimed.length;
       }
@@ -278,7 +276,10 @@ const realDeps: SweepDeps = {
     if (!access || !c?.location_name) return null;
     const loc = (await cachedLocations(email, access)).find(l => l.name === c.location_name);
     if (!loc?.account) return null;
-    return { reviews: await listReviews(access, loc.account, loc.name), location: loc.name, business: loc.title };
+    const { data } = await supabase.from('business_truth').select('card').eq('owner_email', email).maybeSingle();
+    const card = (data as { card?: { category?: unknown; description?: unknown } } | null)?.card;
+    const voice = await replySettingsFor(email, { placeId: loc.placeId, title: loc.title }, typeof card?.category === 'string' ? card.category : '', typeof card?.description === 'string' ? card.description : '');
+    return { reviews: await listReviews(access, loc.account, loc.name), location: loc.name, business: loc.title, voice };
   },
   async claim(rows) {
     const created: DraftRow[] = [];
@@ -398,7 +399,8 @@ export async function publish(email: string, id: string, rawText: unknown, now =
     void reportFailure({ kind: 'review_reply_failed', customer: email, detail: `הלקוח לחץ "פרסם" ונכשל: ${e instanceof Error ? e.message.slice(0, 120) : 'unknown'}` });
     throw new DraftError('google');
   }
+  // README part 184: the row keeps the words that really went up (the owner may have edited our draft).
   const { error } = await supabase.from('review_reply_drafts')
-    .update({ status: 'published', published_at: now.toISOString() }).eq('id', id).eq('owner_email', email);
+    .update({ status: 'published', published_at: now.toISOString(), draft: text }).eq('id', id).eq('owner_email', email);
   if (error) throw new Error(error.message);
 }
