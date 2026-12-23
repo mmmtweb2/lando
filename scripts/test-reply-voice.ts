@@ -102,7 +102,7 @@ async function main() {
 
   // 5) replies already published "... צוות Stella"
   const legacyPos = 'דנה, תודה רבה על הביקורת ועל המילים החמות! שמחים מאוד שנהניתם, ונשמח לראות אתכם שוב. צוות Stella';
-  assert.equal(fixLegacySignature(legacyPos, ['Stella'], {}), 'דנה, תודה רבה על הביקורת ועל המילים החמות! כיף לשמוע שנהניתם, ותמיד כיף לראות אתכם שוב. — Stella', 'our team sentence → its personal twin');
+  assert.equal(fixLegacySignature(legacyPos, ['Stella'], {}), 'דנה, תודה רבה על הביקורת ועל המילים החמות! כיף לשמוע שנהניתם, ומחכה לראות אתכם שוב. — Stella', 'our team sentence → its personal twin');
   const legacyFor = 'תודה שכתבתם לנו! משמח לדעת שעיצוב גבות אצלנו ענה על הציפיות. אנחנו כאן לכל דבר שתצטרכו. צוות Stella';
   assert.equal(fixLegacySignature(legacyFor, ['Stella'], {}), 'תודה שכתבתם! משמח לדעת שהשירות של עיצוב גבות ענה על הציפיות. לכל דבר שתצטרכו, אפשר לפנות בכל זמן. — Stella');
   const legacyLow = 'שלום דנה, תודה על המשוב, ואנחנו מצטערים שהחוויה לא הייתה כפי שציפיתם. חשוב לנו להבין ולתקן, נשמח אם תיצרו איתנו קשר ישירות כדי שנוכל לטפל בזה. צוות Stella';
