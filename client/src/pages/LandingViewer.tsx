@@ -582,7 +582,6 @@ function ImageSelectorModal({
   isOpen,
   pageId,
   slot,
-  initialPrompt,
   currentSrc,
   credits,
   primaryColor,
@@ -592,7 +591,6 @@ function ImageSelectorModal({
   isOpen: boolean;
   pageId: string;
   slot: string;
-  initialPrompt: string;
   /** The image currently in this slot (enables the editor); null when the slot is empty. */
   currentSrc?: string | null;
   credits: number;
@@ -611,9 +609,9 @@ function ImageSelectorModal({
       setStep('choose');
       setBusy(false);
       setError(null);
-      setPromptText(initialPrompt);
+      setPromptText('');
     }
-  }, [isOpen, initialPrompt]);
+  }, [isOpen, slot]);
 
   async function uploadFile(file: File) {
     setBusy(true);
@@ -647,7 +645,7 @@ function ImageSelectorModal({
   }
 
   async function handleAiRegenerate() {
-    if (!promptText.trim() || busy) return;
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -840,20 +838,22 @@ function ImageSelectorModal({
               ) : (
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col gap-2">
-                    <label className="text-sm font-semibold text-slate-700">תאר את התמונה הרצויה</label>
+                    <label className="text-sm font-semibold text-slate-700">מה תרצו לראות בתמונה? (לא חובה)</label>
                     <textarea
-                      rows={4}
+                      rows={3}
                       value={promptText}
+                      maxLength={300}
                       onChange={(e) => setPromptText(e.target.value)}
-                      placeholder="לדוגמה: תמונת לנדסקייפ מקצועית של מטבח מודרני..."
+                      placeholder="לדוגמה: חדר טיפולים מואר, כיסא טיפולים חדש"
                       className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:ring-2 transition resize-none"
                       style={{ '--tw-ring-color': primaryColor } as React.CSSProperties}
                       dir="rtl"
                     />
+                    <p className="text-xs text-slate-400 leading-relaxed">אפשר להשאיר ריק: ניצור תמונה שמתאימה לסוג העסק שלכם.</p>
                   </div>
                   <button
                     onClick={handleAiRegenerate}
-                    disabled={!promptText.trim()}
+                    disabled={busy}
                     className="w-full py-3 rounded-xl text-sm font-bold transition active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
                     style={{ backgroundColor: primaryColor, color: textOnColor(primaryColor) }}
                   >
@@ -1265,7 +1265,6 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
 
   // ── Inline image editor state ─────────────────────────────────────────────
   const [imageModalSlot, setImageModalSlot] = useState<string | null>(null);
-  const [imageModalPrompt, setImageModalPrompt] = useState('');
 
   // ── Section visibility (hidden_sections synced from page.ai_content) ──────
   const [hiddenSections, setHiddenSections] = useState<string[]>([]);
@@ -1749,18 +1748,10 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
     }
   }
 
+  // No pre-filled prompt (fix part 186): the old Hebrew placeholders ("<name> - תמונה מקצועית לגלריה") went to the
+  // image model almost raw and produced unrelated pictures. The server now builds the English prompt from the
+  // page's business type and the slot; the owner may add an optional hint.
   function openImageModal(slot: string) {
-    let prompt = '';
-    if (slot === 'hero') {
-      prompt = ai_content.hero?.hero_image_prompt ?? `${business_name} - תמונה ראשית מקצועית`;
-    } else if (slot.startsWith('gallery_')) {
-      prompt = `${business_name} - תמונה מקצועית לגלריה`;
-    } else {
-      const idx = parseInt(slot.replace('service_', ''), 10);
-      const svc = (ai_content.services_or_benefits ?? ai_content.services ?? [])[idx];
-      prompt = svc?.service_image_prompt ?? svc?.icon_prompt ?? `${svc?.title ?? ''} - תמונה מקצועית`;
-    }
-    setImageModalPrompt(prompt);
     setImageModalSlot(slot);
   }
 
@@ -5332,7 +5323,6 @@ export default function LandingViewer({ slugOverride }: { slugOverride?: string 
         isOpen={imageModalSlot !== null}
         pageId={page.id}
         slot={imageModalSlot ?? ''}
-        initialPrompt={imageModalPrompt}
         currentSrc={(() => {
           const sl = imageModalSlot ?? '';
           if (sl === 'hero') return heroImageUrl;

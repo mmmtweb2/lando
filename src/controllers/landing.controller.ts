@@ -34,6 +34,7 @@ import { applyImageSlot, clearImageSlot, parseSlot, keepOwnerExtras, type AiStor
 import { processPhoto, processUploadedPhotos, type ImageWarning } from '../services/landingImages';
 import { defaultHiddenSections, detectCategory, isCategoryId, isMissingCategoryColumn, normalizeCategory, templateFor, withCategoryColumns } from '../services/pageCategory';
 import { carryOverOwnerData } from '../services/healthCopy';
+import { buildRegenImagePrompt, buildServiceImagePrompt, businessTextOf, categoryForImages, type ImagePromptInput } from '../services/aiImagePrompt';
 import { googleBlockForPage, onPagePhotosAdded } from '../services/pageGoogle.service';
 import { cardForPage, refreshablePageIds } from '../services/pageRefresh.service';
 import { reportFailure } from '../services/alerts';
@@ -569,16 +570,6 @@ function generateSlug(): string {
   return Array.from(randomBytes(7))
     .map((b) => chars[b % 36])
     .join('');
-}
-
-// Builds a service-image prompt matched to the page's chosen style (photo vs icon),
-// keeping the whole set coherent. `imageStyle` comes from ai_content.design_tokens.image_style,
-// which the AI sets based on the niche (photo for food/beauty/etc., icon for tech/digital).
-function buildServiceImagePrompt(subject: string, imageStyle: string | undefined, primaryColorHex: string): string {
-  if (imageStyle === 'photo') {
-    return `Professional cinematic photograph of ${subject}, photorealistic, rich natural lighting, shallow depth of field, no text, no watermark, landscape orientation.`;
-  }
-  return `A sleek, modern 3D icon of ${subject}, glassmorphism style, minimalist UI asset, vibrant lighting, solid clean background matching hex ${primaryColorHex}. No text.`;
 }
 
 /**
@@ -1464,8 +1455,14 @@ export async function regenerateImageAi(req: Request, res: Response): Promise<vo
   // src/config/credits.ts).
   const cost = fullSet ? CREDIT_COSTS.IMAGE_FULL_SET : CREDIT_COSTS.IMAGE_SINGLE;
 
-  if (!fullSet && (!slot?.trim() || !prompt?.trim())) {
-    res.status(400).json({ error: 'slot and prompt are required for single-image regeneration' });
+  // The prompt is optional (README part 186): the server builds the English image prompt from the page's
+  // business type and the slot; what the owner typed is only a hint.
+  if (!fullSet && !slot?.trim()) {
+    res.status(400).json({ error: 'slot is required for single-image regeneration' });
+    return;
+  }
+  if (prompt !== undefined && prompt !== null && typeof prompt !== 'string') {
+    res.status(400).json({ error: 'prompt must be text' });
     return;
   }
   // An unknown slot used to be charged and then change nothing — reject it before any credit moves.
@@ -1475,13 +1472,18 @@ export async function regenerateImageAi(req: Request, res: Response): Promise<vo
     return;
   }
 
-  const { data: page, error: fetchErr } = await supabase
-    .from('landing_pages')
-    .select('owner_email, user_images, ai_content')
-    .eq('id', id)
-    .single();
+  // category comes with migration 053; before it has run the page is read without it (= detected from the text).
+  const IMG_COLS = 'owner_email, user_images, ai_content, business_name, about_business, user_provided_text, design_style';
+  const readForImage = (cols: string) => supabase.from('landing_pages').select(cols).eq('id', id).single();
+  let { data: pageRow, error: fetchErr } = await readForImage(`${IMG_COLS}, category`);
+  if (fetchErr && isMissingCategoryColumn(fetchErr)) ({ data: pageRow, error: fetchErr } = await readForImage(IMG_COLS));
+  const page = pageRow as unknown as Record<string, any> | null;
 
   if (fetchErr || !page) { res.status(404).json({ error: 'Page not found' }); return; }
+
+  // What the image prompts are built from: the business's own text and its category.
+  const businessText = businessTextOf(page);
+  const imgCategory = categoryForImages(page.category, businessText, page.business_name);
 
   const ownerEmail = (page as { owner_email?: string | null }).owner_email;
   if (!ownerEmail) {
@@ -1515,14 +1517,21 @@ export async function regenerateImageAi(req: Request, res: Response): Promise<vo
       const primaryColorHex = content.design_system?.primary_color ?? '#4f46e5';
 
       const imageStyle = content.design_tokens?.image_style;
-      const servicePrompts = serviceItems.slice(0, 3).map((s) =>
-        buildServiceImagePrompt(s.service_icon_keyword ?? s.title, imageStyle, primaryColorHex),
-      );
+      // Every prompt goes through the same builder as a single image (README part 186): a stored English prompt
+      // is kept as the subject, a missing or non-English one is rebuilt for this kind of business.
+      const base = { category: imgCategory, businessText, imageStyle, primaryColorHex } satisfies Partial<ImagePromptInput>;
+      const [heroBuilt, ...serviceBuilt] = await Promise.all([
+        buildRegenImagePrompt({ ...base, slot: 'hero', storedPrompt: heroPrompt }),
+        ...serviceItems.slice(0, 3).map((s) => buildRegenImagePrompt({
+          ...base, slot: 'service', storedPrompt: s.service_icon_keyword ?? s.title, serviceTitle: s.title,
+        })),
+      ]);
+      const servicePrompts = serviceBuilt.map((b) => b.prompt);
 
-      console.log(`[regenerateImageAi] Full set — hero: ${!!heroPrompt}, services: ${servicePrompts.length}`);
+      console.log(`[regenerateImageAi] Full set — niche: ${heroBuilt.niche}, hero: ${heroBuilt.source}, services: ${servicePrompts.length}`);
 
       const settled = await Promise.allSettled([
-        heroPrompt ? generateAndOptimizeFalImage(heroPrompt, 'landscape_4_3', 1600, 'ai-hero') : Promise.resolve(null),
+        generateAndOptimizeFalImage(heroBuilt.prompt, 'landscape_4_3', 1600, 'ai-hero'),
         ...servicePrompts.map((p) => generateAndOptimizeFalImage(p, 'landscape_4_3', 800, 'ai-service')),
       ]);
 
@@ -1553,16 +1562,25 @@ export async function regenerateImageAi(req: Request, res: Response): Promise<vo
         icon_urls: iconUrls,
       } satisfies AiStore));
     } else {
-      // Single slot regeneration. For SERVICE icons, lock the user's subject into
-      // the SAME style template as the original set (3D glassmorphism icon, matching
-      // palette color, no text) so swapping one image doesn't break set coherence.
-      // The hero is a standalone photo — keep its prompt free.
+      // Single slot regeneration. The English Flux prompt is ALWAYS built here (README part 186), from the
+      // business type and the slot; the owner's text (any language) is an optional hint. Service images keep
+      // the set's style template (photo or 3D icon, palette colour) so swapping one doesn't break coherence.
       const slotKind = parsedSlot!.kind;
       const pageContent = (page as { ai_content?: AiContent }).ai_content;
       const primaryColorHex = pageContent?.design_system?.primary_color ?? '#4f46e5';
-      const finalPrompt = slotKind === 'service'
-        ? buildServiceImagePrompt(prompt!.trim(), pageContent?.design_tokens?.image_style, primaryColorHex)
-        : prompt!.trim();
+      const svcIdx = parsedSlot!.kind === 'service' ? parsedSlot!.index : -1;
+      const svc = svcIdx >= 0 ? (pageContent?.services_or_benefits ?? pageContent?.services ?? [])[svcIdx] : undefined;
+      const stored = slotKind === 'hero' ? pageContent?.hero?.hero_image_prompt
+        : slotKind === 'service' ? (svc?.service_icon_keyword ?? svc?.service_image_prompt ?? svc?.title)
+        : undefined;
+      const built = await buildRegenImagePrompt({
+        slot: slotKind, category: imgCategory, businessText,
+        ownerHint: typeof prompt === 'string' ? prompt : null,
+        storedPrompt: stored, serviceTitle: svc?.title,
+        imageStyle: pageContent?.design_tokens?.image_style, primaryColorHex,
+      });
+      console.log(`[regenerateImageAi] ${slotKind} — niche: ${built.niche}, subject: ${built.source}${built.rebuilt ? ' (rebuilt: food check)' : ''}`);
+      const finalPrompt = built.prompt;
       const singleMaxWidth = slotKind === 'service' ? 800 : slotKind === 'gallery' ? 1200 : 1600;
       const url = await generateAndOptimizeFalImage(
         finalPrompt, 'landscape_4_3', singleMaxWidth, slotKind === 'service' ? 'ai-service' : 'ai-hero',
