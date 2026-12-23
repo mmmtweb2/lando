@@ -34,7 +34,7 @@ import { applyImageSlot, clearImageSlot, parseSlot, keepOwnerExtras, type AiStor
 import { processPhoto, processUploadedPhotos, type ImageWarning } from '../services/landingImages';
 import { defaultHiddenSections, detectCategory, isCategoryId, isMissingCategoryColumn, normalizeCategory, templateFor, withCategoryColumns } from '../services/pageCategory';
 import { carryOverOwnerData } from '../services/healthCopy';
-import { buildRegenImagePrompt, buildServiceImagePrompt, businessTextOf, categoryForImages, type ImagePromptInput } from '../services/aiImagePrompt';
+import { buildImageSetPrompts, buildRegenImagePrompt, businessTextOf, categoryForImages } from '../services/aiImagePrompt';
 import { googleBlockForPage, onPagePhotosAdded } from '../services/pageGoogle.service';
 import { cardForPage, refreshablePageIds } from '../services/pageRefresh.service';
 import { reportFailure } from '../services/alerts';
@@ -878,19 +878,24 @@ export async function createLandingPage(req: Request, res: Response): Promise<vo
 
       // 4a. AI images — targeted parallel generation using prompts from ai_content
       if (image_source === 'ai') {
-        const heroPrompt = ai_content.hero?.hero_image_prompt;
-        const serviceItems = ai_content.services_or_benefits ?? [];
-        const primaryColorHex = ai_content.design_system?.primary_color ?? '#4f46e5';
-        const imageStyle = ai_content.design_tokens?.image_style;
-        const serviceImagePrompts = serviceItems
-          .slice(0, Math.min(serviceItems.length, 3))
-          .map((s) => buildServiceImagePrompt(s.service_icon_keyword ?? s.title, imageStyle, primaryColorHex));
+        // Same builder as the editor (README part 186): the AI-written English hero prompt is kept when on-topic,
+        // a missing or non-English one is rebuilt for this kind of business, and a Hebrew service title never
+        // reaches Flux.
+        const built = await buildImageSetPrompts({
+          category: detected.id,
+          businessText: businessTextOf({ business_name, about_business: [vibe, safeAbout].filter(Boolean).join('\n'), user_provided_text: safeUserText, ai_content }),
+          heroPrompt: ai_content.hero?.hero_image_prompt,
+          services: ai_content.services_or_benefits ?? [],
+          imageStyle: ai_content.design_tokens?.image_style,
+          primaryColorHex: ai_content.design_system?.primary_color ?? '#4f46e5',
+        });
+        const serviceImagePrompts = built.services.map((b) => b.prompt);
 
-        console.log('[LANDING] Fal.ai batch — hero prompt:', !!heroPrompt, '| service prompts:', serviceImagePrompts.length);
+        console.log('[LANDING] Fal.ai batch — niche:', built.hero.niche, '| hero:', built.hero.source, '| service prompts:', serviceImagePrompts.length);
 
         // Run all in parallel; individual failures don't abort the batch
         const settled = await Promise.allSettled([
-          heroPrompt ? generateAndOptimizeFalImage(heroPrompt, 'landscape_4_3', 1600, 'ai-hero') : Promise.resolve(null),
+          generateAndOptimizeFalImage(built.hero.prompt, 'landscape_4_3', 1600, 'ai-hero'),
           ...serviceImagePrompts.map((p) => generateAndOptimizeFalImage(p, 'landscape_4_3', 800, 'ai-service')),
         ]);
 
@@ -1517,15 +1522,10 @@ export async function regenerateImageAi(req: Request, res: Response): Promise<vo
       const primaryColorHex = content.design_system?.primary_color ?? '#4f46e5';
 
       const imageStyle = content.design_tokens?.image_style;
-      // Every prompt goes through the same builder as a single image (README part 186): a stored English prompt
-      // is kept as the subject, a missing or non-English one is rebuilt for this kind of business.
-      const base = { category: imgCategory, businessText, imageStyle, primaryColorHex } satisfies Partial<ImagePromptInput>;
-      const [heroBuilt, ...serviceBuilt] = await Promise.all([
-        buildRegenImagePrompt({ ...base, slot: 'hero', storedPrompt: heroPrompt }),
-        ...serviceItems.slice(0, 3).map((s) => buildRegenImagePrompt({
-          ...base, slot: 'service', storedPrompt: s.service_icon_keyword ?? s.title, serviceTitle: s.title,
-        })),
-      ]);
+      // Every prompt goes through the same builder as a single image (README part 186).
+      const { hero: heroBuilt, services: serviceBuilt } = await buildImageSetPrompts({
+        category: imgCategory, businessText, heroPrompt, services: serviceItems, imageStyle, primaryColorHex,
+      });
       const servicePrompts = serviceBuilt.map((b) => b.prompt);
 
       console.log(`[regenerateImageAi] Full set — niche: ${heroBuilt.niche}, hero: ${heroBuilt.source}, services: ${servicePrompts.length}`);

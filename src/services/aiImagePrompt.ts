@@ -424,3 +424,30 @@ export function businessTextOf(page: {
   return [page.business_name, page.about_business, page.user_provided_text, c.seo_title, c.seo_description, c.hero?.title, c.hero?.subtitle, svc]
     .filter(Boolean).join('\n');
 }
+
+/**
+ * The prompts of a whole image set (hero + up to 3 services), used by page CREATION and by the editor's
+ * full-set regeneration, so both go through the same builder as a single image: the AI-written English hero
+ * prompt is kept when it is English and passes the food check; a missing or non-English one is rebuilt; a
+ * Hebrew service title never reaches Flux.
+ */
+export async function buildImageSetPrompts(
+  set: {
+    category: CategoryId;
+    businessText: string;
+    heroPrompt?: string | null;
+    services: Array<{ title?: string; service_icon_keyword?: string }>;
+    imageStyle?: string;
+    primaryColorHex?: string;
+  },
+  deps: { translate?: TranslateHint } = {},
+): Promise<{ hero: BuiltImagePrompt; services: BuiltImagePrompt[] }> {
+  const base = { category: set.category, businessText: set.businessText, imageStyle: set.imageStyle, primaryColorHex: set.primaryColorHex };
+  const [hero, ...services] = await Promise.all([
+    buildRegenImagePrompt({ ...base, slot: 'hero', storedPrompt: set.heroPrompt }, deps),
+    ...set.services.slice(0, 3).map((s) => buildRegenImagePrompt({
+      ...base, slot: 'service', storedPrompt: s.service_icon_keyword ?? s.title, serviceTitle: s.title,
+    }, deps)),
+  ]);
+  return { hero, services };
+}

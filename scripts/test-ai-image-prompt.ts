@@ -1,7 +1,7 @@
 // Unit checks for the server-built AI image prompt (README part 186): a dental clinic's gallery with the old
 // Hebrew placeholder must never become a pizza; the owner's English hint is kept when on-topic.
 import {
-  buildRegenImagePrompt, categoryForImages, isEnglish, isPlaceholderHint, mentionsFood, nicheFor, businessTextOf,
+  buildImageSetPrompts, buildRegenImagePrompt, categoryForImages, isEnglish, isPlaceholderHint, mentionsFood, nicheFor, businessTextOf,
   type TranslateHint,
 } from '../src/services/aiImagePrompt';
 
@@ -91,6 +91,23 @@ async function main() {
   // ── Stored hero prompt (English, full) is kept ──
   const sh = await buildRegenImagePrompt({ slot: 'hero', category: dentCat, businessText: dentistText, storedPrompt: 'Bright modern dental clinic reception with white furniture and plants, soft daylight, photorealistic, no text, no logos, landscape 4:3' }, { translate: noAi });
   ok(sh.source === 'stored' && /reception with white furniture/.test(sh.prompt), `stored hero kept: ${sh.prompt}`);
+
+  // ── Page creation / full set: one builder for hero + services ──
+  const set = await buildImageSetPrompts({
+    category: dentCat, businessText: dentistText, heroPrompt: null, imageStyle: 'photo',
+    services: [{ title: 'הלבנת שיניים' }, { title: 'יישור שיניים', service_icon_keyword: 'clear aligners' }, { title: 'טיפולי שורש' }, { title: 'רביעי' }],
+  }, { translate: noAi });
+  ok(set.services.length === 3, 'at most 3 services');
+  ok(/dental/i.test(set.hero.prompt) && set.hero.source === 'map', `missing hero prompt rebuilt: ${set.hero.prompt}`);
+  for (const sp of set.services) ok(!/[א-ת]/.test(sp.prompt) && !mentionsFood(sp.prompt), `service prompt is clean English: ${sp.prompt}`);
+  ok(/clear aligners/.test(set.services[1].prompt), 'English icon keyword kept');
+  const aiHero = 'Bright modern dental clinic reception with white furniture and plants, soft daylight, photorealistic, no text, no logos, landscape 4:3';
+  const set2 = await buildImageSetPrompts({ category: dentCat, businessText: dentistText, heroPrompt: aiHero, services: [] }, { translate: noAi });
+  ok(set2.hero.source === 'stored' && set2.hero.prompt.includes('reception with white furniture'), 'AI-written English hero kept');
+  const set3 = await buildImageSetPrompts({ category: dentCat, businessText: dentistText, heroPrompt: 'Cozy table with fresh bread, coffee and a warm pizza, photorealistic, no text, cinematic lighting, landscape', services: [] }, { translate: noAi });
+  ok(!mentionsFood(set3.hero.prompt) && /dental/i.test(set3.hero.prompt), `off-topic AI hero rejected: ${set3.hero.prompt}`);
+  const set4 = await buildImageSetPrompts({ category: dentCat, businessText: dentistText, heroPrompt: 'Professional business interior for "מרפאת שיניים", warm ambient lighting', services: [] }, { translate: noAi });
+  ok(!/[א-ת]/.test(set4.hero.prompt) && /dental/i.test(set4.hero.prompt), `non-English hero rebuilt: ${set4.hero.prompt}`);
 
   // ── Helpers ──
   ok(isPlaceholderHint('פיצה של יוסי - תמונה ראשית מקצועית'), 'hero placeholder');
