@@ -25,6 +25,9 @@ import { NoCardRows, isManualTruth } from '../screens/NoCard';
 import { endNotice, type Entitlement } from '../me';
 import { taskCopy } from '../task';
 import { inLeadWeek, isNewLead, leadCounts } from '../leads';
+import { isMarkable, markToast, reviewLinkDue, taskHidden, taskSig, type SigInput, type TaskKey } from '../taskState';
+import { useTaskState, useValueSummary, type ValueState } from '../useHome';
+import { googleMissingLine, googleThroughLine, moreFromGoogle, periodLine, previousLine, valueChips, valueHelp } from '../value';
 import type { V4Lead } from '../types';
 import ColorsSheet from '../sheets/ColorsSheet';
 import ServicesSheet from '../sheets/ServicesSheet';
@@ -49,9 +52,11 @@ type Sheets = 'services' | 'phone' | 'hours' | 'share' | 'post' | 'nosign' | 'co
  * The task card (H-01): ONE headline and ONE short line about the thing that waits, and ONE primary action.
  * What Pagey did this week is never listed here: it is the "השבוע עשיתי בשבילכם" row (task.ts).
  */
-function Task({ note, onAct, override, counts }: {
+function Task({ note, onAct, override, counts, onMark }: {
   note: PageyNote | null; onAct: (id: NoteActionId) => void; counts: { pendingReplies: number; newLeads: number };
   override?: { title: string; text: string; cta: string; busy?: boolean; onClick: () => void } | null;
+  /** README part 187: "בוצע" / "תזכירו לי בעוד שבוע" (only for tasks that may be marked, once the state loaded) */
+  onMark?: ((id: TaskKey, action: 'done' | 'snooze') => void) | null;
 }) {
   if (override) {
     return (
@@ -75,6 +80,62 @@ function Task({ note, onAct, override, counts }: {
       <h2 id="v4-task-h">{bidi(c.title)}</h2>
       {c.line && <p>{bidi(c.line)}</p>}
       {ask && <button type="button" className="v4-btn v4-pri" onClick={() => onAct(ask.id)}>{ask.cta}<ChevronLeft size={20} aria-hidden /></button>}
+      {ask && onMark && isMarkable(ask.id) && (
+        <div className="v4-task-marks">
+          <button type="button" className="v4-btn v4-sec v4-sm" onClick={() => onMark(ask.id as TaskKey, 'done')}><Check size={18} aria-hidden />בוצע</button>
+          <button type="button" className="v4-btn v4-sec v4-sm" onClick={() => onMark(ask.id as TaskKey, 'snooze')}><Clock size={18} aria-hidden />תזכירו לי בעוד שבוע</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * README part 187: "פניות ב-30 הימים האחרונים": the site's forms and button clicks, and Google's call clicks and
+ * messages, each with its own chip (the chips always add up to the number). Google missing or failed = said in words,
+ * never a 0. The words and the rules: value.ts (client) and src/services/valueSummary.ts (server).
+ */
+function ValuePanel({ value, onRetry, onConnect }: { value: ValueState; onRetry: () => void; onConnect: (() => void) | null }) {
+  const r = row('home.value');
+  if (value.status === 'loading') return <div className="v4-card v4-value" aria-busy="true" aria-label="טוען את מספר הפניות"><Skeleton className="h-24 !rounded-[14px]" /></div>;
+  if (value.status === 'error') {
+    return (
+      <section className="v4-card v4-value" aria-labelledby="v4-value-h" data-row="home.value">
+        <h2 id="v4-value-h" className="v4-value-h">{r.label}</h2>
+        <p className="v4-s" role="status">לא הצלחנו לחשב את המספרים כרגע. זה לא אומר שלא פנו אליכם.</p>
+        <button type="button" className="v4-btn v4-sec v4-sm v4-auto" onClick={onRetry}><RefreshCw size={18} aria-hidden />ניסיון חוזר</button>
+      </section>
+    );
+  }
+  const v = value.data;
+  const chips = valueChips(v);
+  const missing = googleMissingLine(v);
+  const through = googleThroughLine(v);
+  const more = moreFromGoogle(v);
+  const prev = previousLine(v);
+  const reason = v.google.included ? null : v.google.reason;
+  const canConnect = !!onConnect && (reason === 'not_connected' || reason === 'needs_reconnect' || reason === 'no_location');
+  const empty = !v.site.included && !v.google.included;
+  return (
+    <section className="v4-card v4-value" aria-labelledby="v4-value-h" data-row="home.value">
+      <div className="v4-value-top">
+        <h2 id="v4-value-h" className="v4-value-h">{r.label}</h2>
+        <Help r={{ ...r, help: valueHelp(v) }} />
+      </div>
+      {!empty && <p className="v4-value-num">{v.total.toLocaleString('he-IL')}</p>}
+      <p className="v4-s">{bidi(periodLine(v))}</p>
+      {chips.length > 0 && (
+        <ul className="v4-chips" aria-label="לפי מקור">
+          {chips.map((c) => (
+            <li key={c.key} className="v4-chip" data-source={c.source}><span className="v4-chip-n">{c.value.toLocaleString('he-IL')}</span><span>{c.label}</span></li>
+          ))}
+        </ul>
+      )}
+      {through && <p className="v4-value-note">{bidi(through)}</p>}
+      {more && <p className="v4-value-more"><b>עוד מגוגל:</b> {bidi(more)}</p>}
+      {missing && <p className="v4-value-warn" role="note">{missing}</p>}
+      {missing && canConnect && <button type="button" className="v4-btn v4-sec v4-sm v4-auto" onClick={onConnect!}><PlugZap size={18} aria-hidden />{reason === 'needs_reconnect' ? 'חיבור הכרטיס בגוגל מחדש' : 'חיבור הכרטיס בגוגל'}</button>}
+      {prev && <p className="v4-value-prev">{bidi(prev)}</p>}
     </section>
   );
 }
@@ -117,6 +178,9 @@ export default function HomeArea() {
   const website = useWebsiteSuggestion(seo?.preview ?? false, approved && !lost);
   const reviews = useReviewStats(seo);
   const biz = useSavedBusiness(seo?.reviewsFetch ?? authFetch, auto?.truth.status === 'ok' ? auto.truth.data?.card.name ?? null : null);
+  // README part 187: the value panel and the task card's "בוצע" / "תזכירו לי בעוד שבוע"
+  const value = useValueSummary(!!seo?.preview);
+  const taskState = useTaskState(!!seo?.preview);
 
   // the one definition of "new" (leads.ts): the task, this card, the עוד row and the inquiries screen agree
   const weekLeads = useMemo(() => (leads ?? []).filter((l) => inLeadWeek(l)), [leads]);
@@ -167,6 +231,14 @@ export default function HomeArea() {
 
   // ── the note: the one thing that waits ──
   const ok = <T,>(l: { status: string; data?: T } | undefined) => (l && l.status === 'ok' ? (l as { data: T }).data : null);
+  // README part 187: a task the owner marked gives way to the next one; each task's "instance" (taskState.ts)
+  const ts = taskState.tasks;
+  const newestNew = (leads ?? []).filter((l) => isNewLead(l)).map((l) => l.created_at).sort().pop() ?? null;
+  const waiting = auto?.automation.status === 'ok' && auto.automation.data?.postsMode === 'approve'
+    ? (ok(auto.posts) ?? []).find((p) => p.status === 'scheduled') ?? null : null;
+  const sigIn: SigInput = { newestNewLead: newestNew, pendingReplies: seo?.pendingReplies ?? null, waitingPost: waiting ? waiting.id : null };
+  const skip = (id: NoteActionId) => !!ts?.ready && isMarkable(id) && taskHidden(id, ts.tasks[id], taskSig(id, sigIn));
+  const linkDue = ts && seo ? (seo.data.input.hasBusiness ? reviewLinkDue(ts.reviewLink) : false) : undefined;
   const note = seo && auto
     ? buildPageyNote({
       product: 'promo', now: new Date(), member,
@@ -175,8 +247,13 @@ export default function HomeArea() {
       automation: ok(auto.automation), posts: ok(auto.posts),
       pendingReplies: seo.pendingReplies, gbp: auto.gbp, leads: leads ?? null,
       reviewRequestsThisMonth: seo.data.input.hasBusiness ? seo.data.requestsSent : null,
+      reviewLinkDue: linkDue, skip,
     })
-    : buildPageyNote({ product: 'pages', now: new Date(), member, failed: ctx.dataError, pages, leads: leads ?? [] });
+    : buildPageyNote({ product: 'pages', now: new Date(), member, failed: ctx.dataError, pages, leads: leads ?? [], skip });
+  const onMark = ts?.ready ? async (id: TaskKey, action: 'done' | 'snooze') => {
+    const e = await taskState.mark(id, action, taskSig(id, sigIn));
+    toast(e ?? markToast(id, action));
+  } : null;
   const act = (id: NoteActionId) => {
     if (id === 'reconnect') go({ tab: 'google', screen: 'connection' });
     else if (id === 'resume') go({ tab: 'more', screen: 'automation' });
@@ -260,7 +337,8 @@ export default function HomeArea() {
 
       <div className="v4-home-grid">
         <div>
-          <Task note={note} onAct={act} override={consent ?? manualTask} counts={{ pendingReplies: seo?.pendingReplies ?? 0, newLeads: fresh }} />
+          <Task note={note} onAct={act} override={consent ?? manualTask} counts={{ pendingReplies: seo?.pendingReplies ?? 0, newLeads: fresh }} onMark={onMark} />
+          <ValuePanel value={value.value} onRetry={value.reload} onConnect={product === 'seo' ? () => go({ tab: 'google', screen: 'connection' }) : null} />
           <div className="v4-status" data-pages={product === 'pages' ? 'true' : undefined} data-row="home.status">
             {product === 'seo' && (
               <a className="v4-card v4-st" href="?area=google" onClick={(e) => { e.preventDefault(); go({ tab: 'google' }); }}>
@@ -278,11 +356,7 @@ export default function HomeArea() {
                   : reviews ? <span className="v4-v"><bdi dir="ltr">{reviews.rating.toLocaleString('he-IL', { maximumFractionDigits: 1 })}</bdi> ★<span className="v4-s"> · {reviews.count} ביקורות</span></span>
                     : <Pill tone="ok">אין מחכות</Pill>}
               </a>
-            ) : (
-              <a className="v4-card v4-st" href="?area=inquiries" onClick={(e) => { e.preventDefault(); go({ tab: 'more', screen: 'inquiries' }); }}>
-                <span className="v4-k">פניות החודש</span><span className="v4-v">{ctx.leadsSummary?.month_total ?? 0}</span>
-              </a>
-            )}
+            ) : null}
           </div>
 
           {/* H-13: the number leads to the list behind it. README part 179: when the task above is already about the

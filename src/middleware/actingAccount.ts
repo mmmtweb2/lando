@@ -171,6 +171,11 @@ export const EDITOR_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/seo/gbp/use-connected',
   // ── the account's status (read only). Email settings stay personal: /api/me/email-prefs is not here. ──
   'GET /api/me/status',
+  // README part 187: the home's value panel and the task card's state (the account's home, not personal settings)
+  'GET /api/me/value-summary',
+  'GET /api/me/tasks',
+  'PUT /api/me/tasks/:key',
+  'POST /api/me/tasks/:key/signal',
 ]);
 
 /** The matched route as `METHOD /mount/path`, or null outside a route (router.use middleware). */

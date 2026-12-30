@@ -265,6 +265,60 @@ export async function fetchTotals(access: string, location: string, now: Date, f
   return { totals: sumSeries(body), days: 30 };
 }
 
+// ── Daily series for the home's value panel (README part 187) ──
+/** The metrics the value panel reads. CONVERSATIONS and BOOKINGS are optional: a 400 on them is retried without. */
+export const VALUE_CORE_METRICS = [
+  'CALL_CLICKS', 'WEBSITE_CLICKS', 'BUSINESS_DIRECTION_REQUESTS',
+  'BUSINESS_IMPRESSIONS_DESKTOP_MAPS', 'BUSINESS_IMPRESSIONS_DESKTOP_SEARCH', 'BUSINESS_IMPRESSIONS_MOBILE_MAPS', 'BUSINESS_IMPRESSIONS_MOBILE_SEARCH',
+] as const;
+export const VALUE_OPTIONAL_METRICS = ['BUSINESS_CONVERSATIONS', 'BUSINESS_BOOKINGS'] as const;
+
+/** metric -> 'YYYY-MM-DD' -> value, exactly as Google sent it (a day Google omits is absent, not 0). */
+export interface DailySeries { metrics: Record<string, Record<string, number>>; requested: string[] }
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** Google's multiDailyMetricTimeSeries -> DailySeries. Numbers come as strings; a date with no value is a 0 Google reported. */
+export function parseDaily(resp: any, requested: readonly string[]): DailySeries {
+  const metrics: Record<string, Record<string, number>> = {};
+  for (const m of requested) metrics[m] = {};
+  for (const block of resp?.multiDailyMetricTimeSeries ?? []) {
+    for (const s of block?.dailyMetricTimeSeries ?? []) {
+      const name = typeof s?.dailyMetric === 'string' ? s.dailyMetric : '';
+      if (!metrics[name]) continue;
+      for (const dv of (s?.timeSeries?.datedValues ?? []) as { date?: { year?: number; month?: number; day?: number }; value?: string }[]) {
+        const d = dv?.date;
+        if (!d?.year || !d.month || !d.day) continue;
+        const key = `${d.year}-${pad2(d.month)}-${pad2(d.day)}`;
+        const v = Number(dv.value ?? 0);
+        metrics[name][key] = (metrics[name][key] ?? 0) + (Number.isFinite(v) ? v : 0);
+      }
+    }
+  }
+  return { metrics, requested: [...requested] };
+}
+
+/** Daily values for [from, to] ('YYYY-MM-DD', the location's calendar days). One request; read-only. */
+export async function fetchDailySeries(access: string, location: string, from: string, to: string, f: Fetch = fetch): Promise<DailySeries> {
+  if (!/^locations\/[\w-]+$/.test(location)) throw new GbpError('google', 'bad_location');
+  const [fy, fm, fd] = from.split('-').map(Number);
+  const [ty, tm, td] = to.split('-').map(Number);
+  const call = async (metrics: readonly string[]) => {
+    const q = new URLSearchParams();
+    for (const m of metrics) q.append('dailyMetrics', m);
+    q.set('dailyRange.start_date.year', String(fy)); q.set('dailyRange.start_date.month', String(fm)); q.set('dailyRange.start_date.day', String(fd));
+    q.set('dailyRange.end_date.year', String(ty)); q.set('dailyRange.end_date.month', String(tm)); q.set('dailyRange.end_date.day', String(td));
+    return parseDaily(await getJson(`https://businessprofileperformance.googleapis.com/v1/${location}:fetchMultiDailyMetricsTimeSeries?${q.toString()}`, access, f, 'metrics'), metrics);
+  };
+  try {
+    return await call([...VALUE_CORE_METRICS, ...VALUE_OPTIONAL_METRICS]);
+  } catch (e) {
+    // An optional metric Google refuses for this listing must not hide the rest: ask again without them.
+    if (e instanceof GbpError && /:http_400/.test(e.message)) return call(VALUE_CORE_METRICS);
+    throw e;
+  }
+}
+
 // ── Reviews (My Business API v4: the only API that lists reviews and posts replies) ──
 export interface GbpReview {
   id: string; rating: number; createdAt: string; reviewer: string | null; hasReply: boolean; text: string;
