@@ -39,7 +39,7 @@ const inWeek = (iso: string) => { const t = new Date(iso).getTime(); return Numb
 /** A lead's name, or how it came in (a click has no name). */
 export function leadName(l: V4Lead): string {
   if (l.name) return l.name;
-  return { whatsapp: 'פנייה בוואטסאפ', call: 'שיחת טלפון', email: 'פנייה במייל', form: 'פנייה בטופס' }[l.kind];
+  return { whatsapp: 'לחיצה על וואטסאפ', call: 'לחיצה על חיוג', email: 'לחיצה על מייל', form: 'פנייה בטופס' }[l.kind];
 }
 export function leadLine(l: V4Lead): string {
   if (l.message) return `"${l.message.length > 60 ? `${l.message.slice(0, 60)}…` : l.message}"`;
