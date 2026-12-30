@@ -62,6 +62,12 @@ export const ROWS: RowDef[] = [
     id: 'home.inquiries', tab: 'home', label: 'לקוחות פנו אליכם השבוע', desc: 'מי פנה, מתי ואיך לחזור אליהם', opens: 'screen', place: 'header', products: BOTH, caps: ['P54'],
     help: 'נספרים לקוחות שהתקשרו, שלחו וואטסאפ או מילאו טופס דרך האתר או הכרטיס בגוגל. הוראות הגעה לא נספרות כפנייה. נתוני גוגל מגיעים באיחור של כיומיים.', helpName: 'מה נספר כפנייה',
   },
+  // README part 187: how many people reached out in the last 30 days, from the site and from Google (value.ts)
+  {
+    id: 'home.value', tab: 'home', label: 'פניות ב-30 הימים האחרונים', desc: 'מהאתר ומגוגל, לפי מקור', opens: 'inline', place: 'header', products: BOTH, caps: [],
+    help: 'נספרים טפסים שנשלחו מהאתר ולחיצות על וואטסאפ וחיוג באתר, ומגוגל: לחיצות על חיוג והודעות מהכרטיס. לחיצה היא לא בהכרח שיחה. כניסות לאתר מגוגל לא נספרות כאן, כדי שאותו לקוח לא ייספר פעמיים.',
+    helpName: 'מה נספר כאן',
+  },
   { id: 'home.colors', tab: 'home', label: 'צבעי האתר', desc: 'ערכות מוכנות, או צבע לפי הלוגו', opens: 'sheet', place: 'main', products: BOTH, caps: ['P38'] },
   { id: 'home.hero', tab: 'home', label: 'תמונה ראשית באתר', desc: 'העלאה מהטלפון, או ש-Pagey יכין תמונה', opens: 'editor', place: 'main', products: BOTH, caps: ['P41'] },
   { id: 'home.services', tab: 'home', label: 'שירותים', desc: 'מה אתם עושים. מתעדכן בגוגל ובאתר', opens: 'sheet', place: 'main', products: BOTH, caps: [] },

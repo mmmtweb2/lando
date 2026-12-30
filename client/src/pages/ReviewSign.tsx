@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Loader2, Printer } from 'lucide-react';
 import { authFetch } from '../lib/api';
+import { noteReviewLinkUse } from '../dashboard/v4/useHome';
 import { reviewUrl } from '../lib/reviewRequestMsg';
 import { CARDS_PER_SHEET, SIGN, displayUrl, nameSizePt, pickLogo, signFooter, type SignVariant } from '../lib/reviewSign';
 
@@ -139,6 +140,9 @@ export default function ReviewSign() {
       .catch(() => { if (!off) setQr(''); });
     return () => { off = true; };
   }, [url]);
+
+  // README part 187: the sign was opened with a real link: the home's "send a review link" reminder rests for 14 days.
+  useEffect(() => { if (url) noteReviewLinkUse('sign'); }, [url]);
 
   useEffect(() => {
     const prev = document.title;

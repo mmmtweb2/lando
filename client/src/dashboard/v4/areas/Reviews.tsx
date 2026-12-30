@@ -19,6 +19,7 @@ import { editorHref } from '../routing';
 import { MoreOptions, Row, Rows, Screen, SecH, Sheet, useToast } from '../ui';
 import { useSavedBusiness } from '../parts';
 import { useReviewStats } from '../stats';
+import { noteReviewLinkUse } from '../useHome';
 import PendingReplies, { Stars } from '../screens/PendingReplies';
 import type { SeoData } from '../types';
 
@@ -180,7 +181,7 @@ export default function ReviewsArea() {
 
   const copy = async () => {
     if (!link) { toast('הקישור לביקורת יופיע אחרי שהכרטיס בגוגל ייקרא.'); return; }
-    try { await navigator.clipboard.writeText(link); toast('הקישור לביקורת הועתק'); } catch { toast('לא הצלחנו להעתיק. הקישור מופיע ב"שליחה בוואטסאפ".'); }
+    try { await navigator.clipboard.writeText(link); noteReviewLinkUse('copy', seo.reviewsFetch); toast('הקישור לביקורת הועתק'); } catch { toast('לא הצלחנו להעתיק. הקישור מופיע ב"שליחה בוואטסאפ".'); }
   };
   const signHref = biz.status === 'ok' && biz.id ? signPath(biz.id) : undefined;
   const show = (id: string) => shows(row(id), product, member);
@@ -221,7 +222,7 @@ export default function ReviewsArea() {
       <Sheet open={sheet === 'whatsapp'} title="שליחה בוואטסאפ" onClose={() => setSheet(null)} wideBody>
         <p className="v4-lead">הודעה כללית עם קישור לכל מי שתרצו, או בקשה אישית ללקוח עם תזכורת אחת אחרי שבוע. ההודעה יוצאת מהוואטסאפ שלכם.</p>
         <div className="dv2 dv3 dv4 v4-legacy">
-          <ReviewKit auto={auto} onBusiness={() => { setSheet(null); go({ tab: 'google' }); }} fetcher={seo.reviewsFetch}
+          <ReviewKit auto={auto} onBusiness={() => { setSheet(null); go({ tab: 'google' }); }} fetcher={seo.reviewsFetch} onShared={(via) => noteReviewLinkUse(via, seo.reviewsFetch)}
             personal={<ReviewRequestsCard fetcher={seo.reviewsFetch} embedded={{ title: KIT.personalTitle, lead: KIT.personalLead, hasEditor: true }} />} />
         </div>
       </Sheet>

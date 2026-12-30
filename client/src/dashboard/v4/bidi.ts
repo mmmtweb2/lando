@@ -4,8 +4,11 @@
 // two numbers is neutral, so the line shows "18:00–08:00". Each such run is isolated left-to-right
 // (<bdi dir="ltr">, see Bidi in ui.tsx) so it reads as written. Pure: no React.
 
-/** A number run: digits with time / date / phone separators between them ("08:00–18:00", "22.12.2026", "+972 50-123-4567"). */
-const RUN = /\+?\d[\d:./\-–—()\s]*\d/g;
+/**
+ * A number run: digits with time / date / phone separators between them ("08:00–18:00", "22.12.2026", "+972 50-123-4567"),
+ * and thousands separators ("1,840": README part 187, a comma only when three digits follow).
+ */
+const RUN = /\+?\d(?:[\d:./\-–—()\s]|,(?=\d{3}))*\d/g;
 
 export interface BidiPart { text: string; ltr: boolean }
 

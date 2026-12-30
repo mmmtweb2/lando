@@ -20,7 +20,7 @@ function askCopy(ask: NoteAsk, pendingReplies: number, newLeads: number): TaskCo
     case 'reply_inquiry':
       return many(newLeads, { title: 'לקוח חדש פנה אליכם', line: 'כדאי לחזור אליו מהר, כל עוד הוא זוכר אתכם.' },
         (k) => ({ title: `${k} לקוחות חדשים פנו אליכם`, line: 'כדאי לחזור אליהם מהר, כל עוד הם זוכרים אתכם.' }));
-    case 'send_review_link': return { title: 'בקשו ביקורת מלקוח מרוצה', line: 'החודש עוד לא נשלח קישור לביקורת.' };
+    case 'send_review_link': return { title: 'בקשו ביקורת מלקוח מרוצה', line: 'לקוח מרוצה אחד, ביקורת אחת חדשה. הקישור מוכן לשליחה בוואטסאפ.' };
     case 'publish_draft': return { title: 'האתר מוכן לפרסום', line: 'נשאר רק לפרסם אותו.' };
     case 'create_page': return { title: 'בואו ניצור את האתר', line: 'ספרו לי על העסק, ואני כותב ומעצב.' };
     case 'finish_setup': return { title: 'ההקמה כמעט גמורה', line: ask.text };

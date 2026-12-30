@@ -35,6 +35,8 @@ const NEW_MEMBER_ROUTES = [
   'POST /api/seo/places/autocomplete', 'POST /api/seo/businesses', 'DELETE /api/seo/businesses/:id',
   'POST /api/seo/businesses/:id/child-pages', 'DELETE /api/seo/businesses/:id/child-pages/:pageId',
   'GET /api/me/status',
+  // README part 187: the home's value panel and the task card's state are the account's
+  'GET /api/me/value-summary', 'GET /api/me/tasks', 'PUT /api/me/tasks/:key', 'POST /api/me/tasks/:key/signal',
 ];
 // What a member may NEVER do (README part 181): billing and payments, deleting the account, the team, admin,
 // and the personal email settings. Each one also carries requireAccountOwner or is simply off the list.

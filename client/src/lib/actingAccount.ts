@@ -39,7 +39,9 @@ export function accountHeaderFor(url: string, pathname: string, acting: string |
   let path = url;
   try { path = new URL(url, 'http://x').pathname; } catch { /* relative */ }
   // README part 181: the account's status too (read only). The email settings stay the signed-in person's.
-  if (!path.startsWith('/api/landing/') && !path.startsWith('/api/seo/') && path !== '/api/me/status') return null;
+  // README part 187: the home's value panel and task state are the account's too.
+  const accountMe = path === '/api/me/status' || path === '/api/me/value-summary' || path === '/api/me/tasks' || path.startsWith('/api/me/tasks/');
+  if (!path.startsWith('/api/landing/') && !path.startsWith('/api/seo/') && !accountMe) return null;
   return acting;
 }
 

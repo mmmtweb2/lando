@@ -51,6 +51,10 @@ export const NOTE_DONE_TITLE = 'מה עשיתי בשבוע האחרון';
 /** The window the note speaks about: the last 7 days, so a Sunday morning is not "nothing happened". */
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_DONE = 3;
+/** The review-link ask. True whatever rule decided it (the month's or the last 14 days'): it claims nothing about the past. */
+/** Real blocks the system checks live: a click never hides them (README part 187). */
+const UNSKIPPABLE = new Set<NoteActionId>(['reconnect', 'resume', 'finish_setup']);
+export const REVIEW_ASK_TEXT = 'לקוח מרוצה אחד, ביקורת אחת חדשה. שלחו לו את הקישור לביקורת בוואטסאפ.';
 
 // ── the input ─────────────────────────────────────────────────────────────────────
 
@@ -75,6 +79,13 @@ export interface PromoNoteInput {
   /** review requests sent this calendar month; null = unknown */
   reviewRequestsThisMonth: number | null;
   /**
+   * README part 187: the review-link nudge decided from the last 14 days (v4/taskState.ts reviewLinkDue). When
+   * given, it replaces the calendar-month rule above.
+   */
+  reviewLinkDue?: boolean;
+  /** README part 187: a task the owner marked "בוצע" or "תזכירו לי בעוד שבוע": the next one in line shows instead */
+  skip?: (id: NoteActionId) => boolean;
+  /**
    * The older promotion screens (no automatic product): there is no activity log and nothing is published by
    * itself, so the note claims nothing done and only names the one thing left.
    */
@@ -89,6 +100,7 @@ export interface PagesNoteInput {
   failed: boolean;
   pages: { status: 'draft' | 'published' | 'frozen' | null; view_count?: number | null; cta_click_count?: number | null }[];
   leads: { created_at: string; contacted_at?: string | null }[];
+  skip?: (id: NoteActionId) => boolean;
 }
 
 export type NoteInput = PromoNoteInput | PagesNoteInput;
@@ -164,26 +176,26 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
   const postWaits = !!a && a.live && a.postsMode === 'approve' && (d.posts ?? []).some((p) => p.status === 'scheduled');
   const newLeads = leadCounts(d.leads, d.now).fresh;
 
-  // The one thing left, most urgent first. A member never gets an owner-only action.
-  let ask: NoteAsk | null = null;
-  let tail: string | null = null;
+  // The one thing left, most urgent first. A member never gets an owner-only action. A task the owner marked
+  // (d.skip) gives way to the next one; a broken connection or a pause is never skippable.
+  const skip = (id: NoteActionId) => !UNSKIPPABLE.has(id) && !!d.skip?.(id);
+  const reviewDue = d.reviewLinkDue ?? d.reviewRequestsThisMonth === 0;
+  const cands: NoteAsk[] = [];
   if (lost) {
-    ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק, ובלי חיבור אני לא יכול לפרסם.', cta: 'חיבור הכרטיס בגוגל מחדש' };
+    cands.push({ id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק, ובלי חיבור אני לא יכול לפרסם.', cta: 'חיבור הכרטיס בגוגל מחדש' });
   } else if (paused) {
-    ask = { id: 'resume', text: 'הפוסטים והתשובות לביקורות כבויים בהגדרות.', cta: 'הפעלת הפוסטים והתשובות' };
-  }
-  if (!ask && !lost) {
+    cands.push({ id: 'resume', text: 'הפוסטים והתשובות לביקורות כבויים בהגדרות.', cta: 'הפעלת הפוסטים והתשובות' });
+  } else {
     if ((d.pendingReplies ?? 0) > 0) {
       const k = d.pendingReplies!;
-      ask = { id: 'approve_replies', text: count(k, 'יש תשובה לביקורת שמחכה לאישור שלכם.', (x) => `יש ${x} תשובות לביקורות שמחכות לאישור שלכם.`), cta: 'אישור התשובות' };
-    } else if (postWaits) {
-      ask = { id: 'approve_post', text: 'הפוסט הבא מוכן ומחכה לאישור שלכם.', cta: 'הצצה בפוסט ואישור' };
-    } else if (newLeads > 0) {
-      ask = { id: 'reply_inquiry', text: count(newLeads, 'הגיעה אליכם פנייה חדשה. כדאי לחזור ללקוח מהר.', (x) => `הגיעו אליכם ${x} פניות חדשות. כדאי לחזור אליהן מהר.`), cta: 'חזרה ללקוחות' };
-    } else if (d.reviewRequestsThisMonth === 0 && !notOpen && !paused) {
-      ask = { id: 'send_review_link', text: 'החודש עוד לא נשלח קישור לביקורת. לקוח מרוצה אחד, ביקורת אחת חדשה.', cta: 'שליחת קישור לביקורת' };
+      cands.push({ id: 'approve_replies', text: count(k, 'יש תשובה לביקורת שמחכה לאישור שלכם.', (x) => `יש ${x} תשובות לביקורות שמחכות לאישור שלכם.`), cta: 'אישור התשובות' });
     }
+    if (postWaits) cands.push({ id: 'approve_post', text: 'הפוסט הבא מוכן ומחכה לאישור שלכם.', cta: 'הצצה בפוסט ואישור' });
+    if (newLeads > 0) cands.push({ id: 'reply_inquiry', text: count(newLeads, 'הגיעה אליכם פנייה חדשה. כדאי לחזור ללקוח מהר.', (x) => `הגיעו אליכם ${x} פניות חדשות. כדאי לחזור אליהן מהר.`), cta: 'חזרה ללקוחות' });
+    if (reviewDue && !notOpen) cands.push({ id: 'send_review_link', text: REVIEW_ASK_TEXT, cta: 'שליחת קישור לביקורת' });
   }
+  const ask: NoteAsk | null = cands.find((c) => !skip(c.id)) ?? null;
+  const tail: string | null = null;
 
   // The state, the mood and the opening sentence.
   if (notOpen) {
@@ -216,18 +228,20 @@ function promoNote(d: PromoNoteInput): PageyNote | null {
 function legacyNote(d: PromoNoteInput): PageyNote {
   const lost = gbpLost(d.gbp);
   const newLeads = leadCounts(d.leads, d.now).fresh;
-  let ask: NoteAsk | null = null;
-  let tail: string | null = null;
+  const skip = (id: NoteActionId) => !UNSKIPPABLE.has(id) && !!d.skip?.(id);
+  const cands: NoteAsk[] = [];
   if (lost) {
-    ask = { id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק. כדאי לחבר אותו מחדש.', cta: 'חיבור הכרטיס בגוגל מחדש' };
-  } else if ((d.pendingReplies ?? 0) > 0) {
-    const k = d.pendingReplies!;
-    ask = { id: 'approve_replies', text: count(k, 'יש תשובה מוכנה לביקורת, שמחכה לכם.', (x) => `יש ${x} תשובות מוכנות לביקורות, שמחכות לכם.`), cta: 'אישור התשובות' };
-  } else if (newLeads > 0) {
-    ask = { id: 'reply_inquiry', text: count(newLeads, 'הגיעה אליכם פנייה חדשה. כדאי לחזור ללקוח מהר.', (x) => `הגיעו אליכם ${x} פניות חדשות. כדאי לחזור אליהן מהר.`), cta: 'חזרה ללקוחות' };
-  } else if (d.reviewRequestsThisMonth === 0) {
-    ask = { id: 'send_review_link', text: 'החודש עוד לא נשלח קישור לביקורת. לקוח מרוצה אחד, ביקורת אחת חדשה.', cta: 'שליחת קישור לביקורת' };
+    cands.push({ id: 'reconnect', text: 'החיבור לכרטיס שלכם בגוגל נותק. כדאי לחבר אותו מחדש.', cta: 'חיבור הכרטיס בגוגל מחדש' });
+  } else {
+    if ((d.pendingReplies ?? 0) > 0) {
+      const k = d.pendingReplies!;
+      cands.push({ id: 'approve_replies', text: count(k, 'יש תשובה מוכנה לביקורת, שמחכה לכם.', (x) => `יש ${x} תשובות מוכנות לביקורות, שמחכות לכם.`), cta: 'אישור התשובות' });
+    }
+    if (newLeads > 0) cands.push({ id: 'reply_inquiry', text: count(newLeads, 'הגיעה אליכם פנייה חדשה. כדאי לחזור ללקוח מהר.', (x) => `הגיעו אליכם ${x} פניות חדשות. כדאי לחזור אליהן מהר.`), cta: 'חזרה ללקוחות' });
+    if (d.reviewLinkDue ?? d.reviewRequestsThisMonth === 0) cands.push({ id: 'send_review_link', text: REVIEW_ASK_TEXT, cta: 'שליחת קישור לביקורת' });
   }
+  const ask: NoteAsk | null = cands.find((c) => !skip(c.id)) ?? null;
+  const tail: string | null = null;
   if (ask) return { state: 'attention', mood: 'pointing', lead: 'הנה הדבר האחד שהכי חשוב השבוע:', done: [], ask, tail };
   if (tail) return { state: 'attention', mood: 'question', lead: 'דבר אחד שכדאי לדעת השבוע:', done: [], ask: null, tail };
   return { state: 'quiet', mood: 'working', lead: 'אין שום דבר דחוף השבוע.', done: [], ask: null, tail: 'כשיהיה משהו שמחכה לכם, אכתוב אותו כאן.' };
@@ -243,7 +257,7 @@ function pagesNote(d: PagesNoteInput): PageyNote | null {
   if (d.pages.length === 0) {
     return d.member
       ? { state: 'new', mood: 'waving', lead: 'היי, אני Pagey. עוד אין אתר בחשבון הזה.', done: [], ask: null, tail: 'יצירת אתר נשארת אצל בעלי החשבון.' }
-      : { state: 'new', mood: 'waving', lead: 'היי, אני Pagey. אני בונה איתכם אתר לעסק, בכמה דקות.', done: [], ask: { id: 'create_page', text: 'ספרו לי על העסק, ואני כותב ומעצב את האתר.', cta: 'יצירת האתר שלי' }, tail: null };
+      : { state: 'new', mood: 'waving', lead: 'היי, אני Pagey. אני בונה איתכם אתר לעסק, בכמה דקות.', done: [], ask: d.skip?.('create_page') ? null : { id: 'create_page', text: 'ספרו לי על העסק, ואני כותב ומעצב את האתר.', cta: 'יצירת האתר שלי' }, tail: null };
   }
 
   // What is true: the page is live, and what it brought. These are counters from the pages themselves.
@@ -255,13 +269,14 @@ function pagesNote(d: PagesNoteInput): PageyNote | null {
     done.push(count(published.length, 'האתר שלכם פתוח ללקוחות.', (k) => `${k} אתרים שלכם פתוחים ללקוחות.`) + (views > 0 ? ` עד היום: ${views.toLocaleString('he-IL')} צפיות ו-${clicks.toLocaleString('he-IL')} לחיצות.` : ''));
   }
 
+  const skip = (id: NoteActionId) => !UNSKIPPABLE.has(id) && !!d.skip?.(id);
   let ask: NoteAsk | null = null;
   let tail: string | null = null;
-  if (newLeads > 0) {
+  if (newLeads > 0 && !skip('reply_inquiry')) {
     ask = { id: 'reply_inquiry', text: 'כדאי לחזור ללקוחות מהר, כל עוד הם זוכרים אתכם.', cta: 'חזרה ללקוחות' };
   } else if (published.length === 0 && drafts.length > 0) {
     if (d.member) tail = 'האתר מוכן ועוד לא פורסם. הפרסום נשאר אצל בעלי החשבון.';
-    else ask = { id: 'publish_draft', text: 'האתר שלכם מוכן ועוד לא פורסם. נשאר רק לפרסם אותו.', cta: 'פרסום האתר' };
+    else if (!skip('publish_draft')) ask = { id: 'publish_draft', text: 'האתר שלכם מוכן ועוד לא פורסם. נשאר רק לפרסם אותו.', cta: 'פרסום האתר' };
   }
 
   if (ask) return { state: 'attention', mood: 'pointing', lead: done.length ? 'מה קורה אצלכם:' : 'כמעט שם.', done, ask, tail };
